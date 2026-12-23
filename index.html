@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — prototyp 0.13</title>
+<title>Szlakownik — wersja 0.15</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -95,7 +95,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="route-actions" id="drawNavigationPanel" hidden><button class="primary gold" id="startDrawNavigation" type="button">▶ Rozpocznij nawigację</button><button id="stopDrawNavigation" type="button" hidden>Zakończ nawigację</button></div><div id="drawRouteMetrics" class="map-status" hidden></div><div id="drawNavigationStatus" class="map-status" role="status" hidden></div>
  </section>
  <section class="panel" id="content" hidden></section>
- <div class="notice"><b>Informacja o danych:</b> prototyp pokazuje przykładowe atrakcje i demonstracyjne planowanie tras. Nie zawiera jeszcze zweryfikowanej geometrii oficjalnych szlaków PTTK. Kolor szlaku nie oznacza poziomu trudności. Trasa wyznaczona algorytmem zależy od danych mapowych i nie zastępuje oznakowania w terenie.</div>
+ <div class="notice"><b>Informacja o danych:</b> opisy atrakcji mają podane źródła, ale przed wizytą sprawdź aktualne informacje u zarządcy obiektu. Aplikacja nie zawiera jeszcze zweryfikowanej geometrii oficjalnych szlaków PTTK. Kolor szlaku nie oznacza poziomu trudności. Trasa wyznaczona algorytmem zależy od danych mapowych i nie zastępuje oznakowania w terenie.</div>
 </main>
 <dialog id="installDialog" class="install-dialog" aria-labelledby="installDialogTitle">
  <div class="install-dialog-inner">
@@ -390,7 +390,7 @@ const localPlaceIndex=[
  {name:'Świdnica',lat:50.84378,lon:16.48859,aliases:['swidnica','swidnica polska','swidnica dolnoslaskie','swidnica wojewodztwo dolnoslaskie']},
  {name:'Wałbrzych',lat:50.7672018855532,lon:16.2826711399833,aliases:['walbrzych','walbrzych polska','walbrzych dolnoslaskie','walbrzych wojewodztwo dolnoslaskie']},
  {name:'Rzeczka (gmina Walim)',lat:50.671667,lon:16.451944,aliases:['rzeczka','rzeczka walim','rzeczka polska','rzeczka gmina walim','rzeczka walim dolnoslaskie']},
- {name:'Podziemne Miasto Osówka',lat:50.6808,lon:16.4344,aliases:['osowka','podziemne miasto osowka']},
+ {name:'Podziemne Miasto Osówka',lat:50.669638,lon:16.418246,aliases:['osowka','podziemne miasto osowka']},
  {name:'Sztolnie Walimskie',lat:50.6978,lon:16.4841,aliases:['sztolnie walimskie','walimskie sztolnie']},
  {name:'Sztolnia Włodarz',lat:50.6757,lon:16.4573,aliases:['wlodarz','sztolnia wlodarz']},
  {name:'Wieża na Wielkiej Sowie',lat:50.6809,lon:16.4854,aliases:['wielka sowa','wieza na wielkiej sowie']},
