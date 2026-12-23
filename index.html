@@ -389,7 +389,7 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;updateNavigationControls();
+ navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;lastNavigationLatLng=null;updateNavigationControls();
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
