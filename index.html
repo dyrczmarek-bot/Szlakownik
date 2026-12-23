@@ -44,6 +44,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .install-dialog .row{justify-content:flex-end}
 .install-menu-item{border-top:1px solid var(--line)!important;margin-top:4px;padding-top:13px!important}
 .install-menu-item .menu-symbol{color:#9a782e}
+.place-source{display:inline-block;margin-top:9px;color:#315b43;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 
 </style>
 </head>
@@ -75,7 +76,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
  <section class="panel" id="homeRecommendations">
   <h2>Polecamy odkryć</h2><p class="muted">Zabytki, podziemia i miejsca warte odwiedzenia w regionie.</p>
   <div class="cards" id="recommendedCards"></div>
-  <p class="muted" style="margin-bottom:0">To przykładowe punkty demonstracyjne prototypu. Opisy i baza atrakcji wymagają dalszej weryfikacji.</p>
+  <p class="muted" style="margin-bottom:0">Opisy przygotowano na podstawie wskazanych źródeł. Przed wizytą sprawdź aktualne godziny, bilety i zasady zwiedzania na stronie obiektu.</p>
  </section>
  <section class="panel" id="routePlanner" hidden>
   <div class="planner">
@@ -103,17 +104,17 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.14 • test aktualizacji automatycznej • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.15 • opisy atrakcji i źródła • mapy i routing wymagają internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
 const places=[
-{name:'Podziemne Miasto Osówka',lat:50.6808,lon:16.4344,type:'Podziemia'},
-{name:'Sztolnie Walimskie',lat:50.6978,lon:16.4841,type:'Historia'},
-{name:'Sztolnia Włodarz',lat:50.6757,lon:16.4573,type:'Podziemia'},
-{name:'Wieża na Wielkiej Sowie',lat:50.6809,lon:16.4854,type:'Góry'},
-{name:'Twierdza Srebrna Góra',lat:50.5718,lon:16.6502,type:'Zabytki'},
-{name:'Zamek Książ',lat:50.8428,lon:16.2911,type:'Zabytki'}
+{name:'Podziemne Miasto Osówka',lat:50.669638,lon:16.418246,type:'Podziemia',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
+{name:'Sztolnie Walimskie – Rzeczka',lat:50.6978,lon:16.4841,type:'Historia',description:'Jeden z siedmiu kompleksów projektu Riese w Górach Sowich. Udostępniona trasa prowadzi przez podziemne wyrobiska z okresu II wojny światowej; zwiedzanie odbywa się z przewodnikiem.',url:'https://sztolnie.pl/',source:'Oficjalna strona Sztolni Walimskich'},
+{name:'Kompleks Włodarz',lat:50.6757,lon:16.4573,type:'Podziemia',description:'Rozległy obiekt projektu Riese udostępniony do zwiedzania z przewodnikiem. Trasa obejmuje podziemia na dwóch poziomach, a także zalaną część zwiedzaną łodziami.',url:'https://wlodarz.pl/',source:'Oficjalna strona Kompleksu Włodarz'},
+{name:'Wieża na Wielkiej Sowie',lat:50.6809,lon:16.4854,type:'Góry',description:'Wielka Sowa (1015 m n.p.m.) jest najwyższym szczytem Gór Sowich. Na szczycie stoi 25-metrowa wieża widokowa, z której przy dobrej pogodzie można podziwiać rozległą panoramę Sudetów.',url:'https://www.wiezedolnegoslaska.pl/2026/08/02/wieza-widokowa-na-wielkiej-sowie/',source:'Wieże Widokowe Dolnego Śląska'},
+{name:'Twierdza Srebrna Góra',lat:50.5718,lon:16.6502,type:'Zabytki',description:'Potężny pruski zespół górskich fortyfikacji wzniesiony w latach 1765–1777. Centralnym elementem jest Donjon; obiekt można zwiedzać z przewodnikiem i poznawać także na trasach tematycznych.',url:'https://forty.pl/',source:'Oficjalna strona Twierdzy Srebrna Góra'},
+{name:'Zamek Książ',lat:50.8428,lon:16.2911,type:'Zabytki',description:'Jeden z największych zamków w Polsce, położony w Wałbrzychu. Trasa zwiedzania przybliża dzieje rodu Hochbergów i wojenne losy obiektu; osobno udostępniona jest podziemna trasa turystyczna.',url:'https://www.ksiaz.walbrzych.pl/',source:'Oficjalna strona Zamku Książ'}
 ];
 const $=id=>document.getElementById(id);
 const map=L.map('map').setView([50.70,16.43],11);
@@ -161,7 +162,7 @@ function render(page='home'){
  setTimeout(()=>map.invalidateSize(),120);
 }
 function renderHomeRecommendations(){
- $('recommendedCards').innerHTML=places.map((p,i)=>`<article class="card recommend-card"><div class="recommend-top"><span class="pill">${escapeHtml(p.type)}</span><span class="recommend-number">0${i+1}</span></div><h3>${escapeHtml(p.name)}</h3><p class="muted">Przykładowy punkt demonstracyjny w prototypie Szlakownika.</p><button type="button" data-place="${i}">Pokaż na mapie</button></article>`).join('');
+ $('recommendedCards').innerHTML=places.map((p,i)=>`<article class="card recommend-card"><div class="recommend-top"><span class="pill">${escapeHtml(p.type)}</span><span class="recommend-number">0${i+1}</span></div><h3>${escapeHtml(p.name)}</h3><p class="muted">${escapeHtml(p.description)}</p><button type="button" data-place="${i}">Pokaż na mapie</button><a class="place-source" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.source)} ↗</a></article>`).join('');
 }
 function renderOwn(){
  $('content').innerHTML='<h2>Zapisane trasy</h2>'+(userRoutes.length?'<div class="cards">'+userRoutes.map((r,i)=>`<div class="card"><h3>${escapeHtml(r.name)}</h3><span class="pill">${escapeHtml(r.mode)}</span><span class="pill">Własna</span><p class="muted">${r.points.length} punktów • zapis lokalny</p><button data-show-route="${i}">Pokaż na mapie</button> <button data-delete-route="${i}">Usuń</button></div>`).join('')+'</div>':'<p class="muted">Nie masz jeszcze zapisanych tras. Otwórz menu i wybierz „Narysuj własną trasę”.</p>');
