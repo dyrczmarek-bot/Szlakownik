@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.17</title>
+<title>Szlakownik — wersja 0.21</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -45,6 +45,17 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .install-menu-item{border-top:1px solid var(--line)!important;margin-top:4px;padding-top:13px!important}
 .install-menu-item .menu-symbol{color:#9a782e}
 .place-source{display:inline-block;margin-top:9px;color:#315b43;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+body.navigation-fullscreen{overflow:hidden}
+body.navigation-fullscreen header,body.navigation-fullscreen main>section:not(#mapPanel),body.navigation-fullscreen main>.notice,body.navigation-fullscreen footer{display:none!important}
+body.navigation-fullscreen main{position:static;max-width:none;margin:0;padding:0}
+body.navigation-fullscreen #mapPanel{position:fixed;inset:0;z-index:2000;margin:0;padding:0;border-radius:0;box-shadow:none;background:#dfe6dc}
+body.navigation-fullscreen #mapPanel>#heading,body.navigation-fullscreen #mapPanel>.map-intro,body.navigation-fullscreen #mapPanel>.map-tools,body.navigation-fullscreen #mapPanel>#mapStatus{display:none!important}
+body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-radius:0}
+#navigationOverlay{position:absolute;z-index:1000;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
+#navigationOverlay[hidden]{display:none!important}
+#navigationOverlayStatus{pointer-events:auto;flex:1;min-width:0;background:#102d22ed;color:white;border:1px solid #ffffff50;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.35;box-shadow:0 3px 14px #0005}
+#exitFullscreenNavigation{pointer-events:auto;background:#fff;color:#173b2b;border:2px solid #173b2b;border-radius:12px;padding:11px 13px;box-shadow:0 3px 14px #0005}
+
 
 </style>
 </head>
@@ -70,6 +81,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
  <section class="panel" id="mapPanel">
   <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Odkrywaj miejsca, poznawaj historie i planuj wycieczki.</p>
   <div id="map" aria-label="Mapa Szlakownika"></div>
+  <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
   <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button></div>
   <div id="mapStatus" class="map-status" role="status">Mapa regionu Gór Sowich i okolic Wałbrzycha.</div>
  </section>
@@ -104,7 +116,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.20 • wędrowiec GPS • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.21 • pełny ekran i tryby tras • mapy i routing wymagają internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -317,6 +329,13 @@ function fitPlannerPins(){
  else if(points.length>1)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:15});
 }
 $('calculateRoute').onclick=calculateRoute;
+$('travelMode').addEventListener('change',()=>{
+ if(routeSource==='planner'&&routeGeometry.length>1){
+  setPlannerStatus('Zmieniono sposób podróży. Przeliczam trasę od nowa…');
+  calculateRoute();
+ }
+});
+$('exitFullscreenNavigation').addEventListener('click',()=>stopNavigation(true));
 async function calculateRoute(){
  const btn=$('calculateRoute');btn.disabled=true;btn.textContent='Wyznaczam…';stopNavigation(false);routeSource='planner';routeGeometry=[];updateNavigationControls();$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';
  try{
@@ -389,18 +408,20 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;lastNavigationLatLng=null;updateNavigationControls();
+ navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;lastNavigationLatLng=null;document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
+ setTimeout(()=>map.invalidateSize({pan:false}),120);
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 function stopNavigation(showMessage=true){
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
- navigationWatchId=null;navigationActive=false;if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
+ navigationWatchId=null;navigationActive=false;document.body.classList.remove('navigation-fullscreen');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),120);if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
  if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
 }
 function setNavigationStatus(message){
  const el=routeSource==='draw'?$('drawNavigationStatus'):$('navigationStatus');
  el.hidden=false;el.textContent=message;
+ $('navigationOverlayStatus').textContent=message;
 }
 function onNavigationError(error){
  const messages={1:'Brak zgody na lokalizację. Zezwól aplikacji na korzystanie z GPS.',2:'Nie udało się ustalić pozycji GPS. Spróbuj na otwartej przestrzeni.',3:'Upłynął czas oczekiwania na GPS.'};
