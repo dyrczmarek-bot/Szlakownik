@@ -109,7 +109,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     <div class="weather-head"><strong>Warunki na trasie</strong><button id="weatherRefresh" type="button" aria-label="Odśwież pogodę">↻ Odśwież</button></div>
     <div id="weatherCards" class="weather-grid"><div class="weather-placeholder">Otwórz panel, aby sprawdzić pogodę w miejscu, w którym jesteś, oraz w miejscu docelowym.</div></div>
     <p id="weatherUpdated" class="weather-updated">Prognoza dla pozycji GPS i celu trasy.</p>
-    <p class="weather-attribution">Źródło: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> • w górach warunki mogą zmieniać się szybko.</p>
+    <p class="weather-attribution">Źródło: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Sygnały orientacyjne, nie oficjalne ostrzeżenia IMGW.</p>
    </div>
   </div>
   <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button></div>
@@ -382,6 +382,12 @@ function weatherCardHtml(title,point,result,etaSeconds){
  const warningHtml=warnings.length?'<div class="weather-warning">⚠ '+warnings.map(escapeHtml).join(" • ")+'</div>':"";
  return '<article class="weather-card"><h4>'+escapeHtml(title)+'</h4><div class="weather-time">'+escapeHtml(point.name||"Lokalizacja")+'<br>'+escapeHtml(timeLabel)+'</div><div class="weather-temp">'+weatherCodeIcon(code)+' '+(Number.isFinite(temp)?Math.round(temp)+"°":"—")+'</div><div class="weather-condition">'+escapeHtml(weatherCodeLabel(code))+'</div><div class="weather-details">Odczuwalna: '+(Number.isFinite(apparent)?Math.round(apparent)+"°":"—")+'<br>Wiatr: '+(Number.isFinite(Number(wind))?Math.round(Number(wind))+" km/h":"—")+' • porywy: '+(Number.isFinite(Number(gust))?Math.round(Number(gust))+" km/h":"—")+'<br>Opady: '+(Number.isFinite(Number(probability))?Math.round(Number(probability))+"%":"—")+' • '+(Number.isFinite(Number(precipitation))?Number(precipitation).toFixed(1)+" mm":"—")+'</div>'+warningHtml+'</article>';
 }
+function getWeatherDestinationEtaSeconds(){
+ if(!navigationActive||weatherRouteEtaSeconds<=0||!routeCumulativeMeters.length)return weatherRouteEtaSeconds;
+ const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
+ const remaining=Math.max(0,total-(routeCumulativeMeters[routeProgressIndex]||0));
+ return total>0?Math.max(0,Math.round(weatherRouteEtaSeconds*remaining/total)):0;
+}
 function requestWeatherPosition(){
  return new Promise((resolve,reject)=>{
   if(!("geolocation" in navigator)){reject(new Error("Ta przeglądarka nie udostępnia GPS."));return;}
@@ -412,12 +418,13 @@ async function refreshWeather(force){
  }catch(error){locationError=error.message||"Nie udało się ustalić lokalizacji.";}
  const currentPoint=weatherCurrentPoint;
  const destinationPoint=weatherDestinationPoint;
+ const destinationEtaSeconds=getWeatherDestinationEtaSeconds();
  const currentPromise=currentPoint?fetchWeatherForPoint(currentPoint).then(data=>({data})).catch(error=>({error:error.message||"Brak danych pogodowych."})):Promise.resolve({error:locationError||"Włącz lokalizację GPS, aby sprawdzić pogodę tutaj."});
  const destinationPromise=destinationPoint?fetchWeatherForPoint(destinationPoint).then(data=>({data})).catch(error=>({error:error.message||"Brak danych pogodowych."})):Promise.resolve(null);
  const results=await Promise.all([currentPromise,destinationPromise]);
  if(requestId!==weatherRequestId){weatherBusy=false;return;}
  const currentHtml=weatherCardHtml("Tu jesteś",currentPoint,results[0],0);
- const destinationHtml=destinationPoint?weatherCardHtml("Cel trasy",destinationPoint,results[1],weatherRouteEtaSeconds):'<div class="weather-placeholder"><strong>Cel trasy</strong><br>Wyznacz trasę punkt–punkt, a pokażemy prognozę w miejscu docelowym na przewidywaną godzinę dotarcia.</div>';
+ const destinationHtml=destinationPoint?weatherCardHtml("Cel trasy",destinationPoint,results[1],destinationEtaSeconds):'<div class="weather-placeholder"><strong>Cel trasy</strong><br>Wyznacz trasę punkt–punkt, a pokażemy prognozę w miejscu docelowym na przewidywaną godzinę dotarcia.</div>';
  $("weatherCards").innerHTML=currentHtml+destinationHtml;
  weatherLastUpdated=Date.now();
  $("weatherUpdated").textContent="Aktualizacja: "+new Date(weatherLastUpdated).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
@@ -678,7 +685,7 @@ function onNavigationPosition(position){
  if(offRoute&&Date.now()-lastOffRouteAnnouncement>45000){speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.');lastOffRouteAnnouncement=Date.now();}
  if(!offRoute&&routeSource==='planner'&&voiceEnabled){while(nextGuidanceIndex<routeGuidance.length&&routeGuidance[nextGuidanceIndex].index<=routeProgressIndex+8){const step=routeGuidance[nextGuidanceIndex++];if(step.index>2)speakNavigation(step.instruction);}}
  map.panTo(here,{animate:true,duration:.35});
- if(routeProgressIndex>=routeGeometry.length-2&&best<60){setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');speakNavigation('Dotarłeś do celu.');stopNavigation(false);}
+ if(routeProgressIndex>=routeGeometry.length-2&&best<60){weatherRouteEtaSeconds=0;setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');speakNavigation('Dotarłeś do celu.');stopNavigation(false);}
 }
 $('startNavigation').addEventListener('click',startNavigation);
 $('stopNavigation').addEventListener('click',()=>stopNavigation(true));
