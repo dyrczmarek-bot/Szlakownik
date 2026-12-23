@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.15</title>
+<title>Szlakownik — wersja 0.16</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -84,7 +84,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
    <div id="plannerPoints"></div>
    <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
    <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="auto">Samochodem</option><option value="pedestrian">Pieszo</option><option value="bicycle">Rowerem</option></select></div>
-   <div id="routeStatus" role="status">Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div class="route-actions"><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
+   <div id="routeStatus" role="status">Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div class="route-actions"><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button><button id="voiceToggle" type="button">🔊 Włącz głos</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
   </div>
  </section>
  <section class="panel" id="editor" hidden>
@@ -92,7 +92,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><input id="routeName" placeholder="Nazwa trasy"><button id="modeWalk" class="active" type="button">Piesza</button><button id="modeBike" type="button">Rowerowa</button></div>
   <div class="row" style="margin-top:9px"><button class="primary" id="startDraw" type="button">Rozpocznij rysowanie</button><button id="cancelDraw" type="button">Zakończ rysowanie</button><button id="clearDrawing" type="button">Wyczyść rysunek</button><button id="saveRoute" type="button">Zapisz trasę</button></div>
   <div id="routeStatusDraw" class="muted" style="margin-top:7px" role="status"></div>
-  <div class="route-actions" id="drawNavigationPanel" hidden><button class="primary gold" id="startDrawNavigation" type="button">▶ Rozpocznij nawigację</button><button id="stopDrawNavigation" type="button" hidden>Zakończ nawigację</button></div><div id="drawRouteMetrics" class="map-status" hidden></div><div id="drawNavigationStatus" class="map-status" role="status" hidden></div>
+  <div class="route-actions" id="drawNavigationPanel" hidden><button class="primary gold" id="startDrawNavigation" type="button">▶ Rozpocznij nawigację</button><button id="stopDrawNavigation" type="button" hidden>Zakończ nawigację</button><button id="drawVoiceToggle" type="button">🔊 Włącz głos</button></div><div id="drawRouteMetrics" class="map-status" hidden></div><div id="drawNavigationStatus" class="map-status" role="status" hidden></div>
  </section>
  <section class="panel" id="content" hidden></section>
  <div class="notice"><b>Informacja o danych:</b> opisy atrakcji mają podane źródła, ale przed wizytą sprawdź aktualne informacje u zarządcy obiektu. Aplikacja nie zawiera jeszcze zweryfikowanej geometrii oficjalnych szlaków PTTK. Kolor szlaku nie oznacza poziomu trudności. Trasa wyznaczona algorytmem zależy od danych mapowych i nie zastępuje oznakowania w terenie.</div>
@@ -104,7 +104,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.15 • opisy atrakcji i źródła • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.16 • komunikaty głosowe • mapy i routing wymagają internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -128,6 +128,7 @@ places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b
 let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null;
 let activePointerId=null,lastDrawPixel=null;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner';
+let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0;
 const mapContainer=map.getContainer();
 let userRoutes=[];try{userRoutes=JSON.parse(localStorage.getItem('szlakownik_routes')||'[]');if(!Array.isArray(userRoutes))userRoutes=[];}catch(_){userRoutes=[];}
 let plannerPoints=[{id:'start',type:'start',value:'',latlng:null},{id:'end',type:'end',value:'',latlng:null}];
@@ -301,13 +302,14 @@ async function calculateRoute(){
   const coords=[];for(const leg of data.trip.legs){const points=decodePolyline(leg.shape,6);coords.push(...(coords.length?points.slice(1):points));}
   if(!coords.length)throw new Error('Silnik tras nie zwrócił geometrii trasy.');
   routeGeometry=coords;
+  routeGuidance=[];let shapeOffset=0;for(const leg of data.trip.legs){for(const m of (leg.maneuvers||[])){if(m.instruction)routeGuidance.push({index:shapeOffset+Number(m.begin_shape_index||0),instruction:String(m.instruction)});}shapeOffset+=decodePolyline(leg.shape,6).length-1;}nextGuidanceIndex=0;
   stopNavigation(false);routeSource='planner';
   if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#c08b25',weight:6,opacity:.95}).addTo(map);
   buildRouteDistances();updateNavigationControls();
   map.fitBounds(routeLine.getBounds(),{padding:[24,24]});
   const km=Number(data.trip.summary.length||0).toFixed(1),mins=Math.max(1,Math.round(Number(data.trip.summary.time||0)/60));
   $('routeMetrics').textContent=`${km} km • około ${formatDuration(mins)} • ${costing==='auto'?'samochodem':costing==='pedestrian'?'pieszo':'rowerem'}`;
-  const maneuvers=data.trip.legs.flatMap(l=>l.maneuvers||[]).map(m=>m.instruction).filter(Boolean).slice(0,12);
+  const maneuvers=routeGuidance.map(m=>m.instruction).filter(Boolean).slice(0,12);
   $('routeSteps').innerHTML=maneuvers.map(m=>`<li>${escapeHtml(m)}</li>`).join('');
   setPlannerStatus('Trasa została wyznaczona. Możesz rozpocząć nawigację GPS.');
  }catch(err){setPlannerStatus(err.message||'Nie udało się wyznaczyć trasy.');}
@@ -333,17 +335,21 @@ function updateNavigationControls(){
  $('drawRouteMetrics').hidden=!hasRoute||!isDraw;
  $('drawNavigationStatus').hidden=!hasRoute||!isDraw;
 }
+function speakNavigation(text){if(!voiceEnabled||!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='pl-PL';utterance.rate=0.92;window.speechSynthesis.speak(utterance);}
+function setVoiceEnabled(enabled){voiceEnabled=!!enabled;if(!voiceEnabled&&'speechSynthesis' in window)window.speechSynthesis.cancel();['voiceToggle','drawVoiceToggle'].forEach(id=>{const el=$(id);if(el)el.textContent=voiceEnabled?'🔇 Wyłącz głos':'🔊 Włącz głos';});}
+$('voiceToggle').addEventListener('click',()=>{setVoiceEnabled(!voiceEnabled);if(voiceEnabled)speakNavigation('Komunikaty głosowe włączone.');});
+$('drawVoiceToggle').addEventListener('click',()=>{setVoiceEnabled(!voiceEnabled);if(voiceEnabled)speakNavigation('Komunikaty głosowe włączone.');});
 function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- navigationActive=true;updateNavigationControls();
+ navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;updateNavigationControls();
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 function stopNavigation(showMessage=true){
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
- navigationWatchId=null;navigationActive=false;updateNavigationControls();
+ navigationWatchId=null;navigationActive=false;if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
  if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
 }
 function setNavigationStatus(message){
@@ -372,8 +378,10 @@ function onNavigationPosition(position){
  const offRoute=best>100;
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
  setNavigationStatus(`${offRoute?'Uwaga: jesteś poza przebiegiem trasy. ':'Na trasie. '}Do końca około ${remainingText}. Dokładność GPS: ±${accuracy} m.`);
+ if(offRoute&&Date.now()-lastOffRouteAnnouncement>45000){speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.');lastOffRouteAnnouncement=Date.now();}
+ if(!offRoute&&routeSource==='planner'&&voiceEnabled){while(nextGuidanceIndex<routeGuidance.length&&routeGuidance[nextGuidanceIndex].index<=routeProgressIndex+8){const step=routeGuidance[nextGuidanceIndex++];if(step.index>2)speakNavigation(step.instruction);}}
  map.panTo(here,{animate:true,duration:.35});
- if(routeProgressIndex>=routeGeometry.length-2&&best<60){setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');stopNavigation(false);}
+ if(routeProgressIndex>=routeGeometry.length-2&&best<60){setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');speakNavigation('Dotarłeś do celu.');stopNavigation(false);}
 }
 $('startNavigation').addEventListener('click',startNavigation);
 $('stopNavigation').addEventListener('click',()=>stopNavigation(true));
