@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.21</title>
+<title>Szlakownik — wersja 0.22</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -57,6 +57,27 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
 #exitFullscreenNavigation{pointer-events:auto;background:#fff;color:#173b2b;border:2px solid #173b2b;border-radius:12px;padding:11px 13px;box-shadow:0 3px 14px #0005}
 
 
+
+#mapPanel{position:relative}
+.weather-widget{position:absolute;z-index:1100;top:76px;right:24px;width:min(320px,calc(100% - 48px));pointer-events:none}
+.weather-toggle{pointer-events:auto;display:block;margin-left:auto;border:1px solid #ffffffc9;background:#123b2df2;color:#fff;border-radius:20px;padding:9px 14px;font-size:13px;box-shadow:0 2px 10px #0004}
+.weather-panel{pointer-events:auto;margin-top:8px;background:#fff;color:#1d2923;border:1px solid #dfe6dc;border-radius:14px;padding:11px;box-shadow:0 4px 18px #0004;max-height:calc(100dvh - 190px);overflow:auto}
+.weather-panel[hidden],.weather-widget[hidden]{display:none!important}
+.weather-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:14px}
+.weather-head button{padding:6px 10px;border-radius:16px;font-size:12px}
+.weather-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.weather-card{min-width:0;padding:9px;border:1px solid #e3e9e1;border-radius:11px;background:#f8faf7}
+.weather-card h4{font-size:12px;margin:0 0 5px;color:#315b43;overflow-wrap:anywhere}
+.weather-card .weather-time{font-size:10px;color:#66736b;line-height:1.35;min-height:25px}
+.weather-card .weather-temp{font-size:25px;font-weight:800;line-height:1.15;margin:4px 0}
+.weather-card .weather-condition{font-size:11px;line-height:1.3;min-height:28px}
+.weather-card .weather-details{font-size:10px;line-height:1.45;color:#4f5c53;margin-top:6px}
+.weather-warning{font-size:10px;line-height:1.3;margin-top:6px;padding:5px 6px;border-radius:7px;background:#fff1d2;color:#704d08}
+.weather-placeholder{padding:10px;border:1px dashed #cbd4cb;border-radius:10px;color:#59665d;font-size:12px;line-height:1.4}
+.weather-updated,.weather-attribution{font-size:10px;line-height:1.35;color:#66736b;margin:8px 1px 0}
+.weather-attribution a{color:#315b43;text-decoration:underline}
+@media(max-width:420px){.weather-widget{right:12px;width:min(310px,calc(100% - 24px))}.weather-panel{max-height:calc(100dvh - 170px)}}
+
 </style>
 </head>
 <body>
@@ -82,6 +103,15 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Odkrywaj miejsca, poznawaj historie i planuj wycieczki.</p>
   <div id="map" aria-label="Mapa Szlakownika"></div>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
+  <div id="weatherWidget" class="weather-widget">
+   <button id="weatherToggle" class="weather-toggle" type="button" aria-expanded="false" aria-controls="weatherPanel">🌦 Pogoda</button>
+   <div id="weatherPanel" class="weather-panel" hidden>
+    <div class="weather-head"><strong>Warunki na trasie</strong><button id="weatherRefresh" type="button" aria-label="Odśwież pogodę">↻ Odśwież</button></div>
+    <div id="weatherCards" class="weather-grid"><div class="weather-placeholder">Otwórz panel, aby sprawdzić pogodę w miejscu, w którym jesteś, oraz w miejscu docelowym.</div></div>
+    <p id="weatherUpdated" class="weather-updated">Prognoza dla pozycji GPS i celu trasy.</p>
+    <p class="weather-attribution">Źródło: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> • w górach warunki mogą zmieniać się szybko.</p>
+   </div>
+  </div>
   <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button></div>
   <div id="mapStatus" class="map-status" role="status">Mapa regionu Gór Sowich i okolic Wałbrzycha.</div>
  </section>
@@ -116,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.21 • pełny ekran i tryby tras • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.22 • pogoda w miejscu i celu trasy • prognoza wymaga internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -146,6 +176,7 @@ let activePointerId=null,lastDrawPixel=null;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0;
 const mapContainer=map.getContainer();
+let weatherCurrentPoint=null,weatherDestinationPoint=null,weatherRouteEtaSeconds=0,weatherLastUpdated=0,weatherRequestId=0,weatherBusy=false;
 let userRoutes=[];try{userRoutes=JSON.parse(localStorage.getItem('szlakownik_routes')||'[]');if(!Array.isArray(userRoutes))userRoutes=[];}catch(_){userRoutes=[];}
 let plannerPoints=[{id:'start',type:'start',value:'',latlng:null},{id:'end',type:'end',value:'',latlng:null}];
 let lastGeocodeAt=0;const geocodeCache=new Map();
@@ -243,8 +274,160 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();if(e.target?.id==='showSavedGpx')render('own');});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
-map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
+map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');rememberWeatherPosition(e.latlng);$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
 map.on('locationerror',()=>{$('mapStatus').textContent='Nie udało się ustalić lokalizacji. Sprawdź zgodę na GPS i połączenie HTTPS.';setPlannerStatus('Nie udało się ustalić lokalizacji. Sprawdź zgodę na GPS i połączenie HTTPS.');});
+
+function weatherCodeLabel(code){
+ const n=Number(code);
+ if(n===0)return "Bezchmurnie";
+ if(n===1)return "Przeważnie pogodnie";
+ if(n===2)return "Częściowe zachmurzenie";
+ if(n===3)return "Pochmurno";
+ if(n===45||n===48)return "Mgła";
+ if(n===51||n===53||n===55||n===56||n===57)return "Mżawka";
+ if(n===61||n===63||n===65||n===66||n===67)return "Deszcz";
+ if(n===71||n===73||n===75||n===77)return "Śnieg";
+ if(n===80||n===81||n===82)return "Przelotne opady";
+ if(n===85||n===86)return "Przelotny śnieg";
+ if(n>=95)return "Burza";
+ return "Warunki zmienne";
+}
+function weatherCodeIcon(code){
+ const n=Number(code);
+ if(n===0)return "☀️";
+ if(n===1||n===2)return "🌤️";
+ if(n===3)return "☁️";
+ if(n===45||n===48)return "🌫️";
+ if(n>=51&&n<=67)return "🌧️";
+ if(n>=71&&n<=77)return "❄️";
+ if(n>=80&&n<=82)return "🌦️";
+ if(n>=85&&n<=86)return "🌨️";
+ if(n>=95)return "⛈️";
+ return "🌡️";
+}
+function weatherNumber(value,digits=0){
+ const n=Number(value);
+ return Number.isFinite(n)?n.toFixed(digits):"—";
+}
+function weatherWarnings(values){
+ const warnings=[];
+ const code=Number(values.weather_code);
+ const storm=Number(values.thunderstorm_probability);
+ const gust=Number(values.wind_gusts_10m);
+ const chance=Number(values.precipitation_probability);
+ const rain=Number(values.precipitation);
+ const visibility=Number(values.visibility);
+ if((Number.isFinite(code)&&code>=95)||(Number.isFinite(storm)&&storm>=30))warnings.push("Możliwe burze");
+ if(Number.isFinite(gust)&&gust>=45)warnings.push("Porywy wiatru do "+Math.round(gust)+" km/h");
+ if(Number.isFinite(chance)&&chance>=70&&Number.isFinite(rain)&&rain>=1)warnings.push("Duża szansa opadów");
+ if(Number.isFinite(visibility)&&visibility>0&&visibility<1000)warnings.push("Ograniczona widzialność");
+ return warnings;
+}
+function weatherLocalTime(date){
+ return date.toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
+}
+async function fetchWeatherForPoint(point){
+ const url=new URL("https://api.open-meteo.com/v1/forecast");
+ url.search=new URLSearchParams({
+  latitude:String(point.lat),
+  longitude:String(point.lng),
+  current:"temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_gusts_10m",
+  hourly:"temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,visibility,thunderstorm_probability",
+  timezone:"auto",
+  forecast_days:"2",
+  wind_speed_unit:"kmh"
+ }).toString();
+ const response=await fetch(url.toString(),{cache:"no-store"});
+ if(!response.ok)throw new Error("Serwis pogodowy odpowiedział kodem "+response.status+".");
+ const data=await response.json();
+ if(!data||!data.hourly||!Array.isArray(data.hourly.time))throw new Error("Niepełna odpowiedź serwisu pogodowego.");
+ return data;
+}
+function weatherHourlyAt(data,etaSeconds){
+ const hourly=data.hourly||{};
+ if(!hourly.time||!hourly.time.length)return null;
+ const target=Date.now()+Math.max(0,Number(etaSeconds)||0)*1000;
+ let best=-1,bestDiff=Infinity;
+ for(let i=0;i<hourly.time.length;i++){
+  const t=Date.parse(hourly.time[i]);
+  if(!Number.isFinite(t))continue;
+  const diff=Math.abs(t-target);
+  if(diff<bestDiff){best=i;bestDiff=diff;}
+ }
+ if(best<0)return null;
+ const result={};
+ Object.keys(hourly).forEach(key=>{result[key]=hourly[key][best];});
+ return result;
+}
+function weatherCardHtml(title,point,result,etaSeconds){
+ if(!point)return '<div class="weather-placeholder"><strong>'+escapeHtml(title)+'</strong><br>Wyznacz trasę punkt–punkt, aby zobaczyć prognozę w miejscu docelowym.</div>';
+ if(!result||result.error)return '<div class="weather-placeholder"><strong>'+escapeHtml(title)+'</strong><br>'+escapeHtml(result&&result.error?result.error:"Dane pogodowe są chwilowo niedostępne.")+'</div>';
+ const data=result.data;
+ const arriving=Number(etaSeconds)>0;
+ const values=arriving?weatherHourlyAt(data,etaSeconds):(data.current||weatherHourlyAt(data,0));
+ if(!values)return '<div class="weather-placeholder"><strong>'+escapeHtml(title)+'</strong><br>Brak prognozy godzinowej dla tego terminu.</div>';
+ const temp=Number(values.temperature_2m);
+ const apparent=Number(values.apparent_temperature);
+ const code=values.weather_code;
+ const timeLabel=arriving?("Prognoza na dotarcie • "+weatherLocalTime(new Date(Date.now()+etaSeconds*1000))):"Aktualne warunki";
+ const probability=values.precipitation_probability;
+ const wind=values.wind_speed_10m;
+ const gust=values.wind_gusts_10m;
+ const precipitation=values.precipitation;
+ const warnings=weatherWarnings(values);
+ const warningHtml=warnings.length?'<div class="weather-warning">⚠ '+warnings.map(escapeHtml).join(" • ")+'</div>':"";
+ return '<article class="weather-card"><h4>'+escapeHtml(title)+'</h4><div class="weather-time">'+escapeHtml(point.name||"Lokalizacja")+'<br>'+escapeHtml(timeLabel)+'</div><div class="weather-temp">'+weatherCodeIcon(code)+' '+(Number.isFinite(temp)?Math.round(temp)+"°":"—")+'</div><div class="weather-condition">'+escapeHtml(weatherCodeLabel(code))+'</div><div class="weather-details">Odczuwalna: '+(Number.isFinite(apparent)?Math.round(apparent)+"°":"—")+'<br>Wiatr: '+(Number.isFinite(Number(wind))?Math.round(Number(wind))+" km/h":"—")+' • porywy: '+(Number.isFinite(Number(gust))?Math.round(Number(gust))+" km/h":"—")+'<br>Opady: '+(Number.isFinite(Number(probability))?Math.round(Number(probability))+"%":"—")+' • '+(Number.isFinite(Number(precipitation))?Number(precipitation).toFixed(1)+" mm":"—")+'</div>'+warningHtml+'</article>';
+}
+function requestWeatherPosition(){
+ return new Promise((resolve,reject)=>{
+  if(!("geolocation" in navigator)){reject(new Error("Ta przeglądarka nie udostępnia GPS."));return;}
+  navigator.geolocation.getCurrentPosition(position=>{
+   const point={lat:position.coords.latitude,lng:position.coords.longitude,name:"Twoja lokalizacja"};
+   weatherCurrentPoint=point;resolve(point);
+  },error=>{
+   const messages={1:"Brak zgody na lokalizację GPS.",2:"Nie udało się ustalić pozycji GPS.",3:"Upłynął czas oczekiwania na GPS."};
+   reject(new Error(messages[error.code]||"Nie udało się odczytać GPS."));
+  },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
+ });
+}
+function rememberWeatherPosition(latlng){
+ if(!latlng)return;
+ weatherCurrentPoint={lat:Number(latlng.lat),lng:Number(latlng.lng),name:"Twoja lokalizacja"};
+ if(!$("weatherPanel").hidden&&Date.now()-weatherLastUpdated>15*60*1000)refreshWeather(true);
+}
+async function refreshWeather(force){
+ if(weatherBusy)return;
+ if(!$("weatherPanel")||$("weatherPanel").hidden)return;
+ weatherBusy=true;
+ const requestId=++weatherRequestId;
+ $("weatherCards").innerHTML='<div class="weather-placeholder">Pobieram aktualne warunki i prognozę dla celu trasy…</div>';
+ $("weatherUpdated").textContent="Łączenie z serwisem pogodowym…";
+ let locationError=null;
+ try{
+  if(!weatherCurrentPoint)await requestWeatherPosition();
+ }catch(error){locationError=error.message||"Nie udało się ustalić lokalizacji.";}
+ const currentPoint=weatherCurrentPoint;
+ const destinationPoint=weatherDestinationPoint;
+ const currentPromise=currentPoint?fetchWeatherForPoint(currentPoint).then(data=>({data})).catch(error=>({error:error.message||"Brak danych pogodowych."})):Promise.resolve({error:locationError||"Włącz lokalizację GPS, aby sprawdzić pogodę tutaj."});
+ const destinationPromise=destinationPoint?fetchWeatherForPoint(destinationPoint).then(data=>({data})).catch(error=>({error:error.message||"Brak danych pogodowych."})):Promise.resolve(null);
+ const results=await Promise.all([currentPromise,destinationPromise]);
+ if(requestId!==weatherRequestId){weatherBusy=false;return;}
+ const currentHtml=weatherCardHtml("Tu jesteś",currentPoint,results[0],0);
+ const destinationHtml=destinationPoint?weatherCardHtml("Cel trasy",destinationPoint,results[1],weatherRouteEtaSeconds):'<div class="weather-placeholder"><strong>Cel trasy</strong><br>Wyznacz trasę punkt–punkt, a pokażemy prognozę w miejscu docelowym na przewidywaną godzinę dotarcia.</div>';
+ $("weatherCards").innerHTML=currentHtml+destinationHtml;
+ weatherLastUpdated=Date.now();
+ $("weatherUpdated").textContent="Aktualizacja: "+new Date(weatherLastUpdated).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
+ weatherBusy=false;
+}
+$("weatherToggle").addEventListener("click",()=>{
+ const panel=$("weatherPanel");
+ const opening=panel.hidden;
+ panel.hidden=!opening;
+ $("weatherToggle").setAttribute("aria-expanded",opening?"true":"false");
+ if(opening)refreshWeather(true);
+});
+$("weatherRefresh").addEventListener("click",()=>refreshWeather(true));
+
 function setPlannerStatus(msg){$('routeStatus').textContent=msg;}
 function renderPlannerPoints(){
  $('plannerPoints').innerHTML=plannerPoints.map((p,i)=>`<div class="point-row"><span class="point-tag">${p.type==='start'?'A':p.type==='end'?'B':i}</span><input id="planner-${p.id}" data-point-id="${p.id}" placeholder="${p.type==='start'?'Punkt początkowy lub adres':p.type==='end'?'Punkt końcowy lub adres':'Punkt pośredni lub adres'}" value="${escapeHtml(p.value)}"><div class="point-tools"><button type="button" data-pick="${i}" title="Wskaż na mapie">Mapa</button>${p.type==='via'?`<button type="button" data-remove="${i}" title="Usuń punkt">Usuń</button>`:''}</div></div>`).join('');
@@ -256,7 +439,7 @@ $('plannerPoints').addEventListener('click',e=>{
  const remove=e.target.closest('[data-remove]');if(remove){plannerPoints.splice(Number(remove.dataset.remove),1);renderPlannerPoints();}
 });
 $('addWaypoint').onclick=()=>{const id='via'+Date.now();plannerPoints.splice(plannerPoints.length-1,0,{id,type:'via',value:'',latlng:null});renderPlannerPoints();};
-$('clearPlanner').onclick=()=>{stopNavigation(false);plannerPoints=[{id:'start',type:'start',value:'',latlng:null},{id:'end',type:'end',value:'',latlng:null}];renderPlannerPoints();plannerPins.clearLayers();if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];routeSource='planner';$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';updateNavigationControls();setPlannerStatus('Punkty i wyznaczona trasa zostały wyczyszczone.');};
+$('clearPlanner').onclick=()=>{stopNavigation(false);plannerPoints=[{id:'start',type:'start',value:'',latlng:null},{id:'end',type:'end',value:'',latlng:null}];renderPlannerPoints();plannerPins.clearLayers();if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';updateNavigationControls();setPlannerStatus('Punkty i wyznaczona trasa zostały wyczyszczone.');};
 map.on('click',e=>{
  // W trybie rysowania punkty zbierają zdarzenia pointermove; klik Leafleta nie może dublować punktów.
  if(drawing)return;
@@ -337,7 +520,7 @@ $('travelMode').addEventListener('change',()=>{
 });
 $('exitFullscreenNavigation').addEventListener('click',()=>stopNavigation(true));
 async function calculateRoute(){
- const btn=$('calculateRoute');btn.disabled=true;btn.textContent='Wyznaczam…';stopNavigation(false);routeSource='planner';routeGeometry=[];updateNavigationControls();$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';
+ const btn=$('calculateRoute');btn.disabled=true;btn.textContent='Wyznaczam…';stopNavigation(false);routeSource='planner';routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;updateNavigationControls();$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';
  try{
   if(routeLine){map.removeLayer(routeLine);routeLine=null;}
   routeGeometry=[];
@@ -367,6 +550,7 @@ async function calculateRoute(){
   const coords=[];for(const leg of data.trip.legs){const points=decodePolyline(leg.shape,6);coords.push(...(coords.length?points.slice(1):points));}
   if(!coords.length)throw new Error('Silnik tras nie zwrócił geometrii trasy.');
   routeGeometry=coords;
+  weatherRouteEtaSeconds=Math.max(0,Number(data.trip.summary&&data.trip.summary.time)||0);
   routeGuidance=[];let shapeOffset=0;for(const leg of data.trip.legs){for(const m of (leg.maneuvers||[])){if(m.instruction)routeGuidance.push({index:shapeOffset+Number(m.begin_shape_index||0),instruction:String(m.instruction)});}shapeOffset+=decodePolyline(leg.shape,6).length-1;}nextGuidanceIndex=0;
   stopNavigation(false);routeSource='planner';
   if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#c08b25',weight:6,opacity:.95}).addTo(map);
@@ -388,6 +572,15 @@ function buildRouteDistances(){
   routeCumulativeMeters[i]=routeCumulativeMeters[i-1]+a.distanceTo(b);
  }
  routeProgressIndex=0;
+ if(routeGeometry.length){
+  const end=routeGeometry[routeGeometry.length-1];
+  let label='Koniec trasy';
+  if(routeSource==='planner'){const endPoint=plannerPoints.find(point=>point.type==='end');label=endPoint&&endPoint.value?endPoint.value:'Cel trasy';}
+  else if(routeSource==='draw')label='Koniec narysowanej trasy';
+  else if(routeSource==='saved')label='Koniec zapisanej trasy';
+  weatherDestinationPoint={lat:Number(end[0]),lng:Number(end[1]),name:label};
+  if(!$('weatherPanel').hidden)refreshWeather(true);
+ }
 }
 function updateNavigationControls(){
  const hasRoute=routeGeometry.length>1;
@@ -459,6 +652,7 @@ function onNavigationPosition(position){
  let heading=Number.isFinite(position.coords.heading)&&position.coords.heading>=0&&position.coords.speed>0.5?position.coords.heading:null;
  if(heading===null&&lastNavigationLatLng&&lastNavigationLatLng.distanceTo(here)>3)heading=calculateBearing(lastNavigationLatLng,here);
  lastNavigationLatLng=here;
+ rememberWeatherPosition(here);
  if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeHikerIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
  else navigationMarker.setLatLng(here);
  const art=navigationMarker.getElement()?.querySelector('.hiker-gps-art');
@@ -605,7 +799,7 @@ $('saveRoute').onclick=()=>{
  if(drawLine){map.removeLayer(drawLine);drawLine=null;}
  $('routeName').value='';$('routeStatusDraw').textContent='Trasa zapisana na tym urządzeniu.';render('own');
 };
-$('clearRoute').onclick=()=>{stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];routeSource='planner';$('navigationStatus').hidden=true;drawn=[];drawnPins.clearLayers();if(drawLine){map.removeLayer(drawLine);drawLine=null;}drawing=false;finishFreehand();lastDrawPixel=null;plannerPins.clearLayers();$('routeMetrics').textContent='';$('routeSteps').innerHTML='';$('routeStatusDraw').textContent='Wyczyszczono linie tras na mapie.';$('mapStatus').textContent='Linie tras i znaczniki zostały usunięte z mapy.';updateNavigationControls();};
+$('clearRoute').onclick=()=>{stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;drawn=[];drawnPins.clearLayers();if(drawLine){map.removeLayer(drawLine);drawLine=null;}drawing=false;finishFreehand();lastDrawPixel=null;plannerPins.clearLayers();$('routeMetrics').textContent='';$('routeSteps').innerHTML='';$('routeStatusDraw').textContent='Wyczyszczono linie tras na mapie.';$('mapStatus').textContent='Linie tras i znaczniki zostały usunięte z mapy.';updateNavigationControls();};
 function showSavedRoute(i){const r=userRoutes[i];if(!r||!Array.isArray(r.points)||r.points.length<2)return;stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}const coords=r.points.map(p=>[Number(p.lat),Number(p.lng)]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(coords.length<2)return;if(routeLine)map.removeLayer(routeLine);routeGeometry=coords;routeSource='saved';routeGuidance=[];routeProgressIndex=0;nextGuidanceIndex=0;buildRouteDistances();routeLine=L.polyline(coords,{color:r.color||'#315b43',weight:5,opacity:.95}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[24,24]});$('navigationStatus').hidden=false;$('navigationStatus').textContent='Zapisana trasa gotowa. Możesz rozpocząć nawigację GPS.';updateNavigationControls();}
 function deleteSavedRoute(i){userRoutes.splice(i,1);localStorage.setItem('szlakownik_routes',JSON.stringify(userRoutes));renderOwn();}
 updateNavigationControls();
