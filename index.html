@@ -347,6 +347,9 @@ function weatherHourlyAt(data,etaSeconds){
  const hourly=data.hourly||{};
  if(!hourly.time||!hourly.time.length)return null;
  const target=Date.now()+Math.max(0,Number(etaSeconds)||0)*1000;
+ const firstTime=Date.parse(hourly.time[0]),lastTime=Date.parse(hourly.time[hourly.time.length-1]);
+ if(Number.isFinite(firstTime)&&target<firstTime-60*60*1000)return null;
+ if(Number.isFinite(lastTime)&&target>lastTime+60*60*1000)return null;
  let best=-1,bestDiff=Infinity;
  for(let i=0;i<hourly.time.length;i++){
   const t=Date.parse(hourly.time[i]);
@@ -364,7 +367,8 @@ function weatherCardHtml(title,point,result,etaSeconds){
  if(!result||result.error)return '<div class="weather-placeholder"><strong>'+escapeHtml(title)+'</strong><br>'+escapeHtml(result&&result.error?result.error:"Dane pogodowe są chwilowo niedostępne.")+'</div>';
  const data=result.data;
  const arriving=Number(etaSeconds)>0;
- const values=arriving?weatherHourlyAt(data,etaSeconds):(data.current||weatherHourlyAt(data,0));
+ const hourlyValues=weatherHourlyAt(data,arriving?etaSeconds:0);
+ const values=arriving?hourlyValues:Object.assign({},hourlyValues||{},data.current||{});
  if(!values)return '<div class="weather-placeholder"><strong>'+escapeHtml(title)+'</strong><br>Brak prognozy godzinowej dla tego terminu.</div>';
  const temp=Number(values.temperature_2m);
  const apparent=Number(values.apparent_temperature);
@@ -573,6 +577,7 @@ function buildRouteDistances(){
  }
  routeProgressIndex=0;
  if(routeGeometry.length){
+  if(routeSource!=='planner')weatherRouteEtaSeconds=0;
   const end=routeGeometry[routeGeometry.length-1];
   let label='Koniec trasy';
   if(routeSource==='planner'){const endPoint=plannerPoints.find(point=>point.type==='end');label=endPoint&&endPoint.value?endPoint.value:'Cel trasy';}
