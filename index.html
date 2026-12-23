@@ -104,7 +104,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.18 • zapis tras GPX i nawigacja • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.19 • zapis tras GPX i nawigacja • mapy i routing wymagają internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -157,7 +157,7 @@ function render(page='home'){
  $('intro').textContent=(configs[page]||configs.home)[1];
  document.querySelectorAll('#appMenu button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(showHome)renderHomeRecommendations();
- if(page==='walk')$('content').innerHTML='<h2>Oznakowane szlaki piesze PTTK</h2><div class="notice">Kolory: czerwony, niebieski, żółty, zielony i czarny. Kolor oznacza rodzaj oznakowania, a nie poziom trudności. Przebiegi w Szlakowniku dodamy po uzyskaniu i sprawdzeniu danych źródłowych.</div><div class="cards"><div class="card"><h3>Szlaki Dolnego Śląska – PTTK</h3><p class="muted">Oficjalna regionalna platforma prezentuje przebiegi szlaków pieszych, ich kolory, długości i powiązane atrakcje.</p><a class="place-source" href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">Otwórz mapę PTTK Dolnego Śląska ↗</a></div><div class="card"><h3>Wczytaj ślad GPX</h3><p class="muted">Jeśli masz plik GPX szlaku, możesz wyświetlić jego przebieg na mapie Szlakownika. Plik pozostaje na Twoim urządzeniu.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Pokaż GPX na mapie</button></div><div id="gpxStatus" class="map-status" role="status">Nie wczytano jeszcze pliku GPX.</div></div><div class="card"><h3>Rejestr Szlakownika</h3><p class="muted">Docelowo: nazwa szlaku, kolor, przebieg na mapie, długość, przewyższenie, czas przejścia i połączenia z atrakcjami.</p><span class="pill">Integracja danych w przygotowaniu</span></div></div>';
+ if(page==='walk')$('content').innerHTML='<h2>Oznakowane szlaki piesze PTTK</h2><div class="notice">Kolory: czerwony, niebieski, żółty, zielony i czarny. Kolor oznacza rodzaj oznakowania, a nie poziom trudności. Przebiegi w Szlakowniku dodamy po uzyskaniu i sprawdzeniu danych źródłowych.</div><div class="cards"><div class="card"><h3>Szlaki Dolnego Śląska – PTTK</h3><p class="muted">Oficjalna regionalna platforma prezentuje przebiegi szlaków pieszych, ich kolory, długości i powiązane atrakcje.</p><a class="place-source" href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">Otwórz mapę PTTK Dolnego Śląska ↗</a></div><div class="card"><h3>Wczytaj ślad GPX</h3><p class="muted">Jeśli masz plik GPX szlaku, możesz wyświetlić jego przebieg na mapie Szlakownika. Plik pozostaje na Twoim urządzeniu.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Pokaż GPX na mapie</button></div><div id="gpxStatus" class="map-status" role="status">Nie wczytano jeszcze pliku GPX.</div><button type="button" id="showSavedGpx">Otwórz moje zapisane trasy</button></div><div class="card"><h3>Rejestr Szlakownika</h3><p class="muted">Docelowo: nazwa szlaku, kolor, przebieg na mapie, długość, przewyższenie, czas przejścia i połączenia z atrakcjami.</p><span class="pill">Integracja danych w przygotowaniu</span></div></div>';
  if(page==='bike')$('content').innerHTML='<h2>Trasy rowerowe</h2><div class="cards"><div class="card"><h3>Rekreacyjne i rodzinne</h3><p class="muted">Dystans, nawierzchnia, przewyższenie i czas przejazdu.</p></div><div class="card"><h3>MTB i górskie</h3><p class="muted">Profil wysokościowy, trudność techniczna i rodzaj podłoża.</p></div><div class="card"><h3>Szosowe</h3><p class="muted">Długość, typ dróg i natężenie ruchu — jeśli dane będą dostępne.</p></div></div><p class="muted">Baza tras rowerowych zostanie dodana po weryfikacji źródeł i licencji danych.</p>';
  if(page==='own')renderOwn();
  closeMenu();
@@ -180,15 +180,24 @@ function loadGpxFile(){
    waypoints.forEach((point,i)=>L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindPopup('Punkt GPX '+(i+1)).addTo(gpxLayer));
    const bounds=L.featureGroup(lines).getBounds();
    map.fitBounds(bounds,{padding:[25,25]});
-   const name=xml.querySelector('trk name,rte name')?.textContent?.trim()||file.name.replace(/\\.gpx$/i,'');
+   const name=xml.querySelector('trk name,rte name')?.textContent?.trim()||file.name.replace(/\.gpx$/i,'');
    const count=segments.reduce((sum,points)=>sum+points.length,0);
    const savedPoints=segments.flatMap(points=>points.map(p=>({lat:p[0],lng:p[1]})));
+   const saved={name,mode:'Piesza',source:'gpx',color,points:savedPoints,savedAt:new Date().toISOString()};
+   const previous=userRoutes.slice();
    const existing=userRoutes.findIndex(r=>r.source==='gpx'&&r.name===name);
-   const saved={name,mode:'Piesza',source:'gpx',color,points:savedPoints};
    if(existing>=0)userRoutes[existing]=saved;else userRoutes.push(saved);
-   try{localStorage.setItem('szlakownik_routes',JSON.stringify(userRoutes));}
-   catch(_){if(existing>=0)userRoutes[existing]=userRoutes[existing];else userRoutes.pop();throw new Error('Ślad pokazano na mapie, ale nie udało się go zapisać. Pamięć telefonu może być pełna.');}
-   $('gpxStatus').textContent='Wczytano i zapisano: '+name+' • '+segments.length+' odcinków • '+count+' punktów. Znajdziesz go później w „Moje trasy”.';
+   try{
+    const serialized=JSON.stringify(userRoutes);
+    localStorage.setItem('szlakownik_routes',serialized);
+    const check=JSON.parse(localStorage.getItem('szlakownik_routes')||'[]');
+    if(!Array.isArray(check)||!check.some(r=>r.source==='gpx'&&r.name===name))throw new Error('Kontrola zapisu nie powiodła się.');
+    userRoutes=check;
+   }catch(error){
+    userRoutes=previous;
+    throw new Error('Ślad pokazano na mapie, ale telefon nie potwierdził zapisu. Spróbuj ponownie; szczegóły: '+(error?.message||'brak miejsca w pamięci aplikacji'));
+   }
+   $('gpxStatus').textContent='Zapisano trasę „'+name+'” w Moich trasach ('+count+' punktów). Użyj przycisku poniżej, aby ją otworzyć.';
   }catch(error){$('gpxStatus').textContent=error.message||'Nie udało się odczytać pliku GPX.';}
  };
  reader.onerror=()=>$('gpxStatus').textContent='Nie udało się odczytać pliku z urządzenia.';
@@ -216,7 +225,7 @@ document.addEventListener('click',e=>{
  const nav=e.target.closest('[data-navigate-route]');if(nav){showSavedRoute(Number(nav.dataset.navigateRoute));startNavigation();}
  const del=e.target.closest('[data-delete-route]');if(del)deleteSavedRoute(Number(del.dataset.deleteRoute));
 });
-document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();});
+document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();if(e.target?.id==='showSavedGpx')render('own');});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
 map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
