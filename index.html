@@ -104,10 +104,13 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.19 • zapis tras GPX i nawigacja • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.20 • wędrowiec GPS • mapy i routing wymagają internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
+const hikerCss=document.createElement('style');
+hikerCss.textContent='.hiker-gps-icon{background:transparent;border:0!important}.hiker-gps-art{width:54px;height:66px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));transform-origin:27px 58px;transition:transform .35s ease}';
+document.head.appendChild(hikerCss);
 const places=[
 {name:'Podziemne Miasto Osówka',lat:50.669638,lon:16.418246,type:'Podziemia',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
 {name:'Sztolnie Walimskie – Rzeczka',lat:50.6978,lon:16.4841,type:'Historia',description:'Jeden z siedmiu kompleksów projektu Riese w Górach Sowich. Udostępniona trasa prowadzi przez podziemne wyrobiska z okresu II wojny światowej; zwiedzanie odbywa się z przewodnikiem.',url:'https://sztolnie.pl/',source:'Oficjalna strona Sztolni Walimskich'},
@@ -128,7 +131,7 @@ const gpxLayer=L.layerGroup().addTo(map);
 places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.type)}`).addTo(attractionLayer));
 let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null;
 let activePointerId=null,lastDrawPixel=null;
-let navigationWatchId=null,navigationMarker=null,navigationActive=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner';
+let navigationWatchId=null,navigationMarker=null,navigationActive=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0;
 const mapContainer=map.getContainer();
 let userRoutes=[];try{userRoutes=JSON.parse(localStorage.getItem('szlakownik_routes')||'[]');if(!Array.isArray(userRoutes))userRoutes=[];}catch(_){userRoutes=[];}
@@ -403,11 +406,42 @@ function onNavigationError(error){
  const messages={1:'Brak zgody na lokalizację. Zezwól aplikacji na korzystanie z GPS.',2:'Nie udało się ustalić pozycji GPS. Spróbuj na otwartej przestrzeni.',3:'Upłynął czas oczekiwania na GPS.'};
  setNavigationStatus(messages[error.code]||'Wystąpił problem z lokalizacją GPS.');
 }
+function makeHikerIcon(){
+ const art=`<div class="hiker-gps-art" style="transform:rotate(0deg)">
+ <svg xmlns="http://www.w3.org/2000/svg" width="54" height="66" viewBox="0 0 54 66" aria-hidden="true">
+  <ellipse cx="27" cy="58" rx="19" ry="5" fill="#087bd8" opacity=".28"/>
+  <path d="M39 29 L48 61" stroke="#28343b" stroke-width="2.8" stroke-linecap="round"/><path d="M46 59 L50 63" stroke="#28343b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M11 25 Q5 29 8 43 L16 46 Q23 39 20 27Z" fill="#174d7b" stroke="#132b3a" stroke-width="1.8"/>
+  <path d="M13 24 Q10 18 15 13 L23 12 Q29 17 26 24 L23 38 L13 37Z" fill="#e24a27" stroke="#612719" stroke-width="1.8"/>
+  <path d="M15 27 L8 39 L5 47" fill="none" stroke="#e24a27" stroke-width="5" stroke-linecap="round"/>
+  <path d="M24 28 L31 37 L36 42" fill="none" stroke="#e24a27" stroke-width="5" stroke-linecap="round"/>
+  <path d="M15 38 L12 50 L8 57" fill="none" stroke="#27343d" stroke-width="5" stroke-linecap="round"/>
+  <path d="M22 38 L26 49 L31 56" fill="none" stroke="#27343d" stroke-width="5" stroke-linecap="round"/>
+  <path d="M6 57 L13 59 M28 56 L35 58" stroke="#49352a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M14 15 Q12 8 20 6 Q28 7 28 15Z" fill="#185b87" stroke="#132b3a" stroke-width="1.7"/>
+  <path d="M20 17 Q26 16 28 20 L25 26 L18 24Z" fill="#e9b18a" stroke="#5b342b" stroke-width="1.4"/>
+  <path d="M26 19 L32 21" stroke="#26323a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M12 19 Q7 27 11 35" fill="none" stroke="#f59a38" stroke-width="2.5"/>
+  <path d="M13 22 L19 26 L19 35" fill="none" stroke="#ffb24c" stroke-width="1.6"/>
+  <path d="M6 45 L3 47 L5 50" fill="none" stroke="#28343b" stroke-width="2" stroke-linecap="round"/>
+ </svg></div>`;
+ return L.divIcon({className:'hiker-gps-icon',html:art,iconSize:[54,66],iconAnchor:[27,58]});
+}
+function calculateBearing(from,to){
+ const rad=Math.PI/180,lat1=from.lat*rad,lat2=to.lat*rad,dLon=(to.lng-from.lng)*rad;
+ const y=Math.sin(dLon)*Math.cos(lat2),x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+ return (Math.atan2(y,x)/rad+360)%360;
+}
 function onNavigationPosition(position){
  if(!navigationActive||!routeGeometry.length)return;
  const here=L.latLng(position.coords.latitude,position.coords.longitude);
- if(!navigationMarker){navigationMarker=L.circleMarker(here,{radius:9,color:'#fff',weight:3,fillColor:'#1976d2',fillOpacity:1}).addTo(map).bindPopup('Twoja lokalizacja');}
+ let heading=Number.isFinite(position.coords.heading)&&position.coords.heading>=0&&position.coords.speed>0.5?position.coords.heading:null;
+ if(heading===null&&lastNavigationLatLng&&lastNavigationLatLng.distanceTo(here)>3)heading=calculateBearing(lastNavigationLatLng,here);
+ lastNavigationLatLng=here;
+ if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeHikerIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
  else navigationMarker.setLatLng(here);
+ const art=navigationMarker.getElement()?.querySelector('.hiker-gps-art');
+ if(art&&heading!==null)art.style.transform='rotate('+heading.toFixed(0)+'deg)';
  let nearest=routeProgressIndex,best=Infinity;
  // Szukamy najbliższego punktu od aktualnego postępu, z niewielkim zapasem wstecz.
  for(let i=Math.max(0,routeProgressIndex-3);i<routeGeometry.length;i++){
