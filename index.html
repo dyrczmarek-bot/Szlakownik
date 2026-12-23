@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.16</title>
+<title>Szlakownik — wersja 0.17</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -104,7 +104,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.16 • komunikaty głosowe • mapy i routing wymagają internetu</footer>
+<footer>Szlakownik 0.17 • GPX i komunikaty głosowe • mapy i routing wymagają internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -124,6 +124,7 @@ const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/se
 const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'Labels and boundaries © Esri',maxZoom:19,opacity:1});
 streetLayer.addTo(map);
 const attractionLayer=L.layerGroup().addTo(map),plannerPins=L.layerGroup().addTo(map),drawnPins=L.layerGroup().addTo(map);
+const gpxLayer=L.layerGroup().addTo(map);
 places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.type)}`).addTo(attractionLayer));
 let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null;
 let activePointerId=null,lastDrawPixel=null;
@@ -156,11 +157,36 @@ function render(page='home'){
  $('intro').textContent=(configs[page]||configs.home)[1];
  document.querySelectorAll('#appMenu button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(showHome)renderHomeRecommendations();
- if(page==='walk')$('content').innerHTML='<h2>Oznakowane szlaki piesze PTTK</h2><div class="notice">Kolory: czerwony, niebieski, żółty, zielony i czarny. Kolor oznacza rodzaj oznakowania, a nie poziom trudności. Przebiegi w Szlakowniku dodamy po uzyskaniu i sprawdzeniu danych źródłowych.</div><div class="cards"><div class="card"><h3>Szlaki Dolnego Śląska – PTTK</h3><p class="muted">Oficjalna regionalna platforma prezentuje przebiegi szlaków pieszych, ich kolory, długości i powiązane atrakcje. Otwórz ją, aby sprawdzić aktualny przebieg w terenie.</p><a class="place-source" href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">Otwórz mapę PTTK Dolnego Śląska ↗</a></div><div class="card"><h3>Rejestr Szlakownika</h3><p class="muted">Docelowo: nazwa szlaku, kolor, przebieg na mapie, długość, przewyższenie, czas przejścia i połączenia z atrakcjami.</p><span class="pill">Integracja danych w przygotowaniu</span></div><div class="card"><h3>Ważne rozróżnienie</h3><p class="muted">Nie każdy szlak turystyczny jest administrowany przez PTTK. W aplikacji oznaczymy osobno szlaki PTTK i pozostałe trasy.</p></div></div>';
+ if(page==='walk')$('content').innerHTML='<h2>Oznakowane szlaki piesze PTTK</h2><div class="notice">Kolory: czerwony, niebieski, żółty, zielony i czarny. Kolor oznacza rodzaj oznakowania, a nie poziom trudności. Przebiegi w Szlakowniku dodamy po uzyskaniu i sprawdzeniu danych źródłowych.</div><div class="cards"><div class="card"><h3>Szlaki Dolnego Śląska – PTTK</h3><p class="muted">Oficjalna regionalna platforma prezentuje przebiegi szlaków pieszych, ich kolory, długości i powiązane atrakcje.</p><a class="place-source" href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">Otwórz mapę PTTK Dolnego Śląska ↗</a></div><div class="card"><h3>Wczytaj ślad GPX</h3><p class="muted">Jeśli masz plik GPX szlaku, możesz wyświetlić jego przebieg na mapie Szlakownika. Plik pozostaje na Twoim urządzeniu.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Pokaż GPX na mapie</button></div><div id="gpxStatus" class="map-status" role="status">Nie wczytano jeszcze pliku GPX.</div></div><div class="card"><h3>Rejestr Szlakownika</h3><p class="muted">Docelowo: nazwa szlaku, kolor, przebieg na mapie, długość, przewyższenie, czas przejścia i połączenia z atrakcjami.</p><span class="pill">Integracja danych w przygotowaniu</span></div></div>';
  if(page==='bike')$('content').innerHTML='<h2>Trasy rowerowe</h2><div class="cards"><div class="card"><h3>Rekreacyjne i rodzinne</h3><p class="muted">Dystans, nawierzchnia, przewyższenie i czas przejazdu.</p></div><div class="card"><h3>MTB i górskie</h3><p class="muted">Profil wysokościowy, trudność techniczna i rodzaj podłoża.</p></div><div class="card"><h3>Szosowe</h3><p class="muted">Długość, typ dróg i natężenie ruchu — jeśli dane będą dostępne.</p></div></div><p class="muted">Baza tras rowerowych zostanie dodana po weryfikacji źródeł i licencji danych.</p>';
  if(page==='own')renderOwn();
  closeMenu();
  setTimeout(()=>map.invalidateSize(),120);
+}
+function loadGpxFile(){
+ const file=$('gpxFile')?.files?.[0];
+ if(!file){$('gpxStatus').textContent='Najpierw wybierz plik GPX.';return;}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const xml=new DOMParser().parseFromString(String(reader.result),'application/xml');
+   if(xml.querySelector('parsererror'))throw new Error('Plik GPX ma nieprawidłową strukturę XML.');
+   const segments=[...xml.querySelectorAll('trkseg,rte')].map(node=>[...node.querySelectorAll(':scope > trkpt,:scope > rtept')].map(p=>[Number(p.getAttribute('lat')),Number(p.getAttribute('lon'))]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)).filter(points=>points.length>1);
+   const waypoints=[...xml.querySelectorAll('wpt')].map(p=>[Number(p.getAttribute('lat')),Number(p.getAttribute('lon'))]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180);
+   if(!segments.length)throw new Error('Nie znaleziono śladu ani trasy w pliku GPX.');
+   gpxLayer.clearLayers();
+   const color=$('gpxColor').value;
+   const lines=segments.map(points=>L.polyline(points,{color,weight:5,opacity:.9}).addTo(gpxLayer));
+   waypoints.forEach((point,i)=>L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindPopup('Punkt GPX '+(i+1)).addTo(gpxLayer));
+   const bounds=L.featureGroup(lines).getBounds();
+   map.fitBounds(bounds,{padding:[25,25]});
+   const name=xml.querySelector('trk name,rte name')?.textContent?.trim()||file.name;
+   const count=segments.reduce((sum,points)=>sum+points.length,0);
+   $('gpxStatus').textContent='Wczytano: '+name+' • '+segments.length+' odcinków • '+count+' punktów. Ślad widoczny na mapie do końca tej sesji.';
+  }catch(error){$('gpxStatus').textContent=error.message||'Nie udało się odczytać pliku GPX.';}
+ };
+ reader.onerror=()=>$('gpxStatus').textContent='Nie udało się odczytać pliku z urządzenia.';
+ reader.readAsText(file);
 }
 function renderHomeRecommendations(){
  $('recommendedCards').innerHTML=places.map((p,i)=>`<article class="card recommend-card"><div class="recommend-top"><span class="pill">${escapeHtml(p.type)}</span><span class="recommend-number">0${i+1}</span></div><h3>${escapeHtml(p.name)}</h3><p class="muted">${escapeHtml(p.description)}</p><button type="button" data-place="${i}">Pokaż na mapie</button><a class="place-source" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.source)} ↗</a></article>`).join('');
@@ -183,6 +209,7 @@ document.addEventListener('click',e=>{
  const show=e.target.closest('[data-show-route]');if(show)showSavedRoute(Number(show.dataset.showRoute));
  const del=e.target.closest('[data-delete-route]');if(del)deleteSavedRoute(Number(del.dataset.deleteRoute));
 });
+document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
 map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
