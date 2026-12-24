@@ -16,13 +16,13 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.47**.
+Aktualna wersja: **0.48**.
 
 ### Działające elementy prototypu
 
 - Mapa Leaflet z podkładem OpenStreetMap i widokiem satelitarnym.
 - Widok początkowy obejmujący Polskę oraz przycisk powrotu do widoku ogólnopolskiego.
-- Wyszukiwanie Photon/OpenStreetMap z uwzględnieniem kraju i kontekstu geograficznego.
+- Wyszukiwanie Photon/OpenStreetMap z uwzględnieniem kraju i kontekstu geograficznego; dodatkowe rozpoznawanie sklejonych zapisów numeru, ulicy i miejscowości z kontrolą dokładnej nazwy miejscowości, ulicy i numeru domu.
 - Planowanie tras pieszych, samochodowych i rowerowych przez publiczną usługę Valhalla.
 - Punkty pośrednie i alternatywne warianty tras A–B, jeżeli usługa je zwraca.
 - Rysowanie własnych tras, import i eksport GPX.
