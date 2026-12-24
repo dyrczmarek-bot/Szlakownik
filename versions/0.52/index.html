@@ -880,7 +880,7 @@ async function requestValhallaTrip(payload,segmentLabel=''){
  return data;
 }
 async function calculateRoute(){
- clearRouteEnforcement('Wyznaczam nową trasę. Urządzenia zostaną sprawdzone po wybraniu jej przebiegu.');
+ clearRouteEnforcement();
  const btn=$('calculateRoute');let stage='kontrola danych';
  try{
   btn.disabled=true;btn.textContent='Wyznaczam…';window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError='';
@@ -1158,7 +1158,7 @@ function renderRouteEnforcementResults(markers,oppCount,serverTimestamp){
   content+='<div>Fotoradary: '+counts.speed+' • punkty OPP: '+counts.opp+' • RedLight: '+counts.redlight+(oppCount?' • odcinki OPP: '+oppCount:'')+'.</div>';
   content+='<ul class="route-enforcement-list">'+markers.slice().sort((a,b)=>a.alongMeters-b.alongMeters).map(item=>'<li><strong>'+escapeHtml(item.label)+'</strong> — '+formatRouteDeviceDistance(item.alongMeters)+' <a href="'+routeEnforcementObjectUrl(item.objectType,item.objectId)+'" target="_blank" rel="noopener noreferrer">szczegóły ↗</a></li>').join('')+'</ul>';
  }
- content+='<p class="route-enforcement-note">Źródło: OpenStreetMap (ODbL), dane społecznościowe. To nie jest kompletna ani oficjalna baza CANARD; brak znacznika nie oznacza braku urządzenia. Zweryfikuj lokalizacje na <a href="https://canard.gitd.gov.pl/mapa" target="_blank" rel="noopener noreferrer">oficjalnej mapie CANARD ↗</a>.'+timestamp+'</p>';
+ content+='<p class="route-enforcement-note">Źródło: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors (ODbL)</a>, dane społecznościowe. To nie jest kompletna ani oficjalna baza CANARD; brak znacznika nie oznacza braku urządzenia. Zweryfikuj lokalizacje na <a href="https://canard.gitd.gov.pl/mapa" target="_blank" rel="noopener noreferrer">oficjalnej mapie CANARD ↗</a>.'+timestamp+'</p>';
  panel.dataset.state='success';panel.innerHTML=content;panel.hidden=false;
 }
 async function refreshRouteEnforcementForSelectedRoute(){
