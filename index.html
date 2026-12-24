@@ -991,7 +991,7 @@ function structuredAddressCandidates(query){
  if(!raw)return [];
  const candidates=[];
  const add=(street,city)=>{
-  street=String(street||'').trim().replace(/^(?:ulica|ul)\\.?\\s+/i,'');
+  street=String(street||'').trim().replace(/^(?:ulica|ul)\.?\s+/i,'');
   city=String(city||'').trim();
   if(!street)return;
   const key=normalizePlaceText(street)+'|'+normalizePlaceText(city);
@@ -1002,9 +1002,9 @@ function structuredAddressCandidates(query){
   add(commaParts[0],commaParts.slice(1).join(', '));
   return candidates;
  }
- const cleaned=raw.replace(/^(?:ulica|ul)\\.?\\s+/i,'').trim();
+ const cleaned=raw.replace(/^(?:ulica|ul)\.?\s+/i,'').trim();
  const address=splitStreetHouseNumber(cleaned);
- const words=address.street.split(/\\s+/).filter(Boolean);
+ const words=address.street.split(/\s+/).filter(Boolean);
  for(const cityWords of [1,2,3]){
   if(words.length>cityWords){
    const street=words.slice(0,-cityWords).join(' ')+(address.houseNumber?' '+address.houseNumber:'');
@@ -1018,7 +1018,7 @@ function structuredAddressCandidates(query){
 async function resolveLocation(text,biasCenter=map.getCenter()){
  const query=String(text||'').trim();
  if(!query)throw new Error('Wpisz nazwę miejscowości, adres albo współrzędne.');
- const coord=query.match(/^(-?\\d+(?:\\.\\d+)?)\\s*[,; ]\\s*(-?\\d+(?:\\.\\d+)?)$/);
+ const coord=query.match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);
  if(coord){
   const lat=Number(coord[1]),lng=Number(coord[2]);
   if(Math.abs(lat)>90||Math.abs(lng)>180)throw new Error('Nieprawidłowe współrzędne.');
@@ -1056,7 +1056,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   if(features.length)break;
  }
  if(!features.length){
-  const cleanedQuery=query.replace(/^\\s*(?:ulica|ul)\\.?\\s+/i,'').replace(/\\s*,\\s*/g,', ').trim();
+  const cleanedQuery=query.replace(/^\s*(?:ulica|ul)\.?\s+/i,'').replace(/\s*,\s*/g,', ').trim();
   features=await requestPhoton(cleanedQuery,anchor,15);
   rankingAnchor=anchor;
   if(!features.length&&!/\\b(polska|poland)\\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
