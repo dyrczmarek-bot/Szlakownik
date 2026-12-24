@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.36</title>
+<title>Szlakownik — wersja 0.37</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.36 • wyszukiwanie odległych miejscowości</footer>
+<footer>Szlakownik 0.37 • elastyczne rozpoznawanie adresów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1035,7 +1035,7 @@ function normalizeHouseNumber(value){
 }
 function parseRuralHouseAddress(query){
  const raw=String(query||'').trim();
- if(!raw)return null;
+ if(!raw||/^\s*(?:ulica|ul)\.?\s+/i.test(raw))return null;
  const parseNumberedPart=value=>{
   const match=String(value||'').trim().match(/^(.*?)\s+(\d+[a-z]?)$/i);
   if(!match)return null;
@@ -1062,7 +1062,8 @@ function isNamedLocalityFeature(feature,query){
  const value=String(properties.osm_value||'').toLowerCase();
  const placeTypes=['city','town','village','hamlet','isolated_dwelling'];
  if(key!=='place'||!placeTypes.includes(value))return false;
- if(String(properties.countrycode||'').toUpperCase()!=='PL')return false;
+ const countryCode=String(properties.countrycode||'').toUpperCase();
+ if(countryCode&&countryCode!=='PL')return false;
  return normalizePlaceText(properties.name||'')===normalizePlaceText(query);
 }
 function isVillageFeature(feature){
@@ -1075,32 +1076,54 @@ function structuredAddressCandidates(query){
  const raw=String(query||'').trim();
  if(!raw)return [];
  const candidates=[];
- const add=(street,city)=>{
-  street=String(street||'').trim().replace(/^(?:ulica|ul)\.?\s+/i,'');
-  city=String(city||'').trim();
-  if(!street)return;
-  const key=normalizePlaceText(street)+'|'+normalizePlaceText(city);
-  if(!candidates.some(c=>c.key===key))candidates.push({street,city,key});
+ const add=(street,city,source='split')=>{
+  street=String(street||'').trim().replace(/^(?:ulica|ul)\.?\s+/i,'').replace(/\s+/g,' ');
+  city=String(city||'').trim().replace(/^(?:miejscowość|miasto|wieś)\s+/i,'').replace(/\s+/g,' ');
+  if(!street||!city)return;
+  const parts=splitStreetHouseNumber(street);
+  if(!parts.houseNumber)return;
+  const key=normalizePlaceText(parts.street)+'|'+normalizeHouseNumber(parts.houseNumber)+'|'+normalizePlaceText(city);
+  if(!candidates.some(c=>c.key===key))candidates.push({street,city,key,source});
  };
  const commaParts=raw.split(',').map(x=>x.trim()).filter(Boolean);
+ // Przecinek jest tylko separatorem, a nie wskazówką kolejności.
  if(commaParts.length>=2){
-  add(commaParts[0],commaParts.slice(1).join(', '));
-  return candidates;
- }
- const cleaned=raw.replace(/^(?:ulica|ul)\.?\s+/i,'').trim();
- const address=splitStreetHouseNumber(cleaned);
- const words=address.street.split(/\s+/).filter(Boolean);
- for(const cityWords of [1,2,3]){
-  if(words.length>cityWords){
-   const city=words.slice(-cityWords).join(' ');
-   // Bez przecinka rozpoznaj miasto tylko wtedy, gdy znamy je w lokalnym indeksie.
-   // Dzięki temu np. „Marii Konopnickiej” pozostaje nazwą ulicy.
-   if(!lookupLocalPlace(city))continue;
-   const street=words.slice(0,-cityWords).join(' ')+(address.houseNumber?' '+address.houseNumber:'');
-   add(street,city);
+  for(let i=0;i<commaParts.length;i++){
+   const possibleAddress=commaParts[i];
+   if(splitStreetHouseNumber(possibleAddress).houseNumber){
+    const locality=commaParts.filter((_,index)=>index!==i).join(' ').trim();
+    add(possibleAddress,locality,'comma');
+   }
   }
  }
- if(!candidates.length)add(cleaned,'');
+ // Skróty „ul.” i „ulica” nie są częścią nazwy ulicy ani miejscowości.
+ const cleaned=raw.replace(/(?:^|\s)(?:ulica|ul)\.?(?=\s|$)/gi,' ').replace(/[,;]/g,' ').replace(/\s+/g,' ').trim();
+ const tokens=cleaned.split(' ').filter(Boolean);
+ const numberIndex=tokens.findIndex(token=>/^\d+[a-z]?(?:\/\d+[a-z]?)?(?:-\d+[a-z]?)?$/i.test(token));
+ if(numberIndex>=0){
+  const houseNumber=tokens[numberIndex];
+  const words=tokens.filter((_,index)=>index!==numberIndex);
+  const maxLocalityWords=Math.min(3,words.length-1);
+  const beforeNumber=numberIndex<tokens.length-1;
+  for(let count=1;count<=maxLocalityWords;count++){
+   const prefixCity=words.slice(0,count).join(' ');
+   const prefixStreet=words.slice(count).join(' ')+' '+houseNumber;
+   const suffixCity=words.slice(-count).join(' ');
+   const suffixStreet=words.slice(0,-count).join(' ')+' '+houseNumber;
+   if(beforeNumber){
+    add(suffixStreet,suffixCity,'no-comma-suffix');
+    add(prefixStreet,prefixCity,'no-comma-prefix');
+   }else{
+    add(prefixStreet,prefixCity,'no-comma-prefix');
+    add(suffixStreet,suffixCity,'no-comma-suffix');
+   }
+  }
+ }
+ if(!candidates.length){
+  const fallback=raw.replace(/^(?:ulica|ul)\.?\s+/i,'').trim();
+  if(fallback)candidates.push({street:fallback,city:'',key:normalizePlaceText(fallback)+'|',source:'local'});
+ }
+ candidates.sort((a,b)=>Number(!!lookupLocalPlace(b.city))-Number(!!lookupLocalPlace(a.city)) || b.city.split(/\s+/).length-a.city.split(/\s+/).length);
  return candidates;
 }
 async function resolveLocation(text,biasCenter=map.getCenter()){
@@ -1121,35 +1144,70 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  let features=[],rankingAnchor=anchor;
  const addressCandidates=structuredAddressCandidates(query);
  const ruralAddress=parseRuralHouseAddress(query);
- const requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||(ruralAddress?{street:ruralAddress.village,houseNumber:ruralAddress.houseNumber}:splitStreetHouseNumber(query.split(',')[0].trim()));
+ let requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||(ruralAddress?{street:ruralAddress.village,houseNumber:ruralAddress.houseNumber}:splitStreetHouseNumber(query.split(',')[0].trim()));
  let usedVillageFallback=false;
+ const hasCityCandidates=addressCandidates.some(candidate=>candidate.city);
  for(const candidate of addressCandidates){
   let cityCenter=null;
   if(candidate.city){
    cityCenter=lookupLocalPlace(candidate.city);
    if(!cityCenter){
-    const cityResults=await requestPhoton(candidate.city,anchor,12);
-    if(cityResults.length){
-     const c=cityResults[0].geometry.coordinates;
+    let cityResults=await requestPhoton(candidate.city,anchor,12);
+    let exactCity=cityResults.find(feature=>isNamedLocalityFeature(feature,candidate.city));
+    if(!exactCity){
+     cityResults=await requestPhoton(candidate.city,null,6);
+     exactCity=cityResults.find(feature=>isNamedLocalityFeature(feature,candidate.city));
+    }
+    if(exactCity){
+     const c=exactCity.geometry.coordinates;
      cityCenter=L.latLng(Number(c[1]),Number(c[0]));
+    }else{
+     continue;
     }
    }
   }
   const bias=cityCenter||anchor;
-  rankingAnchor=bias;
   const streetParts=splitStreetHouseNumber(candidate.street);
+  if(streetParts.houseNumber)requestedHouse=streetParts;
+  rankingAnchor=bias;
   const searchText=(streetParts.street+(streetParts.houseNumber?' '+streetParts.houseNumber:'')+(candidate.city?', '+candidate.city:'')).trim();
-  features=await requestPhoton(searchText,bias,candidate.city?16:15);
-  if(!features.length&&streetParts.houseNumber){
-   features=await requestPhoton(streetParts.street+(candidate.city?', '+candidate.city:''),bias,15);
+  let candidateFeatures=await requestPhoton(searchText,bias,candidate.city?16:15);
+  if(!candidateFeatures.length&&streetParts.houseNumber){
+   candidateFeatures=await requestPhoton(streetParts.street+(candidate.city?', '+candidate.city:''),bias,15);
   }
-  if(features.length)break;
+  if(candidate.city&&candidateFeatures.length){
+   // Jeżeli Photon zwraca nazwę miejscowości dla adresu, nie akceptuj wyniku z innej.
+   const localityFieldsPresent=candidateFeatures.some(feature=>{
+    const p=feature.properties||{};
+    return !!(p.city||p.locality);
+   });
+   if(localityFieldsPresent){
+    const wanted=normalizePlaceText(candidate.city);
+    candidateFeatures=candidateFeatures.filter(feature=>{
+     const p=feature.properties||{};
+     return [p.city,p.locality].some(value=>normalizePlaceText(value||'')===wanted);
+    });
+   }
+  }
+  if(streetParts.houseNumber){
+   const wantedHouse=normalizeHouseNumber(streetParts.houseNumber);
+   const exactMatches=candidateFeatures.filter(feature=>{
+    const p=feature.properties||{};
+    return normalizeHouseNumber(p.housenumber||p.house_number)===wantedHouse;
+   });
+   if(!exactMatches.length)continue;
+   candidateFeatures=exactMatches;
+  }
+  if(candidateFeatures.length){
+   features=candidateFeatures;
+   break;
+  }
  }
- if(!features.length){
+ if(!features.length&&!hasCityCandidates){
   const cleanedQuery=query.replace(/^\s*(?:ulica|ul)\.?\s+/i,'').replace(/\s*,\s*/g,', ').trim();
   features=await requestPhoton(cleanedQuery,anchor,15);
   rankingAnchor=anchor;
-  if(!features.length&&!/\\b(polska|poland)\\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
+  if(!features.length&&!/\b(polska|poland)\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
  }
  const requestedHouseNumber=requestedHouse.houseNumber;
   let usedNamedLocality=false;
@@ -1167,7 +1225,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
    }
   }
  const exactHouseExists=()=>features.some(feature=>normalizeHouseNumber((feature.properties||{}).housenumber||(feature.properties||{}).house_number)===requestedHouseNumber);
- if(requestedHouseNumber&&ruralAddress&&(!features.length||!exactHouseExists())){
+ if(requestedHouseNumber&&ruralAddress&&!hasCityCandidates&&(!features.length||!exactHouseExists())){
   const villageResults=await requestPhoton(ruralAddress.village,anchor,12);
   const villageName=normalizePlaceText(ruralAddress.village);
   const villageMatches=villageResults.filter(feature=>{
@@ -1177,7 +1235,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   });
   if(villageMatches.length){features=villageMatches;rankingAnchor=anchor;usedVillageFallback=true;}
  }
- if(!features.length)throw new Error('Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz miejscowość albo wskaż punkt na mapie.');
+ if(!features.length)throw new Error(hasCityCandidates?'Nie znaleziono dokładnego adresu „'+query+'” w podanej miejscowości. Sprawdź nazwę ulicy i numer domu.':'Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz miejscowość albo wskaż punkt na mapie.');
  const searchTextForScoring=usedVillageFallback?ruralAddress.village:query;
  const qTokens=normalizePlaceText(searchTextForScoring).split(' ').filter(t=>t&&!['ul','ulica','plac','pl','aleja','al','rondo','rynek'].includes(t));
  const anchorLL=L.latLng(rankingAnchor.lat,rankingAnchor.lng);
