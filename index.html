@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.54.1</title>
+<title>Szlakownik — wersja 0.55</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -89,6 +89,28 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .install-dialog h2{margin:0 0 10px}
 .install-dialog p{font-size:14px;line-height:1.55;margin:0 0 16px;white-space:pre-line}
 .install-dialog .row{justify-content:flex-end}
+.road-report-dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 28px);overflow:auto}
+.road-report-inner{padding:18px}
+.road-report-inner h2{margin:0 0 8px}
+.road-report-inner p{font-size:13px;line-height:1.45;color:#58665c;margin:0 0 12px}
+.road-report-inner label{display:block;font-size:13px;font-weight:750;color:#315b43;margin:10px 0 5px}
+.road-report-inner select,.road-report-inner textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #cdd7cd;border-radius:10px;padding:11px 12px;background:#fff;color:#1d2923;font:inherit}
+.road-report-inner textarea{min-height:84px;resize:vertical}
+.road-report-location{padding:9px 10px;border:1px solid #dfe6dc;border-radius:10px;background:#f7faf6;color:#415348;font-size:12px;line-height:1.4;margin:8px 0}
+.road-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.road-report-actions button{white-space:normal}
+.road-reports-panel{margin-top:10px;padding:11px 12px;border:1px solid #dfe6dc;border-radius:12px;background:#f8faf7;color:#23372b;font-size:13px;line-height:1.4}
+.road-reports-panel[hidden]{display:none!important}
+.road-reports-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:850;margin-bottom:7px}
+.road-reports-list{display:grid;gap:7px}
+.road-report-item{padding:8px 9px;border:1px solid #e3e9e1;border-radius:9px;background:#fff}
+.road-report-item-title{font-weight:800}
+.road-report-item-meta{font-size:11px;color:#66736b;margin-top:3px}
+.road-report-item-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.road-report-item-actions button{padding:6px 9px;font-size:11px}
+.road-reports-note{font-size:11px;color:#66736b;margin:8px 0 0}
+.driver-report-icon{background:transparent!important;border:0!important}
+.driver-report-icon span{display:grid;place-items:center;width:34px;height:34px;border:2px solid #fff;border-radius:50%;background:#a44c30;color:#fff;font-size:18px;line-height:1;box-shadow:0 2px 8px #0007}
 .install-menu-item{border-top:1px solid var(--line)!important;margin-top:4px;padding-top:13px!important}
 .install-menu-item .menu-symbol{color:#9a782e}
 .place-source{display:inline-block;margin-top:9px;color:#315b43;font-size:12px;text-decoration:underline;text-underline-offset:3px}
@@ -208,9 +230,14 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     </div>
    </details>
   </div>
-  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false" aria-busy="false">🚧 Utrudnienia GDDKiA: wyłączone</button></div>
+  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false" aria-busy="false">🚧 Utrudnienia GDDKiA: wyłączone</button><button id="openRoadReport" type="button">⚠ Zgłoś zdarzenie</button></div>
   <div id="roadLayerButtonStatus" class="road-layer-status" role="status" aria-live="polite" data-state="info" hidden></div>
   <div id="mapStatus" class="map-status" role="status">Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.</div>
+  <div id="roadReportsPanel" class="road-reports-panel" hidden>
+   <div class="road-reports-head"><span>📣 Zgłoszenia kierowców</span><span id="roadReportsCount"></span></div>
+   <div id="roadReportsList" class="road-reports-list"></div>
+   <p class="road-reports-note">Zgłoszenia są przechowywane na tym urządzeniu. Aby przekazać je innym kierowcom, użyj przycisku „Udostępnij link”. Nie jest to jeszcze automatyczna wspólna baza wszystkich użytkowników.</p>
+  </div>
  </section>
  <section class="panel" id="homeRecommendations">
   <h2>Polecamy odkryć</h2><p class="muted">Pierwszy obszar pilotażowy to Góry Sowie i Dolny Śląsk. Katalog atrakcji będziemy rozszerzać na kolejne regiony Polski.</p>
@@ -236,14 +263,46 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
  <section class="panel" id="content" hidden></section>
  <div class="notice"><b>Informacja o danych:</b> opisy atrakcji mają podane źródła, ale przed wizytą sprawdź aktualne informacje u zarządcy obiektu. Aplikacja nie zawiera jeszcze zweryfikowanej geometrii oficjalnych szlaków PTTK. Kolor szlaku nie oznacza poziomu trudności. Trasa wyznaczona algorytmem zależy od danych mapowych i nie zastępuje oznakowania w terenie.</div>
 </main>
-<dialog id="installDialog" class="install-dialog" aria-labelledby="installDialogTitle">
+<dialog id="roadReportDialog" class="install-dialog road-report-dialog" aria-labelledby="roadReportTitle">
+  <form id="roadReportForm" class="road-report-inner">
+   <h2 id="roadReportTitle">Zgłoś zdarzenie drogowe</h2>
+   <p>Wskaż miejsce, wybierz rodzaj zdarzenia i dodaj krótki opis. Nie wpisuj danych osobowych ani numerów rejestracyjnych.</p>
+   <label for="roadReportType">Rodzaj zdarzenia</label>
+   <select id="roadReportType" required>
+    <option value="traffic">🚗 Korek / zator</option>
+    <option value="accident">⚠ Wypadek lub kolizja</option>
+    <option value="works">🚧 Remont / roboty drogowe</option>
+    <option value="closure">⛔ Zamknięta droga</option>
+    <option value="hazard">⚠ Zagrożenie na drodze</option>
+   </select>
+   <label for="roadReportNote">Opis (opcjonalnie, maks. 180 znaków)</label>
+   <textarea id="roadReportNote" maxlength="180" placeholder="Np. ruch odbywa się wahadłowo, prawy pas zablokowany…"></textarea>
+   <label for="roadReportExpiry">Jak długo zgłoszenie ma być aktualne?</label>
+   <select id="roadReportExpiry">
+    <option value="1">1 godzina</option>
+    <option value="2" selected>2 godziny</option>
+    <option value="6">6 godzin</option>
+    <option value="12">12 godzin</option>
+   </select>
+   <div class="road-report-actions">
+    <button id="roadReportUseGps" type="button">◎ Użyj mojej lokalizacji</button>
+    <button id="roadReportPickMap" type="button">⌖ Wskaż na mapie</button>
+   </div>
+   <div id="roadReportLocationStatus" class="road-report-location" role="status" aria-live="polite">Nie wskazano miejsca zdarzenia.</div>
+   <div class="road-report-actions" style="justify-content:flex-end">
+    <button id="roadReportCancel" type="button">Anuluj</button>
+    <button class="primary" type="submit">Dodaj zgłoszenie</button>
+   </div>
+  </form>
+ </dialog>
+ <dialog id="installDialog" class="install-dialog" aria-labelledby="installDialogTitle">
  <div class="install-dialog-inner">
   <h2 id="installDialogTitle">Zainstaluj Szlakownik</h2>
   <p id="installDialogText"></p>
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.54 • stabilniejsze pobieranie danych urządzeń w korytarzu trasy</footer>
+<footer>Szlakownik 0.55 • zgłoszenia kierowców</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -314,6 +373,17 @@ const routeDisruptionPane=map.createPane('routeDisruptionPane');routeDisruptionP
 const routeDisruptionLayer=L.layerGroup().addTo(map);
 let routeDisruptionRequestId=0;
 const routeDisruptionDataCache=new Map();
+const driverReportsPane=map.createPane('driverReportsPane');driverReportsPane.style.zIndex='680';
+const driverReportsLayer=L.layerGroup().addTo(map);
+const DRIVER_REPORTS_STORAGE_KEY='szlakownik_driver_reports_v1';
+const DRIVER_REPORT_TYPES={
+ traffic:{label:'Korek / zator',icon:'🚗'},
+ accident:{label:'Wypadek lub kolizja',icon:'⚠'},
+ works:{label:'Remont / roboty drogowe',icon:'🚧'},
+ closure:{label:'Zamknięta droga',icon:'⛔'},
+ hazard:{label:'Zagrożenie na drodze',icon:'⚠'}
+};
+let driverReports=[],driverReportDraftLocation=null,driverReportMapPickMode=false;
 const ROAD_WMS_URL='https://mapy.geoportal.gov.pl/wss/service/utrudnienia';
 let roadDisruptionsLayer=null,roadLayerVisible=false,roadLayerReady=false,roadLayerLoading=false,roadLayerNames=[],roadLayerTitles=[],roadLayerInfoFormat='',roadLayerErrorShown=false;
 const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
@@ -604,6 +674,192 @@ async function refreshRouteDisruptionsForSelectedRoute(){
   setRouteDisruptionStatus('Nie udało się sprawdzić utrudnień GDDKiA na trasie. '+(error?.message||'Sprawdź połączenie z Geoportalem. Możesz włączyć warstwę GDDKiA przyciskiem pod mapą.'),'error');
  }
 }
+function makeDriverReportId(){
+ if(window.crypto&&typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+}
+function sanitizeDriverReport(value){
+ if(!value||typeof value!=='object')return null;
+ const id=String(value.id||''),type=String(value.type||'');
+ const lat=Number(value.lat),lng=Number(value.lng);
+ const createdAt=Number(value.createdAt),expiresAt=Number(value.expiresAt),now=Date.now();
+ if(!/^[A-Za-z0-9._-]{1,80}$/.test(id))return null;
+ if(!Object.prototype.hasOwnProperty.call(DRIVER_REPORT_TYPES,type))return null;
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+ if(!Number.isFinite(createdAt)||!Number.isFinite(expiresAt)||createdAt>now+10*60*1000||expiresAt<=now||expiresAt>createdAt+24*60*60*1000)return null;
+ return {id,type,lat,lng,note:String(value.note||'').trim().slice(0,180),createdAt,expiresAt,shared:Boolean(value.shared)};
+}
+function persistDriverReports(){
+ try{
+  localStorage.setItem(DRIVER_REPORTS_STORAGE_KEY,JSON.stringify(driverReports));
+  return true;
+ }catch(error){
+  setDriverReportsStatus('Nie udało się zapisać zgłoszeń na tym urządzeniu. Sprawdź wolne miejsce w pamięci przeglądarki.','error');
+  return false;
+ }
+}
+function loadDriverReports(){
+ try{
+  const raw=JSON.parse(localStorage.getItem(DRIVER_REPORTS_STORAGE_KEY)||'[]');
+  driverReports=Array.isArray(raw)?raw.map(sanitizeDriverReport).filter(Boolean):[];
+ }catch(_){driverReports=[];}
+ persistDriverReports();
+ renderDriverReports();
+}
+function driverReportAgeLabel(timestamp){
+ const minutes=Math.max(0,Math.round((Date.now()-timestamp)/60000));
+ if(minutes<1)return 'przed chwilą';
+ if(minutes<60)return minutes+' min temu';
+ return Math.floor(minutes/60)+' godz. temu';
+}
+function driverReportExpiryLabel(timestamp){
+ const minutes=Math.max(0,Math.ceil((timestamp-Date.now())/60000));
+ if(minutes<60)return 'wygasa za '+minutes+' min';
+ return 'wygasa za '+Math.ceil(minutes/60)+' godz.';
+}
+function setDriverReportsStatus(message,state='info'){
+ const panel=$('roadReportsPanel');
+ if(!panel)return;
+ panel.hidden=false;
+ $('roadReportsCount').textContent=message;
+ panel.dataset.state=state;
+}
+function driverReportShareUrl(report){
+ const payload={v:1,id:report.id,type:report.type,lat:report.lat,lng:report.lng,note:report.note,createdAt:report.createdAt,expiresAt:report.expiresAt};
+ const url=new URL(window.location.href);
+ url.hash='szlakownik-report='+encodeURIComponent(JSON.stringify(payload));
+ return url.toString();
+}
+async function shareDriverReport(id){
+ const report=driverReports.find(item=>item.id===id);
+ if(!report)return;
+ const url=driverReportShareUrl(report);
+ const title='Zgłoszenie drogowe — '+DRIVER_REPORT_TYPES[report.type].label;
+ const text=DRIVER_REPORT_TYPES[report.type].label+' • '+report.lat.toFixed(5)+', '+report.lng.toFixed(5)+(report.note?' • '+report.note:'');
+ try{
+  if(typeof navigator.share==='function'){
+   await navigator.share({title,text,url});
+   setDriverReportsStatus('Otworzono udostępnianie zgłoszenia.','success');
+  }else if(navigator.clipboard&&navigator.clipboard.writeText){
+   await navigator.clipboard.writeText(url);
+   setDriverReportsStatus('Link do zgłoszenia skopiowano. Wyślij go innemu kierowcy.','success');
+  }else window.prompt('Skopiuj link i wyślij go innemu kierowcy:',url);
+ }catch(error){
+  if(error&&error.name==='AbortError')return;
+  try{
+   if(navigator.clipboard&&navigator.clipboard.writeText){
+    await navigator.clipboard.writeText(url);
+    setDriverReportsStatus('Link skopiowano do schowka.','success');
+   }else window.prompt('Skopiuj link do zgłoszenia:',url);
+  }catch(_){window.prompt('Skopiuj link do zgłoszenia:',url);}
+ }
+}
+function addDriverReportMarker(report){
+ const details=DRIVER_REPORT_TYPES[report.type],icon=L.divIcon({
+  className:'driver-report-icon',html:'<span aria-hidden="true">'+details.icon+'</span>',
+  iconSize:[34,34],iconAnchor:[17,17]
+ });
+ const popup='<div><strong>'+escapeHtml(details.label)+'</strong>'+
+  (report.note?'<p style="white-space:pre-wrap;margin:6px 0">'+escapeHtml(report.note)+'</p>':'')+
+  '<small>'+driverReportAgeLabel(report.createdAt)+' • '+driverReportExpiryLabel(report.expiresAt)+'</small><br>'+
+  '<small>Źródło: zgłoszenie kierowcy. Nie jest to informacja urzędowa ani niezależnie zweryfikowana.</small></div>';
+ L.marker([report.lat,report.lng],{icon,pane:'driverReportsPane',zIndexOffset:700})
+  .bindPopup(popup,{maxWidth:290}).addTo(driverReportsLayer);
+}
+function renderDriverReports(){
+ driverReports=driverReports.map(sanitizeDriverReport).filter(Boolean).sort((a,b)=>b.createdAt-a.createdAt);
+ driverReportsLayer.clearLayers();
+ driverReports.forEach(addDriverReportMarker);
+ const panel=$('roadReportsPanel'),list=$('roadReportsList');
+ if(!panel||!list)return;
+ panel.hidden=!driverReports.length;
+ $('roadReportsCount').textContent=driverReports.length+' aktywne';
+ list.innerHTML=driverReports.slice(0,20).map(report=>{
+  const details=DRIVER_REPORT_TYPES[report.type];
+  return '<article class="road-report-item" data-report-id="'+escapeHtml(report.id)+'">'+
+   '<div class="road-report-item-title">'+details.icon+' '+escapeHtml(details.label)+'</div>'+
+   (report.note?'<div>'+escapeHtml(report.note)+'</div>':'')+
+   '<div class="road-report-item-meta">'+report.lat.toFixed(5)+', '+report.lng.toFixed(5)+' • '+driverReportAgeLabel(report.createdAt)+' • '+driverReportExpiryLabel(report.expiresAt)+(report.shared?' • z linku':'')+'</div>'+
+   '<div class="road-report-item-actions"><button type="button" data-report-action="show">Pokaż na mapie</button><button type="button" data-report-action="share">Udostępnij link</button><button type="button" data-report-action="delete">Usuń</button></div>'+
+   '</article>';
+ }).join('');
+}
+function setDriverReportDraftLocation(latlng,label){
+ driverReportDraftLocation={lat:Number(latlng.lat),lng:Number(latlng.lng)};
+ $('roadReportLocationStatus').textContent=label+' • '+driverReportDraftLocation.lat.toFixed(5)+', '+driverReportDraftLocation.lng.toFixed(5);
+}
+function openDriverReportDialog(){
+ driverReportMapPickMode=false;
+ $('roadReportDialog').showModal();
+}
+function requestDriverReportGps(){
+ const status=$('roadReportLocationStatus');
+ if(!navigator.geolocation){status.textContent='Ta przeglądarka nie udostępnia lokalizacji GPS.';return;}
+ status.textContent='Ustalam lokalizację GPS…';
+ navigator.geolocation.getCurrentPosition(position=>{
+  setDriverReportDraftLocation({lat:position.coords.latitude,lng:position.coords.longitude},'Pozycja GPS');
+ },error=>{
+  const messages={1:'Brak zgody na GPS. Możesz wskazać miejsce na mapie.',2:'Nie udało się ustalić GPS. Możesz wskazać miejsce na mapie.',3:'Upłynął czas oczekiwania na GPS. Możesz wskazać miejsce na mapie.'};
+  status.textContent=messages[error.code]||'Nie udało się ustalić GPS. Wskaż miejsce na mapie.';
+ },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
+}
+function importSharedDriverReportFromUrl(){
+ const prefix='#szlakownik-report=';
+ if(!window.location.hash.startsWith(prefix))return;
+ try{
+  const payload=JSON.parse(decodeURIComponent(window.location.hash.slice(prefix.length)));
+  if(payload.v!==1)throw new Error('Nieobsługiwana wersja udostępnionego zgłoszenia.');
+  const report=sanitizeDriverReport({...payload,shared:true});
+  if(!report)throw new Error('Link zawiera nieprawidłowe albo wygasłe zgłoszenie.');
+  if(!driverReports.some(item=>item.id===report.id)){
+   driverReports.push(report);
+   if(!persistDriverReports())throw new Error('Nie udało się zapisać odebranego zgłoszenia.');
+   renderDriverReports();
+  }
+  map.setView([report.lat,report.lng],Math.max(map.getZoom(),15));
+  $('mapStatus').textContent='Odebrano zgłoszenie: '+DRIVER_REPORT_TYPES[report.type].label+'. '+driverReportExpiryLabel(report.expiresAt)+'.';
+  setDriverReportsStatus('Dodano zgłoszenie udostępnione linkiem.','success');
+ }catch(error){
+  $('mapStatus').textContent='Nie udało się wczytać zgłoszenia z linku: '+(error.message||'nieprawidłowe dane')+'.';
+ }
+ try{history.replaceState(null,'',window.location.pathname+window.location.search);}catch(_){}
+}
+function saveNewDriverReport(event){
+ event.preventDefault();
+ if(!driverReportDraftLocation){
+  $('roadReportLocationStatus').textContent='Najpierw użyj GPS albo wskaż miejsce na mapie.';
+  return;
+ }
+ const now=Date.now(),hours=Math.max(1,Math.min(12,Number($('roadReportExpiry').value)||2));
+ const report=sanitizeDriverReport({
+  id:makeDriverReportId(),type:$('roadReportType').value,
+  lat:driverReportDraftLocation.lat,lng:driverReportDraftLocation.lng,
+  note:$('roadReportNote').value,createdAt:now,expiresAt:now+hours*60*60*1000
+ });
+ if(!report){$('roadReportLocationStatus').textContent='Nie udało się przygotować zgłoszenia. Sprawdź wskazane miejsce.';return;}
+ driverReports.push(report);
+ if(!persistDriverReports()){driverReports=driverReports.filter(item=>item.id!==report.id);return;}
+ renderDriverReports();
+ $('roadReportDialog').close();
+ $('roadReportNote').value='';
+ setDriverReportsStatus('Dodano zgłoszenie. Możesz je teraz udostępnić linkiem innym kierowcom.','success');
+ map.setView([report.lat,report.lng],Math.max(map.getZoom(),15));
+ driverReportDraftLocation=null;
+}
+function handleDriverReportListAction(event){
+ const button=event.target.closest('button[data-report-action]');
+ if(!button)return;
+ const article=button.closest('[data-report-id]'),id=article?.dataset.reportId;
+ const report=driverReports.find(item=>item.id===id);
+ if(!report)return;
+ if(button.dataset.reportAction==='show')map.setView([report.lat,report.lng],Math.max(map.getZoom(),15));
+ if(button.dataset.reportAction==='share')shareDriverReport(id);
+ if(button.dataset.reportAction==='delete'){
+  driverReports=driverReports.filter(item=>item.id!==id);
+  persistDriverReports();renderDriverReports();
+  setDriverReportsStatus('Usunięto zgłoszenie z tego urządzenia.','info');
+ }
+}
 // Esri World Imagery is included as a demonstration layer; confirm licensing before production use.
 const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19});
 const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'Labels and boundaries © Esri',maxZoom:19,opacity:1});
@@ -732,6 +988,21 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();if(e.target?.id==='showSavedGpx')render('own');});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
 $('roadLayerToggle').addEventListener('click',toggleRoadDisruptionsLayer);
+$('openRoadReport').addEventListener('click',()=>{
+ driverReportDraftLocation=null;
+ $('roadReportLocationStatus').textContent='Nie wskazano miejsca zdarzenia. Użyj GPS albo wybierz punkt na mapie.';
+ $('roadReportType').value='traffic';$('roadReportExpiry').value='2';$('roadReportNote').value='';
+ openDriverReportDialog();
+});
+$('roadReportUseGps').addEventListener('click',requestDriverReportGps);
+$('roadReportPickMap').addEventListener('click',()=>{
+ driverReportMapPickMode=true;
+ $('roadReportDialog').close();
+ $('mapStatus').textContent='Dotknij mapy w miejscu zdarzenia. Formularz zgłoszenia otworzy się ponownie po wskazaniu punktu.';
+});
+$('roadReportCancel').addEventListener('click',()=>{$('roadReportDialog').close();driverReportMapPickMode=false;});
+$('roadReportForm').addEventListener('submit',saveNewDriverReport);
+$('roadReportsList').addEventListener('click',handleDriverReportListAction);
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
 $('showPoland').addEventListener('click',()=>{map.setView(POLAND_VIEW_CENTER,POLAND_VIEW_ZOOM);$('mapStatus').textContent='Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.';});
 map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');rememberWeatherPosition(e.latlng);$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
@@ -921,6 +1192,13 @@ $('clearPlanner').onclick=()=>{clearRouteEnforcement();stopNavigation(false);pla
 map.on('click',e=>{
  // W trybie rysowania punkty zbierają zdarzenia pointermove; klik Leafleta nie może dublować punktów.
  if(drawing)return;
+ if(driverReportMapPickMode){
+  driverReportMapPickMode=false;
+  setDriverReportDraftLocation(e.latlng,'Miejsce wskazane na mapie');
+  $('mapStatus').textContent='Wskazano miejsce zdarzenia. Uzupełnij zgłoszenie i zatwierdź.';
+  setTimeout(()=>{if(!$('roadReportDialog').open)$('roadReportDialog').showModal();},120);
+  return;
+ }
  if(routePickIndex!==null){setPlannerPoint(routePickIndex,e.latlng,`Mapa: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);routePickIndex=null;setPlannerStatus('Punkt ustawiony. Możesz wskazać kolejny lub wyznaczyć trasę.');return;}
  if(roadLayerVisible)showRoadFeatureInfo(e.latlng);
 });
@@ -2326,6 +2604,8 @@ $('clearRoute').onclick=()=>{clearRouteEnforcement();stopNavigation(false);if(na
 function showSavedRoute(i){const r=userRoutes[i];if(!r||!Array.isArray(r.points)||r.points.length<2)return;stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}const coords=r.points.map(p=>[Number(p.lat),Number(p.lng)]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(coords.length<2)return;if(routeLine)map.removeLayer(routeLine);routeGeometry=coords;routeSource='saved';routeGuidance=[];routeProgressIndex=0;nextGuidanceIndex=0;buildRouteDistances();routeLine=L.polyline(coords,{color:r.color||'#315b43',weight:5,opacity:.95}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[24,24]});$('navigationStatus').hidden=false;$('navigationStatus').textContent='Zapisana trasa gotowa. Możesz rozpocząć nawigację GPS.';updateNavigationControls();}
 function deleteSavedRoute(i){const previous=userRoutes.slice();userRoutes.splice(i,1);try{localStorage.setItem('szlakownik_routes',JSON.stringify(userRoutes));renderOwn();}catch(_){userRoutes=previous;alert('Nie udało się zaktualizować biblioteki tras.');}}
 updateNavigationControls();
+loadDriverReports();
+importSharedDriverReportFromUrl();
 render('home');
 // Instalacja PWA: natywny prompt na zgodnych przeglądarkach, instrukcja na iOS i w pozostałych.
 let deferredInstallPrompt=null;
@@ -2374,7 +2654,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   location.reload();
  });
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=0541',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=055',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
