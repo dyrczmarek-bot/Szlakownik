@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.28</title>
+<title>Szlakownik — wersja 0.29</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -31,7 +31,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}.card{border:1px solid var(--line);border-radius:13px;padding:12px;background:#fff}.recommend-card{display:flex;flex-direction:column;align-items:flex-start;min-height:178px}.recommend-card button{margin-top:auto}.recommend-top{display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:8px}.recommend-number{font-size:12px;color:#a8b0a8;font-weight:700;letter-spacing:1px}.pill{display:inline-block;font-size:11px;padding:4px 8px;border-radius:12px;background:#edf2ed;color:#315b43;margin:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row button{margin:3px 0}input{padding:10px;border:1px solid #cbd4cb;border-radius:9px;min-width:0;flex:1;background:white;color:var(--ink)}select{padding:10px;border:1px solid #cbd4cb;border-radius:9px;background:white;color:var(--ink)}
 .notice{border-left:4px solid var(--gold);padding:9px 11px;background:#faf7ed;border-radius:5px;font-size:13px;margin-top:12px}
-#routeStatus,#routeMetrics{font-size:13px;color:#315b43;margin-top:8px}#routeMetrics{font-weight:650}.planner{background:#f8faf6;border:1px solid #e8eee7;border-radius:12px;padding:12px;margin-top:6px}
+#routeStatus,#routeMetrics{font-size:13px;color:#315b43;margin-top:8px}#routeMetrics{font-weight:650}.planner{background:#f8faf6;border:1px solid #e8eee7;border-radius:12px;padding:12px;margin-top:6px}.planner-diagnostic{margin:8px 0 11px;padding:11px 12px;border:1px solid #d8e3d8;border-left:5px solid #6b9474;border-radius:10px;background:#edf4ed;color:#244a31;font-size:13px;font-weight:650;line-height:1.4;min-height:42px;overflow-wrap:anywhere}.planner-diagnostic[data-state="busy"]{background:#fff7e4;border-color:#e8d7a9;border-left-color:#c08b25;color:#6b4c0b}.planner-diagnostic[data-state="error"]{background:#fff0ec;border-color:#edc4b8;border-left-color:#bd5137;color:#842f1e}
 .point-row{display:flex;gap:7px;margin:7px 0;align-items:center}.point-row input{min-width:100px}.point-tag{width:24px;min-width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#e7eee8;color:#315b43;font-size:12px;font-weight:700}.point-tools{display:flex;gap:5px}.point-tools button{padding:8px 10px;font-size:12px}.route-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.step-list{padding-left:20px;margin:8px 0 0;font-size:13px}.step-list li{margin:4px 0}
 [hidden]{display:none!important}footer{text-align:center;color:#718077;font-size:11px;padding:18px}
 @media(min-width:700px){#map{height:455px}.planner-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{padding:17px}}
@@ -122,7 +122,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
  </section>
  <section class="panel" id="routePlanner" hidden>
   <div class="planner">
-   <h2>Wyznacz trasę punkt–punkt</h2><p class="muted">Ustaw początek i cel, dodaj punkty pośrednie i wybierz sposób podróży.</p>
+   <h2>Wyznacz trasę punkt–punkt</h2><div id="plannerDiagnostic" class="planner-diagnostic" role="status" aria-live="polite" data-state="info">Gotowy do planowania. Domyślny sposób podróży: pieszo.</div><p class="muted">Ustaw początek i cel, dodaj punkty pośrednie i wybierz sposób podróży.</p>
    <div id="plannerPoints"></div>
    <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
    <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="pedestrian" selected>Pieszo</option><option value="auto">Samochodem</option><option value="bicycle">Rowerem</option></select></div>
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.28 • pieszy tryb domyślny • diagnostyka planowania tras</footer>
+<footer>Szlakownik 0.29 • pieszy tryb domyślny • diagnostyka etapów planowania</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -497,7 +497,14 @@ $("weatherToggle").addEventListener("click",()=>{
 });
 $("weatherRefresh").addEventListener("click",()=>refreshWeather(true));
 
-function setPlannerStatus(msg){$('routeStatus').textContent=msg;}
+function setPlannerStatus(msg){
+ $('routeStatus').textContent=msg;
+ const diagnostic=$('plannerDiagnostic');
+ if(diagnostic){
+  diagnostic.textContent=msg;
+  diagnostic.dataset.state=/nie udało|błąd|odpowiedział kodem|nie znaleziono/i.test(msg)?'error':/szukam|wyszukuję|przygotowuję|wysyłam|wyznaczam|przeliczam|oczekuję/i.test(msg)?'busy':'info';
+ }
+}
 function renderPlannerPoints(){
  $('plannerPoints').innerHTML=plannerPoints.map((p,i)=>`<div class="point-row"><span class="point-tag">${p.type==='start'?'A':p.type==='end'?'B':i}</span><input id="planner-${p.id}" data-point-id="${p.id}" placeholder="${p.type==='start'?'Punkt początkowy lub adres':p.type==='end'?'Punkt końcowy lub adres':'Punkt pośredni lub adres'}" value="${escapeHtml(p.value)}"><div class="point-tools"><button type="button" data-pick="${i}" title="Wskaż na mapie">Mapa</button>${p.type==='via'?`<button type="button" data-remove="${i}" title="Usuń punkt">Usuń</button>`:''}</div></div>`).join('');
 }
@@ -589,52 +596,66 @@ $('travelMode').addEventListener('change',()=>{
 });
 $('exitFullscreenNavigation').addEventListener('click',()=>stopNavigation(true));
 async function calculateRoute(){
- const btn=$('calculateRoute');
+ const btn=$('calculateRoute');let stage='kontrola danych';
  try{
-  btn.disabled=true;btn.textContent='Wyznaczam…';
-  setPlannerStatus('Przygotowuję wyszukiwanie punktów…');
+  btn.disabled=true;btn.textContent='Wyznaczam…';window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError='';
+  setPlannerStatus('Rozpoczynam planowanie. Sprawdzam punkty trasy…');
   stopNavigation(false);routeSource='planner';routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;updateNavigationControls();$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';
   if(routeLine){map.removeLayer(routeLine);routeLine=null;}
-  routeGeometry=[];
-  const resolved=[];
-  const lookupBias=map.getCenter();
+  const resolved=[],lookupBias=map.getCenter();
   for(let i=0;i<plannerPoints.length;i++){
-   const p=plannerPoints[i];let ll=p.latlng;
+   const p=plannerPoints[i],pointLabel=p.type==='start'?'punkt A (początek)':p.type==='end'?'punkt B (cel)':'punkt pośredni';
+   let ll=p.latlng;
    if(!ll){
-    if(!String(p.value||'').trim())throw new Error(`Uzupełnij ${p.type==='start'?'punkt początkowy':p.type==='end'?'punkt końcowy':'punkt pośredni'}.`);
-    setPlannerStatus(`Szukam ${i===0?'punktu początkowego':i===plannerPoints.length-1?'punktu końcowego':'punktu pośredniego'}: ${p.value}…`);
-    ll=await resolveLocation(p.value,lookupBias);p.latlng=ll;
+    if(!String(p.value||'').trim())throw new Error('Uzupełnij '+pointLabel+'.');
+    stage='wyszukiwanie '+pointLabel;window.__szlakownikLastRouteStage=stage;
+    setPlannerStatus('Wyszukuję '+pointLabel+': '+p.value+'…');
+    try{ll=await resolveLocation(p.value,lookupBias);}
+    catch(error){throw new Error('Nie udało się znaleźć '+pointLabel+' „'+p.value+'”. '+(error&&error.message?error.message:String(error)));}
+    p.latlng=ll;
    }
    const lat=Number(ll.lat),lng=Number(ll.lng);
-   if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error(`Nieprawidłowe współrzędne punktu: ${p.value||p.type}.`);
-   resolved.push({lat,lng});
+   if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error('Nieprawidłowe współrzędne '+pointLabel+'.');
+   resolved.push({lat,lng});setPlannerStatus('Znaleziono '+pointLabel+'.');
   }
-  refreshPlannerPins();
-  fitPlannerPins();
-  setPlannerStatus('Znaleziono wszystkie punkty. Wyznaczam przebieg trasy…');
+  refreshPlannerPins();fitPlannerPins();
+  stage='wyznaczanie przebiegu przez serwer tras';window.__szlakownikLastRouteStage=stage;
   const costing=$('travelMode').value;
+  setPlannerStatus('Punkty odnalezione. Wysyłam trasę do serwera ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
   const payload={locations:resolved.map((p,i)=>({lat:p.lat,lon:p.lng,type:(i>0&&i<resolved.length-1)?'through':'break'})),costing,units:'kilometers',language:'pl-PL'};
-  const response=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json','X-Client-Id':'Szlakownik-prototype-0.11'},body:JSON.stringify(payload)});
-  if(response.status===429)throw new Error('Serwer wyznaczania tras ograniczył liczbę zapytań. Spróbuj ponownie później.');
-  if(!response.ok)throw new Error(`Silnik tras odpowiedział kodem ${response.status}. Spróbuj ponownie lub zmień sposób podróży.`);
-  let data;try{data=await response.json();}catch(_){throw new Error('Silnik tras zwrócił nieprawidłową odpowiedź.');}
-  if(!data.trip?.legs?.length)throw new Error(data.error||data.status_message||'Nie znaleziono przejezdnej trasy między wybranymi miejscami.');
-  const coords=[];for(const leg of data.trip.legs){const points=decodePolyline(leg.shape,6);coords.push(...(coords.length?points.slice(1):points));}
-  if(!coords.length)throw new Error('Silnik tras nie zwrócił geometrii trasy.');
-  routeGeometry=coords;
-  weatherRouteEtaSeconds=Math.max(0,Number(data.trip.summary&&data.trip.summary.time)||0);
-  routeGuidance=[];let shapeOffset=0;for(const leg of data.trip.legs){for(const m of (leg.maneuvers||[])){if(m.instruction)routeGuidance.push({index:shapeOffset+Number(m.begin_shape_index||0),instruction:String(m.instruction)});}shapeOffset+=decodePolyline(leg.shape,6).length-1;}nextGuidanceIndex=0;
-  stopNavigation(false);routeSource='planner';
-  if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#c08b25',weight:6,opacity:.95}).addTo(map);
-  buildRouteDistances();updateNavigationControls();
-  map.fitBounds(routeLine.getBounds(),{padding:[24,24]});
+  const controller=new AbortController(),routeTimeout=setTimeout(()=>controller.abort(),30000);let response;
+  try{
+   response=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-Client-Id':'Szlakownik-prototype-0.11'},body:JSON.stringify(payload),signal:controller.signal});
+  }catch(error){
+   if(error&&error.name==='AbortError')throw new Error('Serwer tras nie odpowiedział w ciągu 30 sekund. Spróbuj ponownie za chwilę.');
+   throw new Error('Nie udało się połączyć z serwerem tras. Sprawdź internet i spróbuj ponownie.');
+  }finally{clearTimeout(routeTimeout);}
+  const rawResponse=await response.text();let data=null;try{data=rawResponse?JSON.parse(rawResponse):null;}catch(_){}
+  if(!response.ok){
+   const detail=data&&(data.error||data.status_message||data.message)?(data.error||data.status_message||data.message):rawResponse;
+   throw new Error('Serwer tras odpowiedział kodem '+response.status+'. '+String(detail||'brak szczegółów').replace(/\s+/g,' ').slice(0,220));
+  }
+  if(!data)throw new Error('Serwer tras zwrócił odpowiedź, której nie udało się odczytać jako JSON.');
+  if(!data.trip?.legs?.length)throw new Error(data.error||data.status_message||'Serwer odpowiedział, ale nie znalazł przejezdnej trasy między wybranymi punktami.');
+  stage='odczyt geometrii trasy';window.__szlakownikLastRouteStage=stage;const coords=[];
+  for(const leg of data.trip.legs){const points=decodePolyline(leg.shape,6);coords.push(...(coords.length?points.slice(1):points));}
+  if(!coords.length)throw new Error('Serwer nie zwrócił geometrii trasy.');
+  routeGeometry=coords;weatherRouteEtaSeconds=Math.max(0,Number(data.trip.summary&&data.trip.summary.time)||0);
+  routeGuidance=[];let shapeOffset=0;
+  for(const leg of data.trip.legs){for(const m of (leg.maneuvers||[])){if(m.instruction)routeGuidance.push({index:shapeOffset+Number(m.begin_shape_index||0),instruction:String(m.instruction)});}shapeOffset+=decodePolyline(leg.shape,6).length-1;}
+  nextGuidanceIndex=0;stage='wyświetlanie trasy na mapie';window.__szlakownikLastRouteStage=stage;
+  stopNavigation(false);routeSource='planner';if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#c08b25',weight:6,opacity:.95}).addTo(map);
+  buildRouteDistances();updateNavigationControls();map.fitBounds(routeLine.getBounds(),{padding:[24,24]});
   const km=Number(data.trip.summary.length||0).toFixed(1),mins=Math.max(1,Math.round(Number(data.trip.summary.time||0)/60));
   $('routeMetrics').textContent=`${km} km • około ${formatDuration(mins)} • ${costing==='auto'?'samochodem':costing==='pedestrian'?'pieszo':'rowerem'}`;
-  const maneuvers=routeGuidance.map(m=>m.instruction).filter(Boolean).slice(0,12);
-  $('routeSteps').innerHTML=maneuvers.map(m=>`<li>${escapeHtml(m)}</li>`).join('');
-  setPlannerStatus('Trasa została wyznaczona. Możesz rozpocząć nawigację GPS.');
- }catch(err){setPlannerStatus(err.message||'Nie udało się wyznaczyć trasy.');}
- finally{if(btn){btn.disabled=false;btn.textContent='Wyznacz trasę';}}
+  $('routeSteps').innerHTML=routeGuidance.map(m=>m.instruction).filter(Boolean).slice(0,12).map(m=>`<li>${escapeHtml(m)}</li>`).join('');
+  window.__szlakownikLastRouteStage='zakończono';setPlannerStatus('Trasa została wyznaczona. Możesz rozpocząć nawigację GPS.');
+ }catch(err){
+  const message=err&&err.message?err.message:String(err||'Nieznany błąd');
+  window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError=message;
+  console.error('Szlakownik — błąd planowania trasy na etapie: '+stage,err);
+  setPlannerStatus('Nie udało się wyznaczyć trasy. Etap: '+stage+'. '+message);
+ }finally{if(btn){btn.disabled=false;btn.textContent='Wyznacz trasę';}}
 }
 window.calculateRoute=calculateRoute;
 function buildRouteDistances(){
@@ -785,6 +806,7 @@ function lookupLocalPlace(query){
  return null;
 }
 async function requestPhoton(query,center,zoom=6){
+ setPlannerStatus('Wyszukuję „'+query+'” w bazie adresowej…');
  const wait=Math.max(0,1100-(Date.now()-lastGeocodeAt));
  if(wait)await new Promise(r=>setTimeout(r,wait));
  lastGeocodeAt=Date.now();
