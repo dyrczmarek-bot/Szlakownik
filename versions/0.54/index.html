@@ -503,7 +503,7 @@ function addRouteDisruptionMarker(item){
  L.marker([item.lat,item.lng],{icon,pane:'routeDisruptionPane',zIndexOffset:600})
   .bindPopup(popup,{maxWidth:330}).addTo(routeDisruptionLayer);
 }
-function renderRouteDisruptionResults(items,failedCount,totalBatches){
+function renderRouteDisruptionResults(items,failedRequests,totalRequests){
  const panel=$('routeDisruptionPanel');if(!panel)return;
  let content='<div class="route-disruption-title">Utrudnienia GDDKiA wzdłuż wybranej trasy</div>';
  if(!items.length){
@@ -515,8 +515,8 @@ function renderRouteDisruptionResults(items,failedCount,totalBatches){
    '<br><span>'+escapeHtml(item.details.slice(0,300))+'</span></li>'
   ).join('')+'</ul>';
  }
- const partial=failedCount>0;
- if(partial)content+='<div><strong>Uwaga:</strong> Nie udało się sprawdzić '+failedCount+' z '+totalBatches+' partii. Wyniki mogą być niepełne.</div>';
+ const partial=failedRequests>0;
+ if(partial)content+='<div><strong>Uwaga:</strong> Nie udało się wykonać '+failedRequests+' z '+totalRequests+' odczytów. Wyniki mogą być niepełne.</div>';
  content+='<p class="route-disruption-note">Źródło: GDDKiA przez oficjalną usługę WMS Geoportalu. Usługa obejmuje sieć dróg GDDKiA, nie wszystkie drogi w Polsce. Znaczniki wskazują orientacyjne miejsca odczytu GetFeatureInfo, a nie zawsze dokładną geometrię zdarzenia. To nie jest informacja o natężeniu ruchu ani gwarancja braku utrudnień.</p>';
  panel.dataset.state=partial?'warning':'success';panel.innerHTML=content;panel.hidden=false;
 }
@@ -549,7 +549,7 @@ async function refreshRouteDisruptionsForSelectedRoute(){
  const isCarRoute=routeSource==='planner'&&$('travelMode')?.value==='auto'&&routeGeometry.length>1;
  if(!isCarRoute){const panel=$('routeDisruptionPanel');if(panel){panel.hidden=true;panel.innerHTML='';}return;}
  setRouteDisruptionStatus('Łączę z oficjalną usługą GDDKiA i sprawdzam remonty oraz utrudnienia wzdłuż trasy…','loading');
- const items=[],seen=new Set();let failedBatches=0;
+ const items=[],seen=new Set();let failedRequests=0;
  try{
   if(!roadLayerReady)await loadRoadDisruptionsLayer();
   if(requestId!==routeDisruptionRequestId)return;
@@ -562,11 +562,12 @@ async function refreshRouteDisruptionsForSelectedRoute(){
    const results=await Promise.allSettled(batches[batchIndex].map(sample=>requestRouteDisruptionInfo(sample,context)));
    if(requestId!==routeDisruptionRequestId)return;
    results.forEach((result,index)=>{
-    if(result.status!=='fulfilled'){failedBatches++;return;}
+    if(result.status!=='fulfilled'){failedRequests++;return;}
     const sample=batches[batchIndex][index];
     result.value.forEach(record=>{
      const entries=Object.entries(record.properties||{}).sort(([a],[b])=>a.localeCompare(b));
-     const fingerprint=String(record.id||'')+'|'+entries.map(([key,value])=>key+'='+String(value)).join('|')||record.details;
+     const fallbackKey=entries.map(([key,value])=>key+'='+String(value)).join('|')||record.details;
+     const fingerprint=record.id?'id:'+String(record.id):'props:'+fallbackKey;
      if(seen.has(fingerprint))return;
      seen.add(fingerprint);
      const item={id:record.id||'',label:routeDisruptionLabel(record),details:record.details||'',lat:sample.lat,lng:sample.lng,alongMeters:sample.alongMeters};
@@ -576,8 +577,8 @@ async function refreshRouteDisruptionsForSelectedRoute(){
    if(batchIndex+1<batches.length)await new Promise(resolve=>setTimeout(resolve,160));
   }
   if(requestId!==routeDisruptionRequestId)return;
-  if(failedBatches===context.samples.length)throw new Error('Żadne zapytanie GetFeatureInfo nie zakończyło się powodzeniem.');
-  renderRouteDisruptionResults(items,failedBatches,batches.length);
+  if(failedRequests===context.samples.length)throw new Error('Żadne zapytanie GetFeatureInfo nie zakończyło się powodzeniem.');
+  renderRouteDisruptionResults(items,failedRequests,context.samples.length);
  }catch(error){
   if(requestId!==routeDisruptionRequestId)return;
   setRouteDisruptionStatus('Nie udało się sprawdzić utrudnień GDDKiA na trasie. '+(error?.message||'Sprawdź połączenie z Geoportalem. Możesz włączyć warstwę GDDKiA przyciskiem pod mapą.'),'error');

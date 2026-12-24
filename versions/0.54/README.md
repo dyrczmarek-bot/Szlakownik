@@ -60,7 +60,7 @@ Aktualna wersja: **0.54**.
 ### Informacje o wersji 0.54
 
 - Po wyborze trasy samochodowej aplikacja pobiera GetCapabilities WMS (jeśli nie było wcześniej) i wykonuje serię zapytań GetFeatureInfo wzdłuż geometrii trasy.
-- Punkty kontrolne są rozmieszczone adaptacyjnie na całym przebiegu; odpowiedzi są grupowane i buforowane przez 10 minut.
+- Punkty kontrolne są rozmieszczone adaptacyjnie na całym przebiegu; odpowiedzi są grupowane i buforowane przez 10 minut. Nieudane odczyty są liczone osobno, a lista wyników informuje o skali niekompletności.
 - Znalezione obiekty są oznaczane na mapie i wyświetlane na liście w kolejności kilometrów od początku trasy.
 - Panel ostrzega, że znaczniki są orientacyjnymi punktami odczytu WMS, a usługa obejmuje wyłącznie sieć dróg GDDKiA.
 - Nie znalezienie obiektu w punktach próbkowania nie jest gwarancją, że na drodze nie ma utrudnienia.
