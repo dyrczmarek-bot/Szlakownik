@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.51**.
+Aktualna wersja: **0.52**.
 
 ### Działające elementy prototypu
 
@@ -29,7 +29,8 @@ Aktualna wersja: **0.51**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; nazwy warstw są odczytywane z GetCapabilities, a szczegóły obiektu są pobierane przez GetFeatureInfo, jeżeli usługa udostępnia ten format.
+- Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu.
+- Po wyznaczeniu trasy samochodowej aplikacja wyszukuje w korytarzu trasy oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight; oznacza je na mapie i pokazuje odległość od początku trasy.
 
 ### Zakres danych — ważne ograniczenia
 
@@ -37,7 +38,7 @@ Aktualna wersja: **0.51**.
 - Rekomendacje atrakcji są obecnie pilotażowym zestawem z Gór Sowich i Dolnego Śląska. Nie jest to jeszcze ogólnopolski katalog atrakcji.
 - Link do krajowej mapy PTTK, Geoportalu i usług Banku Danych o Lasach nie oznacza, że pełna geometria wszystkich szlaków została już zaimportowana do Szlakownika.
 - Warstwa WMS pokazuje utrudnienia przekazywane przez GDDKiA dla dróg zarządzanych przez tę instytucję. Nie jest to pełna mapa wszystkich dróg lokalnych ani pomiar ruchu w czasie rzeczywistym. Korki i prędkości ruchu wymagają odrębnego dostawcy danych.
-- Fotoradary, OPP i RedLight z CANARD nie są jeszcze nanoszone automatycznie na mapę; nadal prowadzi do nich oficjalny odnośnik.
+- Warstwa urządzeń kontroli ruchu korzysta z danych społecznościowych OpenStreetMap i nie jest kompletną ani oficjalną bazą CANARD. Brak obiektu w OSM nie oznacza braku urządzenia. Link do oficjalnej mapy CANARD pozostaje dostępny do weryfikacji.
 - Trasy, GPX, wyszukiwanie, routing, mapy i pogoda wymagają połączenia z internetem. Prototyp nie zapewnia pełnej nawigacji offline.
 - Zapisane trasy są obecnie przechowywane lokalnie na urządzeniu. Nie ma jeszcze kont użytkowników ani synchronizacji serwerowej.
 - Publiczne usługi geokodowania i routingu mogą mieć limity, przerwy lub niepełne dane. Przebieg trasy należy weryfikować w terenie.
@@ -50,10 +51,22 @@ Aktualna wersja: **0.51**.
 - **PTTK — szlaki turystyczne w Polsce**: https://szlaki.pttk.pl/
 - **Geoportal — dane przestrzenne i kompozycja Turystyka**: https://www.geoportal.gov.pl/
 - **Bank Danych o Lasach — usługi OGC, w tym warstwy turystyczne**: https://bdl.lasy.gov.pl/portal/uslugi-ogc
-- **CANARD/GITD — urządzenia nadzoru ruchu**: https://canard.gitd.gov.pl/mapa
+- **CANARD/GITD — oficjalna mapa urządzeń**: https://canard.gitd.gov.pl/mapa
+- **OpenStreetMap — dane mapowe i urządzenia kontroli ruchu**: https://www.openstreetmap.org/copyright
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.52
+
+- Po wyborze przebiegu trasy samochodowej pobierane są oznaczone urządzenia z OpenStreetMap przez publiczny Overpass API.
+- Punkty i odcinki są lokalnie dopasowywane do geometrii wybranej trasy; na mapie pojawiają się znaczniki fotoradarów, punktów OPP oraz kamer RedLight, a relacje OPP są rysowane jako odcinki.
+- Panel pod metryką trasy pokazuje urządzenia posortowane według odległości od początku trasy oraz link do obiektu OSM.
+- Wyniki zapytań są tymczasowo buforowane w pamięci aplikacji (30 minut). Zmiana trybu podróży lub wyczyszczenie trasy czyści warstwę.
+- Dane OSM są społecznościowe i niepełne. Oficjalna mapa CANARD pozostaje źródłem do sprawdzania aktualnych lokalizacji.
+- Nie zmieniano silnika wyznaczania tras ani nawigacji GPS.
+
+**Ograniczenia:** usługi Overpass są publiczną współdzieloną infrastrukturą i mogą być ograniczane lub niedostępne. Przed produkcyjnym wykorzystaniem warto wdrożyć własny cache/backend albo wybranego dostawcę z gwarantowanym poziomem usługi. Dane OSM wymagają atrybucji i są udostępniane na licencji ODbL.
 
 ### Informacje o wersji 0.51
 
