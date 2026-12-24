@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.37</title>
+<title>Szlakownik — wersja 0.38</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.37 • elastyczne rozpoznawanie adresów</footer>
+<footer>Szlakownik 0.38 • rozpoznawanie numerów bez spacji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1026,10 +1026,13 @@ async function requestPhoton(query,center,zoom=6){
 }
 function splitStreetHouseNumber(value){
  const street=String(value||'').trim();
- const match=street.match(/^(.*?)[\s,]+(\d+[a-z]?(?:\s*\/\s*\d+[a-z]?)?(?:-\d+[a-z]?)?)$/i);
+ let match=street.match(/^(.*?)[\s,]+(\d+[a-z]?(?:\s*\/\s*\d+[a-z]?)?(?:-\d+[a-z]?)?)$/i);
+ // Obsługuj też popularny zapis bez spacji, np. „Długa2” lub „Długa12/4”.
+ if(!match)match=street.match(/^(.+?[^\d\s])(\d+[a-z]?(?:\s*\/\s*\d+[a-z]?)?(?:-\d+[a-z]?)?)$/i);
  if(!match)return {street,houseNumber:''};
  return {street:match[1].trim(),houseNumber:match[2].replace(/\s+/g,'').toLowerCase()};
 }
+
 function normalizeHouseNumber(value){
  return String(value||'').toLowerCase().replace(/\s+/g,'').trim();
 }
@@ -1098,7 +1101,10 @@ function structuredAddressCandidates(query){
  }
  // Skróty „ul.” i „ulica” nie są częścią nazwy ulicy ani miejscowości.
  const cleaned=raw.replace(/(?:^|\s)(?:ulica|ul)\.?(?=\s|$)/gi,' ').replace(/[,;]/g,' ').replace(/\s+/g,' ').trim();
- const tokens=cleaned.split(' ').filter(Boolean);
+ const tokens=cleaned.split(' ').filter(Boolean).flatMap(token=>{
+  const attached=splitStreetHouseNumber(token);
+  return attached.houseNumber&&attached.street? [attached.street,attached.houseNumber]:[token];
+ });
  const numberIndex=tokens.findIndex(token=>/^\d+[a-z]?(?:\/\d+[a-z]?)?(?:-\d+[a-z]?)?$/i.test(token));
  if(numberIndex>=0){
   const houseNumber=tokens[numberIndex];
