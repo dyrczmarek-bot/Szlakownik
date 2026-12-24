@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.49</title>
+<title>Szlakownik — wersja 0.50</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -206,7 +206,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.49 • długie trasy rowerowe</footer>
+<footer>Szlakownik 0.50 • wymuszona aktualizacja PWA</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1789,7 +1789,17 @@ installDialog.addEventListener('click',e=>{if(e.target===installDialog)installDi
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;});
 window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;});
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
- window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(error=>console.warn('Service Worker nie został uruchomiony:',error)));
+ let refreshingAfterWorkerUpdate=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(refreshingAfterWorkerUpdate)return;
+  refreshingAfterWorkerUpdate=true;
+  location.reload();
+ });
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('./sw.js?v=050',{updateViaCache:'none'})
+   .then(registration=>registration.update())
+   .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
+ });
 }
 </script>
 </body></html>
