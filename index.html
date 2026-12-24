@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.58</title>
+<title>Szlakownik — wersja 0.59</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -134,7 +134,9 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .attraction-detail{display:flex;flex-direction:column;gap:7px;min-height:0;flex:1 1 0;overflow:hidden;padding:9px 10px;border:1px solid #e1e8df;border-radius:12px;background:#fbfcfa}
 .attraction-detail-top{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:start;flex:0 0 auto;min-height:82px}
 .attraction-detail-photo,.attraction-detail-placeholder{width:90px;height:90px;object-fit:cover;border-radius:9px;background:#e6ece4}
-.attraction-detail-placeholder{display:grid;place-items:center;color:#315b43;font-size:28px}
+.attraction-photo-frame{width:90px;height:90px;overflow:hidden;border-radius:9px;background:#e6ece4;flex:0 0 auto}
+.attraction-photo-frame .attraction-detail-photo{display:block;width:100%;height:100%;object-fit:cover}
+.attraction-detail-placeholder{display:grid;place-items:center;padding:6px;text-align:center;color:#66736b;font-size:10px;line-height:1.25}
 .attraction-detail-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
 .attraction-detail-copy h3{margin:0;font-size:17px;line-height:1.2}
 .attraction-detail-meta{font-size:11px;color:#66736b}
@@ -145,7 +147,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .attraction-detail-actions button{font-size:11px;padding:6px 9px}
 .attraction-photo-credit{font-size:9px;color:#6c776f;flex:0 0 auto}
 .attraction-pending{background:#fff5df;color:#75500b}
-.attractions-community-note{display:none}
+.attractions-community-note{display:block;flex:0 0 auto;margin:2px 0 0;font-size:9px;line-height:1.25;color:#6c776f}
 .attraction-map-icon{background:transparent!important;border:0!important}
 .attraction-map-icon span{display:grid;place-items:center;width:27px;height:27px;border:2px solid #fff;border-radius:50%;background:#315b43;color:white;font-size:14px;line-height:1;box-shadow:0 1px 5px #0006;transition:transform .12s,background .12s}
 .attraction-map-icon.is-selected span{background:#d39a28;color:#1d2923;transform:scale(1.13)}
@@ -166,7 +168,7 @@ body.attractions-open #mapPanel{height:100%;min-height:0;box-shadow:none}
  .attractions-filters .attraction-search-label{grid-column:1/-1}
  #mapPanel.attractions-mode>#map{flex-basis:38%;height:38dvh}
  .attraction-detail-top{grid-template-columns:78px minmax(0,1fr);min-height:72px}
- .attraction-detail-photo,.attraction-detail-placeholder{width:78px;height:78px}
+ .attraction-detail-photo,.attraction-detail-placeholder,.attraction-photo-frame{width:78px;height:78px}
  .attraction-detail-description{min-height:100px;font-size:14px}
 }body.navigation-fullscreen{body.navigation-fullscreen{body.navigation-fullscreen{overflow:hidden}
 body.navigation-fullscreen header,body.navigation-fullscreen main>section:not(#mapPanel),body.navigation-fullscreen main>.notice,body.navigation-fullscreen footer{display:none!important}
@@ -261,7 +263,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     <div id="attractionsStatus" class="map-status" role="status" aria-live="polite">Ustal lokalizację GPS, aby zobaczyć atrakcje w promieniu 50 km.</div>
     <div id="nearbyAttractionsList" class="nearby-attractions-list" aria-label="Wybierz atrakcję"></div>
     <div id="nearbyAttractionsDetail" class="attraction-detail" aria-live="polite"><p class="muted">Wybierz ikonę na mapie lub miejsce z listy.</p></div>
-    <p class="attractions-community-note">Propozycje społeczności są niezweryfikowane i na razie zapisywane lokalnie. Aby przekazać je innym, użyj linku udostępniania. Wspólny katalog i moderacja wymagają jeszcze serwera.</p>
+    <p class="attractions-community-note">Katalog jest uzupełniany danymi OpenStreetMap (ODbL), które mogą być niepełne. Wyszukiwanie wysyła do serwera Overpass zaokrąglony punkt odniesienia (około 100 m) i promień; wyniki są buforowane lokalnie. Fotografie pochodzą z Wikimedia Commons, a autor i licencja są podawani przy zdjęciu. Propozycje społeczności pozostają niezweryfikowane i zapisane lokalnie.</p>
    </section>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
   <div id="navigationWakeIndicator" class="navigation-wake-indicator" role="status" hidden></div>
@@ -383,7 +385,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.58 • poprawiony panel atrakcji</footer>
+<footer>Szlakownik 0.59 • katalog i zdjęcia atrakcji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -435,12 +437,12 @@ const hikerCss=document.createElement('style');
 hikerCss.textContent='.hiker-gps-icon{background:transparent;border:0!important}.hiker-gps-art{width:54px;height:66px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));transform:none!important;transform-origin:27px 58px}';
 document.head.appendChild(hikerCss);
 const places=[
-{name:'Podziemne Miasto Osówka',id:'osowka',category:'underground',lat:50.669638,lon:16.418246,type:'Podziemia',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
-{name:'Sztolnie Walimskie – Rzeczka',id:'sztolnie-rzeczka',category:'underground',lat:50.6978,lon:16.4841,type:'Historia',description:'Jeden z siedmiu kompleksów projektu Riese w Górach Sowich. Udostępniona trasa prowadzi przez podziemne wyrobiska z okresu II wojny światowej; zwiedzanie odbywa się z przewodnikiem.',url:'https://sztolnie.pl/',source:'Oficjalna strona Sztolni Walimskich'},
-{name:'Kompleks Włodarz',id:'wlodarz',category:'underground',lat:50.6757,lon:16.4573,type:'Podziemia',description:'Rozległy obiekt projektu Riese udostępniony do zwiedzania z przewodnikiem. Trasa obejmuje podziemia na dwóch poziomach, a także zalaną część zwiedzaną łodziami.',url:'https://wlodarz.pl/',source:'Oficjalna strona Kompleksu Włodarz'},
-{name:'Wieża na Wielkiej Sowie',id:'wielka-sowa',category:'viewpoint',lat:50.6809,lon:16.4854,type:'Góry',description:'Wielka Sowa (1015 m n.p.m.) jest najwyższym szczytem Gór Sowich. Na szczycie stoi 25-metrowa wieża widokowa, z której przy dobrej pogodzie można podziwiać rozległą panoramę Sudetów.',url:'https://www.wiezedolnegoslaska.pl/2026/08/02/wieza-widokowa-na-wielkiej-sowie/',source:'Wieże Widokowe Dolnego Śląska'},
-{name:'Twierdza Srebrna Góra',id:'twierdza-srebrna-gora',category:'historic',lat:50.5718,lon:16.6502,type:'Zabytki',description:'Potężny pruski zespół górskich fortyfikacji wzniesiony w latach 1765–1777. Centralnym elementem jest Donjon; obiekt można zwiedzać z przewodnikiem i poznawać także na trasach tematycznych.',url:'https://forty.pl/',source:'Oficjalna strona Twierdzy Srebrna Góra'},
-{name:'Zamek Książ',id:'zamek-ksiaz',category:'historic',lat:50.8428,lon:16.2911,type:'Zabytki',image:'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Zamek_Ksi%C4%85%C5%BC_%28dolno%C5%9Bl%C4%85skie%29.jpg/960px-Zamek_Ksi%C4%85%C5%BC_%28dolno%C5%9Bl%C4%85skie%29.jpg',imageCredit:'Agnieszeczka / Wikimedia Commons',imageSource:'https://commons.wikimedia.org/wiki/File:Zamek_Ksi%C4%85%C5%BC_(dolno%C5%9Bl%C4%85skie).jpg',imageLicense:'https://creativecommons.org/licenses/by-sa/4.0/',imageLicenseLabel:'CC BY-SA 4.0',description:'Jeden z największych zamków w Polsce, położony w Wałbrzychu. Trasa zwiedzania przybliża dzieje rodu Hochbergów i wojenne losy obiektu; osobno udostępniona jest podziemna trasa turystyczna.',url:'https://www.ksiaz.walbrzych.pl/',source:'Oficjalna strona Zamku Książ'}
+{name:'Podziemne Miasto Osówka',id:'osowka',category:'underground',lat:50.669638,lon:16.418246,type:'Podziemia',commonsFile:'File:Kompleks Riese - Podziemne Miasto Osówka.jpg',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
+{name:'Sztolnie Walimskie – Rzeczka',id:'sztolnie-rzeczka',category:'underground',lat:50.6978,lon:16.4841,type:'Historia',commonsFile:'File:2018 Wejście do kompleksu Riese Rzeczka w Walimiu 1.jpg',description:'Jeden z siedmiu kompleksów projektu Riese w Górach Sowich. Udostępniona trasa prowadzi przez podziemne wyrobiska z okresu II wojny światowej; zwiedzanie odbywa się z przewodnikiem.',url:'https://sztolnie.pl/',source:'Oficjalna strona Sztolni Walimskich'},
+{name:'Kompleks Włodarz',id:'wlodarz',category:'underground',lat:50.6757,lon:16.4573,type:'Podziemia',commonsFile:'File:Riese, kompleks Włodarz 2017 - 5.jpg',description:'Rozległy obiekt projektu Riese udostępniony do zwiedzania z przewodnikiem. Trasa obejmuje podziemia na dwóch poziomach, a także zalaną część zwiedzaną łodziami.',url:'https://wlodarz.pl/',source:'Oficjalna strona Kompleksu Włodarz'},
+{name:'Wieża na Wielkiej Sowie',id:'wielka-sowa',category:'viewpoint',lat:50.6809,lon:16.4854,type:'Góry',commonsFile:'File:Wieża. Wielka Sowa.jpg',description:'Wielka Sowa (1015 m n.p.m.) jest najwyższym szczytem Gór Sowich. Na szczycie stoi 25-metrowa wieża widokowa, z której przy dobrej pogodzie można podziwiać rozległą panoramę Sudetów.',url:'https://www.wiezedolnegoslaska.pl/2026/08/02/wieza-widokowa-na-wielkiej-sowie/',source:'Wieże Widokowe Dolnego Śląska'},
+{name:'Twierdza Srebrna Góra',id:'twierdza-srebrna-gora',category:'historic',lat:50.5718,lon:16.6502,type:'Zabytki',commonsFile:'File:2016 Twierdza Srebrna Góra, fort Wysoka Skała 1.jpg',description:'Potężny pruski zespół górskich fortyfikacji wzniesiony w latach 1765–1777. Centralnym elementem jest Donjon; obiekt można zwiedzać z przewodnikiem i poznawać także na trasach tematycznych.',url:'https://forty.pl/',source:'Oficjalna strona Twierdzy Srebrna Góra'},
+{name:'Zamek Książ',id:'zamek-ksiaz',category:'historic',lat:50.8428,lon:16.2911,type:'Zabytki',commonsFile:'File:Zamek Książ, Wałbrzych.jpg',description:'Jeden z największych zamków w Polsce, położony w Wałbrzychu. Trasa zwiedzania przybliża dzieje rodu Hochbergów i wojenne losy obiektu; osobno udostępniona jest podziemna trasa turystyczna.',url:'https://www.ksiaz.walbrzych.pl/',source:'Oficjalna strona Zamku Książ'}
 ];
 const $=id=>document.getElementById(id);
 const POLAND_VIEW_CENTER=[52.05,19.25],POLAND_VIEW_ZOOM=5;
@@ -466,8 +468,14 @@ const DRIVER_REPORT_TYPES={
 };
 let driverReports=[],driverReportDraftLocation=null,driverReportMapPickMode=false;
 const COMMUNITY_ATTRACTIONS_STORAGE_KEY='szlakownik_community_attractions_v1';
+const OSM_ATTRACTIONS_CACHE_KEY='szlakownik_osm_attractions_v1';
+const COMMONS_PHOTO_CACHE_KEY='szlakownik_attraction_photo_cache_v1';
+const OSM_OVERPASS_ENDPOINT='https://overpass.private.coffee/api/interpreter';
+const OSM_CACHE_TTL_MS=12*60*60*1000;
+const COMMONS_PHOTO_CACHE_TTL_MS=30*24*60*60*1000;
 const ATTRACTION_CATEGORIES={historic:{label:'Zamki i zabytki',icon:'🏛️'},underground:{label:'Podziemia',icon:'⛏️'},museum:{label:'Muzea',icon:'🏺'},viewpoint:{label:'Punkty widokowe',icon:'🌄'},nature:{label:'Przyroda',icon:'🌲'},family:{label:'Dla rodzin',icon:'👨‍👩‍👧'},other:{label:'Inne',icon:'📍'}};
-let communityAttractions=[],attractionOrigin=null,communityAttractionDraftLocation=null,attractionMapPickMode=false,selectedAttractionId=null;
+let communityAttractions=[],osmAttractions=[],attractionOrigin=null,communityAttractionDraftLocation=null,attractionMapPickMode=false,selectedAttractionId=null;
+let osmAttractionRequestId=0,attractionPhotoCache={},attractionPhotoRequests=new Map();
 const ROAD_WMS_URL='https://mapy.geoportal.gov.pl/wss/service/utrudnienia';
 let roadDisruptionsLayer=null,roadLayerVisible=false,roadLayerReady=false,roadLayerLoading=false,roadLayerNames=[],roadLayerTitles=[],roadLayerInfoFormat='',roadLayerErrorShown=false;
 const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
@@ -1032,7 +1040,242 @@ function loadGpxFile(){
  reader.onerror=()=>$('gpxStatus').textContent='Nie udało się odczytać pliku z urządzenia.';
  reader.readAsText(file);
 }
-function getAllAttractions(){return places.concat(communityAttractions);}
+function getAllAttractions(){return places.concat(osmAttractions,communityAttractions);}
+function normalizeOsmName(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pl').replace(/[^a-z0-9]+/g,' ').trim();}
+function osmCategory(tags){
+ const tourism=tags.tourism||'',historic=tags.historic||'',amenity=tags.amenity||'',leisure=tags.leisure||'',natural=tags.natural||'';
+ if(['castle','fort','monastery','manor','archaeological_site','ruins','memorial','monument','wayside_shrine'].includes(historic))return 'historic';
+ if(['museum','gallery'].includes(tourism)||['museum','arts_centre','planetarium'].includes(amenity))return 'museum';
+ if(tourism==='viewpoint'||natural==='peak')return 'viewpoint';
+ if(['zoo','theme_park','aquarium'].includes(tourism))return 'family';
+ if(['park','nature_reserve'].includes(leisure)||natural==='cave_entrance')return 'nature';
+ if(tourism==='attraction'||tourism==='artwork')return 'other';
+ return 'other';
+}
+function normalizeOsmAttraction(element){
+ const tags=element&&element.tags?element.tags:{};
+ const name=String(tags['name:pl']||tags.name||'').trim();
+ const point=element.type==='node'?{lat:Number(element.lat),lon:Number(element.lon)}:element.center;
+ if(name.length<2||!point||!Number.isFinite(Number(point.lat))||!Number.isFinite(Number(point.lon)))return null;
+ const category=osmCategory(tags);
+ const type=ATTRACTION_CATEGORIES[category]?.label||'Atrakcja';
+ const description=String(tags['description:pl']||tags.description||tags['short_description:pl']||tags['short_description']||'').trim().slice(0,1200);
+ const city=String(tags['addr:city']||tags['addr:town']||tags['addr:village']||tags['is_in:city']||'').trim();
+ const wikimediaCommons=String(tags.wikimedia_commons||'').trim();
+ const sourceUrl='https://www.openstreetmap.org/'+element.type+'/'+element.id;
+ return {
+  id:'osm-'+element.type+'-'+element.id,name,category,lat:Number(point.lat),lon:Number(point.lon),
+  type,description:description||'Brak szczegółowego opisu w danych OpenStreetMap.',
+  city,source:'OpenStreetMap',sourceUrl,osm:true,osmId:String(element.id),osmType:element.type,
+  wikimediaCommons,commonsFile:/^File:/i.test(wikimediaCommons)?wikimediaCommons:'',
+  userSubmitted:false,verified:false
+ };
+}
+function isNearExistingAttraction(candidate,existing,thresholdKm=0.16){
+ const a=normalizeOsmName(candidate.name);
+ for(const item of existing){
+  const b=normalizeOsmName(item.name);
+  if(a&&a===b)return true;
+  if(item.category===candidate.category&&attractionDistanceKm(candidate,{lat:item.lat,lng:item.lon})<thresholdKm)return true;
+ }
+ return false;
+}
+function buildOsmAttractionQuery(lat,lon,radiusKm){
+ const meters=Math.round(radiusKm*1000);
+ return '[out:json][timeout:35][maxsize:30000000];\n'+
+ '( \n'+
+ ' nwr(around:'+meters+','+lat+','+lon+')[name][tourism~\"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium|artwork)$\"];\n'+
+ ' nwr(around:'+meters+','+lat+','+lon+')[name][historic~\"^(castle|fort|monastery|manor|archaeological_site|ruins|memorial|monument|wayside_shrine)$\"];\n'+
+ ' nwr(around:'+meters+','+lat+','+lon+')[name][amenity~\"^(museum|arts_centre|planetarium)$\"];\n'+
+ ' nwr(around:'+meters+','+lat+','+lon+')[name][leisure~\"^(park|nature_reserve)$\"];\n'+
+ ' nwr(around:'+meters+','+lat+','+lon+')[name][natural~\"^(peak|cave_entrance)$\"];\n'+
+ ');\n out center tags 600;';
+}
+function readOsmAttractionCache(key){
+ try{
+  const cache=JSON.parse(localStorage.getItem(OSM_ATTRACTIONS_CACHE_KEY)||'{}');
+  const entry=cache[key];
+  return entry&&Array.isArray(entry.results)?entry:null;
+ }catch(_){return null;}
+}
+function writeOsmAttractionCache(key,results){
+ try{
+  const cache=JSON.parse(localStorage.getItem(OSM_ATTRACTIONS_CACHE_KEY)||'{}');
+  cache[key]={savedAt:Date.now(),results:results.slice(0,600)};
+  const keys=Object.keys(cache).sort((a,b)=>(cache[b].savedAt||0)-(cache[a].savedAt||0));
+  for(const oldKey of keys.slice(8))delete cache[oldKey];
+  localStorage.setItem(OSM_ATTRACTIONS_CACHE_KEY,JSON.stringify(cache));
+ }catch(_){}
+}
+async function loadNearbyOpenStreetMapAttractions(){
+ if(!attractionOrigin)return;
+ const radius=Math.max(1,Math.min(100,Number($('attractionRadius').value)||50));
+ // Round coordinates to roughly 100 m before sending the search point to Overpass.
+ const lat=Number(Number(attractionOrigin.lat).toFixed(3));
+ const lon=Number(Number(attractionOrigin.lng).toFixed(3));
+ const key=lat.toFixed(3)+','+lon.toFixed(3)+':'+radius;
+ const requestId=++osmAttractionRequestId;
+ const cached=readOsmAttractionCache(key);
+ if(cached) {
+  osmAttractions=cached.results.map(item=>({...item}));
+  renderNearbyAttractions();
+  if(Date.now()-cached.savedAt<OSM_CACHE_TTL_MS){
+   setAttractionsStatus('W promieniu '+radius+' km: '+getAllAttractions().filter(item=>attractionDistanceKm(attractionOrigin,{lat:item.lat,lng:item.lon})<=radius).length+' miejsc. Katalog OpenStreetMap z pamięci urządzenia.','success');
+   return;
+  }
+ }
+ setAttractionsStatus('Wyszukuję atrakcje z OpenStreetMap w promieniu '+radius+' km…');
+ try{
+  const query=buildOsmAttractionQuery(lat,lon,radius);
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),42000);
+  let response;
+  try{
+   response=await fetch(OSM_OVERPASS_ENDPOINT,{method:'POST',body:new URLSearchParams({data:query}),signal:controller.signal});
+  }finally{clearTimeout(timeout);}
+  if(!response.ok)throw new Error('Serwer map zwrócił HTTP '+response.status+'.');
+  const payload=await response.json();
+  if(!payload||!Array.isArray(payload.elements))throw new Error('Serwer map zwrócił nieprawidłowe dane.');
+  if(requestId!==osmAttractionRequestId)return;
+  const normalized=payload.elements.map(normalizeOsmAttraction).filter(Boolean);
+  const unique=[];
+  normalized.sort((a,b)=>attractionDistanceKm(attractionOrigin,{lat:a.lat,lng:a.lon})-attractionDistanceKm(attractionOrigin,{lat:b.lat,lng:b.lon}));
+  for(const item of normalized){
+   if(isNearExistingAttraction(item,places,0.22))continue;
+   if(isNearExistingAttraction(item,unique,0.055))continue;
+   unique.push(item);
+  }
+  osmAttractions=unique.slice(0,600);
+  writeOsmAttractionCache(key,osmAttractions);
+  renderNearbyAttractions();
+  const time=payload.osm3s&&payload.osm3s.timestamp_osm_base?new Date(payload.osm3s.timestamp_osm_base).toLocaleString('pl-PL'):'';
+  setAttractionsStatus('W promieniu '+radius+' km: '+getAllAttractions().filter(item=>attractionDistanceKm(attractionOrigin,{lat:item.lat,lng:item.lon})<=radius).length+' miejsc. Dodatkowo znaleziono '+osmAttractions.length+' obiektów OpenStreetMap.'+(time?' Dane mapowe: '+time+'.':''),'success');
+ }catch(error){
+  if(requestId!==osmAttractionRequestId)return;
+  const message=error&&error.name==='AbortError'?'Upłynął czas oczekiwania na katalog OpenStreetMap.':(error.message||'Nie udało się pobrać katalogu OpenStreetMap.');
+  renderNearbyAttractions();
+  setAttractionsStatus(message+' Pokazuję miejsca zapisane w aplikacji i ostatni dostępny wynik. Spróbuj ponownie za chwilę.','warning');
+ }
+}
+function loadAttractionPhotoCache(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(COMMONS_PHOTO_CACHE_KEY)||'{}'),now=Date.now();
+  attractionPhotoCache={};
+  for(const [key,value] of Object.entries(saved)){
+   if(value&&Number(value.savedAt)>now-COMMONS_PHOTO_CACHE_TTL_MS)attractionPhotoCache[key]=value;
+  }
+ }catch(_){attractionPhotoCache={};}
+}
+function saveAttractionPhotoCache(){
+ try{
+  const entries=Object.entries(attractionPhotoCache).sort((a,b)=>(b[1].savedAt||0)-(a[1].savedAt||0)).slice(0,180);
+  localStorage.setItem(COMMONS_PHOTO_CACHE_KEY,JSON.stringify(Object.fromEntries(entries)));
+ }catch(_){}
+}
+function plainCommonsText(value){
+ const node=document.createElement('div');node.innerHTML=String(value||'');
+ return String(node.textContent||node.innerText||'').replace(/\s+/g,' ').trim();
+}
+function commonsLicenseAllowed(label){
+ const text=String(label||'').trim();
+ if(!text||/(NC|NON.?COMMERCIAL|ND|NO.?DERIVATIVES)/i.test(text))return false;
+ return /(CC0|CC BY|CC-BY|PUBLIC DOMAIN|GFDL|GNU FREE DOCUMENTATION)/i.test(text);
+}
+async function fetchCommonsFileMetadata(fileTitle){
+ const params=new URLSearchParams({
+  action:'query',format:'json',formatversion:'2',origin:'*',prop:'imageinfo',
+  titles:fileTitle,iiprop:'url|extmetadata',iiurlwidth:'720'
+ });
+ const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString());
+ if(!response.ok)throw new Error('Wikimedia Commons HTTP '+response.status);
+ const payload=await response.json();
+ const pages=payload&&payload.query&&Array.isArray(payload.query.pages)?payload.query.pages:[];
+ const page=pages.find(item=>item&&item.imageinfo&&item.imageinfo.length);
+ if(!page)return null;
+ const info=page.imageinfo[0],meta=info.extmetadata||{};
+ const license=plainCommonsText(meta.LicenseShortName&&meta.LicenseShortName.value||meta.License&&meta.License.value);
+ if(!commonsLicenseAllowed(license))return null;
+ const artist=plainCommonsText(meta.Artist&&meta.Artist.value||meta.Credit&&meta.Credit.value||meta.Attribution&&meta.Attribution.value||'Autor niepodany');
+ const licenseUrl=plainCommonsText(meta.LicenseUrl&&meta.LicenseUrl.value||'');
+ if(!info.thumburl&&!info.url)return null;
+ return {
+  image:info.thumburl||info.url,
+  imageSource:info.descriptionurl||('https://commons.wikimedia.org/wiki/'+encodeURIComponent(page.title||fileTitle)),
+  imageCredit:artist||'Autor niepodany',
+  imageLicense:licenseUrl||'https://commons.wikimedia.org/',
+  imageLicenseLabel:license||'Licencja otwarta'
+ };
+}
+function commonsTokens(place){
+ const ignored=new Set(['zamek','kompleks','podziemne','miasto','muzeum','wieza','wieza','gora','fort','twierdza','sztolnie','sztolnia','obiekt','atrakcja']);
+ return normalizeOsmName(place.name).split(' ').filter(token=>token.length>=4&&!ignored.has(token));
+}
+async function searchCommonsPhoto(place){
+ const title=String(place.name||'').trim();
+ const city=String(place.city||'').trim();
+ const searchText='"'+title+'"'+(city?' '+city:'')+' filetype:bitmap';
+ const params=new URLSearchParams({
+  action:'query',format:'json',formatversion:'2',origin:'*',
+  generator:'search',gsrsearch:searchText,gsrnamespace:'6',gsrlimit:'8',
+  prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'720'
+ });
+ const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString());
+ if(!response.ok)throw new Error('Wyszukiwanie zdjęć HTTP '+response.status);
+ const payload=await response.json();
+ const pages=payload&&payload.query&&Array.isArray(payload.query.pages)?payload.query.pages:[];
+ const tokens=commonsTokens(place);
+ let best=null,bestScore=0;
+ for(const page of pages){
+  if(!page||!page.imageinfo||!page.imageinfo.length)continue;
+  const info=page.imageinfo[0],meta=info.extmetadata||{};
+  const license=plainCommonsText(meta.LicenseShortName&&meta.LicenseShortName.value||meta.License&&meta.License.value);
+  if(!commonsLicenseAllowed(license))continue;
+  const searchable=normalizeOsmName((page.title||'')+' '+plainCommonsText(meta.ImageDescription&&meta.ImageDescription.value||''));
+  const score=tokens.filter(token=>searchable.includes(token)).length;
+  const required=tokens.length>=3?2:1;
+  if(score<required||score<=bestScore)continue;
+  const artist=plainCommonsText(meta.Artist&&meta.Artist.value||meta.Credit&&meta.Credit.value||meta.Attribution&&meta.Attribution.value||'Autor niepodany');
+  const licenseUrl=plainCommonsText(meta.LicenseUrl&&meta.LicenseUrl.value||'');
+  bestScore=score;
+  best={image:info.thumburl||info.url,imageSource:info.descriptionurl||('https://commons.wikimedia.org/wiki/'+encodeURIComponent(page.title||'')),imageCredit:artist||'Autor niepodany',imageLicense:licenseUrl||'https://commons.wikimedia.org/',imageLicenseLabel:license};
+ }
+ return best;
+}
+async function findAttractionPhoto(place){
+ const exactFile=String(place.commonsFile||place.wikimediaCommons||'').trim();
+ if(/^File:/i.test(exactFile))return await fetchCommonsFileMetadata(exactFile);
+ if(/^https?:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(exactFile)){
+  const file=decodeURIComponent(exactFile.split('/wiki/')[1]).replace(/_/g,' ');
+  return await fetchCommonsFileMetadata(file.startsWith('File:')?file:'File:'+file);
+ }
+ return await searchCommonsPhoto(place);
+}
+function displayAttractionPhoto(place,photo){
+ if(selectedAttractionId!==place.id)return;
+ const frame=$('attractionPhotoFrame'),credit=$('attractionPhotoCredit');
+ if(!frame||!credit)return;
+ if(photo&&photo.image){
+  frame.innerHTML='<img class="attraction-detail-photo" src="'+escapeHtml(photo.image)+'" alt="Fotografia obiektu: '+escapeHtml(place.name)+'" loading="lazy" referrerpolicy="no-referrer">';
+  credit.innerHTML='<a href="'+escapeHtml(photo.imageSource)+'" target="_blank" rel="noopener noreferrer">Fotografia: '+escapeHtml(photo.imageCredit)+'</a> · <a href="'+escapeHtml(photo.imageLicense)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(photo.imageLicenseLabel)+'</a>';
+ }else{
+  frame.textContent='Brak fotografii z potwierdzoną licencją';
+  credit.textContent='';
+ }
+}
+async function loadAttractionPhoto(place){
+ const cached=attractionPhotoCache[place.id];
+ if(cached&&cached.savedAt>Date.now()-COMMONS_PHOTO_CACHE_TTL_MS){displayAttractionPhoto(place,cached.photo||null);return;}
+ if(attractionPhotoRequests.has(place.id)){await attractionPhotoRequests.get(place.id);return;}
+ const request=(async()=>{
+  let photo=null;
+  try{photo=await findAttractionPhoto(place);}catch(_){photo=null;}
+  attractionPhotoCache[place.id]={savedAt:Date.now(),photo:photo||null};
+  saveAttractionPhotoCache();
+  displayAttractionPhoto(place,photo);
+ })();
+ attractionPhotoRequests.set(place.id,request);
+ try{await request;}finally{attractionPhotoRequests.delete(place.id);}
+}
 function attractionDistanceKm(a,b){
  const radians=value=>value*Math.PI/180;
  const dLat=radians(b.lat-a.lat),dLng=radians(b.lng-a.lng);
@@ -1067,7 +1310,7 @@ function renderNearbyAttractions(){
  const category=$('attractionCategory').value||'all',query=$('attractionSearch').value.trim().toLocaleLowerCase('pl');
  const nearby=getAllAttractions().map(place=>({...place,distanceKm:attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})}))
   .filter(place=>place.distanceKm<=radius).filter(place=>category==='all'||place.category===category)
-  .filter(place=>!query||(place.name+' '+(place.description||'')+' '+(place.type||'')).toLocaleLowerCase('pl').includes(query))
+  .filter(place=>!query||(place.name+' '+(place.description||'')+' '+(place.type||'')+' '+(place.city||'')).toLocaleLowerCase('pl').includes(query))
   .sort((a,b)=>a.distanceKm-b.distanceKm);
  if(!nearby.some(place=>place.id===selectedAttractionId))selectedAttractionId=nearby[0]?.id||null;
  if(!nearby.length){
@@ -1078,13 +1321,22 @@ function renderNearbyAttractions(){
   const place=nearby.find(item=>item.id===selectedAttractionId)||nearby[0];
   const info=ATTRACTION_CATEGORIES[place.category]||ATTRACTION_CATEGORIES.other;
   const pending=place.userSubmitted?'<span class="pill attraction-pending">Niezweryfikowana propozycja</span>':'';
-  const photo=place.image?'<img class="attraction-detail-photo" src="'+escapeHtml(place.image)+'" alt="Zdjęcie: '+escapeHtml(place.name)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="attraction-detail-placeholder" aria-label="Brak zdjęcia">'+info.icon+'</div>';
-  const photoCredit=place.image?'<div class="attraction-photo-credit"><a href="'+escapeHtml(place.imageSource||'#')+'" target="_blank" rel="noopener noreferrer">Zdjęcie: '+escapeHtml(place.imageCredit||'źródło zdjęcia')+'</a> · <a href="'+escapeHtml(place.imageLicense||'#')+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.imageLicenseLabel||'licencja')+'</a></div>':'';
-  const sourceLink=place.userSubmitted?(place.website?'<a href="'+escapeHtml(place.website)+'" target="_blank" rel="noopener noreferrer">Strona miejsca ↗</a>':''):'<a href="'+escapeHtml(place.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.source||'Źródło informacji')+' ↗</a>';
+  const photo='<div id="attractionPhotoFrame" class="attraction-photo-frame"><div class="attraction-detail-placeholder">Szukam fotografii obiektu…</div></div>';
+  const photoCredit='<div id="attractionPhotoCredit" class="attraction-photo-credit"></div>';
+  let sourceLink='';
+  if(place.userSubmitted){
+   sourceLink=place.website?'<a href="'+escapeHtml(place.website)+'" target="_blank" rel="noopener noreferrer">Strona miejsca ↗</a>':'';
+  }else if(place.osm){
+   sourceLink='<a href="'+escapeHtml(place.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Dane obiektu: OpenStreetMap ↗</a>';
+  }else{
+   sourceLink='<a href="'+escapeHtml(place.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.source||'Źródło informacji')+' ↗</a>';
+  }
   const communityActions=place.userSubmitted?'<button type="button" data-share-attraction="'+escapeHtml(place.id)+'">Udostępnij link</button><button type="button" data-delete-attraction="'+escapeHtml(place.id)+'">Usuń u mnie</button>':'';
-  detail.innerHTML='<div class="attraction-detail-top">'+photo+'<div class="attraction-detail-copy"><h3>'+escapeHtml(place.name)+'</h3><span class="attraction-detail-meta">'+escapeHtml(place.type||info.label)+' · '+attractionDistanceLabel(place.distanceKm)+'</span>'+pending+'</div></div><div class="attraction-detail-description" tabindex="0" aria-label="Opis atrakcji">'+escapeHtml(place.description||'Brak opisu.')+'</div>'+photoCredit+'<div class="attraction-detail-links">'+sourceLink+'</div><div class="attraction-detail-actions">'+communityActions+'</div>';
+  detail.innerHTML='<div class="attraction-detail-top">'+photo+'<div class="attraction-detail-copy"><h3>'+escapeHtml(place.name)+'</h3><span class="attraction-detail-meta">'+escapeHtml(place.type||info.label)+(place.city?' · '+escapeHtml(place.city):'')+' · '+attractionDistanceLabel(place.distanceKm)+'</span>'+pending+'</div></div><div class="attraction-detail-description" tabindex="0" aria-label="Opis atrakcji">'+escapeHtml(place.description||'Brak opisu.')+'</div>'+photoCredit+'<div class="attraction-detail-links">'+sourceLink+'</div><div class="attraction-detail-actions">'+communityActions+'</div>';
+  loadAttractionPhoto(place);
  }
- setAttractionsStatus('W promieniu '+radius+' km: '+nearby.length+' miejsc. Odległość liczona w linii prostej.','success');
+ const osmInRadius=osmAttractions.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
+ setAttractionsStatus('W promieniu '+radius+' km: '+nearby.length+' miejsc (w tym '+osmInRadius+' z OpenStreetMap). Odległość liczona w linii prostej.','success');
  clearNearbyAttractionMarkers();if(!panel.hidden&&!navigationActive&&nearby.length){attractionLayer.addTo(map);nearby.forEach(addNearbyAttractionMarker);}
 }
 function selectNearbyAttraction(id,centerMap=true){
@@ -1121,7 +1373,7 @@ function requestNearbyAttractionGps(){
  navigator.geolocation.getCurrentPosition(position=>{
   attractionOrigin={lat:position.coords.latitude,lng:position.coords.longitude,label:'Twoja lokalizacja GPS'};
   if(!navigationActive)map.setView([attractionOrigin.lat,attractionOrigin.lng],Math.max(map.getZoom(),12));
-  renderNearbyAttractions();
+  loadNearbyOpenStreetMapAttractions();
  },error=>{
   const messages={1:'Brak zgody na GPS.',2:'Nie udało się ustalić GPS.',3:'Upłynął czas oczekiwania na GPS.'};
   setAttractionsStatus((messages[error.code]||'Nie udało się ustalić GPS.')+' Użyj środka mapy albo zezwól na lokalizację.','warning');
@@ -1129,7 +1381,7 @@ function requestNearbyAttractionGps(){
  },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
 }
 function useAttractionMapCenter(){
- const center=map.getCenter();attractionOrigin={lat:center.lat,lng:center.lng,label:'Środek mapy — wybór ręczny'};renderNearbyAttractions();
+ const center=map.getCenter();attractionOrigin={lat:center.lat,lng:center.lng,label:'Środek mapy — wybór ręczny'};loadNearbyOpenStreetMapAttractions();
 }
 function showAttractionOnMap(id){selectNearbyAttraction(id,true);}
 function sanitizeCommunityAttraction(value){
@@ -1277,7 +1529,7 @@ $('roadReportsList').addEventListener('click',handleDriverReportListAction);
 $('openNearbyAttractions').addEventListener('click',openNearbyAttractions);
 $('closeNearbyAttractions').addEventListener('click',closeNearbyAttractions);
 $('toggleAttractionFilters').addEventListener('click',toggleAttractionFilters);
-$('attractionRadius').addEventListener('change',renderNearbyAttractions);
+$('attractionRadius').addEventListener('change',loadNearbyOpenStreetMapAttractions);
 $('attractionCategory').addEventListener('change',renderNearbyAttractions);
 $('attractionSearch').addEventListener('input',renderNearbyAttractions);
 $('attractionUseGps').addEventListener('click',requestNearbyAttractionGps);
@@ -2899,6 +3151,7 @@ updateNavigationControls();
 loadDriverReports();
 importSharedDriverReportFromUrl();
 loadCommunityAttractions();
+loadAttractionPhotoCache();
 importSharedCommunityAttractionFromUrl();
 render('home');
 // Instalacja PWA: natywny prompt na zgodnych przeglądarkach, instrukcja na iOS i w pozostałych.
@@ -2949,7 +3202,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=058',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=059',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
