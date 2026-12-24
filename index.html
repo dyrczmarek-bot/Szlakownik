@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.52</title>
+<title>Szlakownik — wersja 0.53</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -48,6 +48,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .route-enforcement-panel[hidden]{display:none!important}
 .route-enforcement-panel[data-state="loading"]{background:#fff8e8;border-color:#e8d7a9}
 .route-enforcement-panel[data-state="error"]{background:#fff2ee;border-color:#edc4b8}
+.route-enforcement-panel[data-state="warning"]{background:#fff8e8;border-color:#e8d7a9}
 .route-enforcement-title{font-weight:850;margin-bottom:5px}
 .route-enforcement-note{font-size:11px;color:#5e6b62;margin:6px 0 0}
 .route-enforcement-list{display:grid;gap:5px;padding:0;margin:8px 0 0;list-style:none}
@@ -226,7 +227,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.52 • urządzenia kontroli ruchu na trasie</footer>
+<footer>Szlakownik 0.53 • stabilniejsze pobieranie danych urządzeń w korytarzu trasy</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1092,41 +1093,82 @@ function routeDeviceType(tags){
  if(highway==='speed_camera'||/speed/.test(surveillance))return 'speed';
  return '';
 }
-function routeEnforcementBounds(){
- const points=routeGeometry.map(p=>({lat:Number(p[0]),lon:Number(p[1])})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
- const lats=points.map(p=>p.lat),lons=points.map(p=>p.lon),midLat=(Math.min(...lats)+Math.max(...lats))/2;
- const latPad=.012,lonPad=.012/Math.max(.25,Math.cos(midLat*Math.PI/180));
- return {south:Math.max(-90,Math.min(...lats)-latPad),west:Math.max(-180,Math.min(...lons)-lonPad),north:Math.min(90,Math.max(...lats)+latPad),east:Math.min(180,Math.max(...lons)+lonPad)};
+function routePointAtDistance(distanceMeters){
+ const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
+ if(distanceMeters<=0)return routeGeometry[0].slice(0,2);
+ if(distanceMeters>=total)return routeGeometry[routeGeometry.length-1].slice(0,2);
+ let low=1,high=routeCumulativeMeters.length-1;
+ while(low<high){
+  const mid=(low+high)>>1;
+  if(routeCumulativeMeters[mid]<distanceMeters)low=mid+1;else high=mid;
+ }
+ const index=low,start=routeGeometry[index-1],end=routeGeometry[index];
+ const startMeters=routeCumulativeMeters[index-1]||0,endMeters=routeCumulativeMeters[index]||startMeters;
+ const fraction=endMeters>startMeters?(distanceMeters-startMeters)/(endMeters-startMeters):0;
+ return [Number(start[0])+(Number(end[0])-Number(start[0]))*fraction,Number(start[1])+(Number(end[1])-Number(start[1]))*fraction];
 }
-function buildRouteEnforcementQuery(bounds){
- const b=[bounds.south.toFixed(5),bounds.west.toFixed(5),bounds.north.toFixed(5),bounds.east.toFixed(5)].join(',');
- return '[out:json][timeout:35];('+
-  'node('+b+')["highway"="speed_camera"];'+
-  'node('+b+')["highway"="red_light_camera"];'+
-  'node('+b+')["man_made"="surveillance"]["surveillance"~"speed|red_light|traffic_signals",i];'+
-  'node('+b+')["man_made"="surveillance"]["surveillance:type"~"speed|red_light|traffic_signals",i];'+
-  'relation('+b+')["type"="enforcement"]["enforcement"~"average_speed|traffic_signals"];'+
- ');out body geom;';
+function buildRouteEnforcementBoxes(){
+ const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
+ if(total<=0||routeGeometry.length<2)return [];
+ const chunkMeters=14000,latitudePadding=.005,boxes=[];
+ for(let start=0;start<total;start+=chunkMeters){
+  const end=Math.min(total,start+chunkMeters),points=[routePointAtDistance(start),routePointAtDistance(end)];
+  for(let i=0;i<routeGeometry.length;i++){
+   const distance=routeCumulativeMeters[i]||0;
+   if(distance>start&&distance<end)points.push(routeGeometry[i]);
+  }
+  const latitudes=points.map(p=>Number(p[0])),longitudes=points.map(p=>Number(p[1]));
+  const midLatitude=(Math.min(...latitudes)+Math.max(...latitudes))/2;
+  const longitudePadding=latitudePadding/Math.max(.35,Math.cos(midLatitude*Math.PI/180));
+  boxes.push({
+   south:Math.max(-90,Math.min(...latitudes)-latitudePadding),
+   west:Math.max(-180,Math.min(...longitudes)-longitudePadding),
+   north:Math.min(90,Math.max(...latitudes)+latitudePadding),
+   east:Math.min(180,Math.max(...longitudes)+longitudePadding)
+  });
+ }
+ return boxes;
 }
-async function requestRouteEnforcementData(cacheKey,query){
- const cached=routeEnforcementDataCache.get(cacheKey);
+function buildRouteEnforcementQuery(boxes){
+ const selectors=[];
+ boxes.forEach(bounds=>{
+  const b=[bounds.south.toFixed(5),bounds.west.toFixed(5),bounds.north.toFixed(5),bounds.east.toFixed(5)].join(',');
+  selectors.push(
+   'node('+b+')["highway"="speed_camera"];',
+   'node('+b+')["highway"="red_light_camera"];',
+   'node('+b+')["man_made"="surveillance"]["surveillance"~"speed|red_light|traffic_signals",i];',
+   'node('+b+')["man_made"="surveillance"]["surveillance:type"~"speed|red_light|traffic_signals",i];',
+   'relation('+b+')["type"="enforcement"]["enforcement"~"average_speed|traffic_signals"];'
+  );
+ });
+ return '[out:json][timeout:25];('+selectors.join('')+');out body geom;';
+}
+async function requestRouteEnforcementData(query){
+ const cacheKey='0.53:'+query,cached=routeEnforcementDataCache.get(cacheKey);
  if(cached&&cached.expires>Date.now())return cached.data;
- const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'],errors=[];
+ // Publiczne instancje globalne; każde zapytanie ma alternatywę, jeśli operator jest przeciążony.
+ const endpoints=[
+  'https://maps.vk.com/osm/tools/overpass/api/',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://ovp.dresel.systems/api/interpreter'
+ ],errors=[];
  for(const endpoint of endpoints){
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),22000);
   try{
    const response=await fetch(endpoint,{method:'POST',mode:'cors',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:'data='+encodeURIComponent(query)});
-   if(!response.ok)throw new Error('HTTP '+response.status);
-   const data=await response.json();
+   const raw=await response.text();
+   if(!response.ok)throw new Error('HTTP '+response.status+(raw?' — '+raw.replace(/\s+/g,' ').slice(0,160):''));
+   let data;
+   try{data=raw?JSON.parse(raw):null;}catch(_){throw new Error('Serwer zwrócił odpowiedź, której nie można odczytać jako JSON.');}
+   if(!data||!Array.isArray(data.elements))throw new Error('Serwer nie zwrócił prawidłowej listy obiektów OpenStreetMap.');
    if(data.remark&&/runtime error|timed out|out of memory/i.test(data.remark))throw new Error(String(data.remark).slice(0,240));
-   if(!Array.isArray(data.elements))throw new Error('Serwer nie zwrócił prawidłowej listy obiektów OpenStreetMap.');
    routeEnforcementDataCache.set(cacheKey,{data,expires:Date.now()+30*60*1000});
-   while(routeEnforcementDataCache.size>6)routeEnforcementDataCache.delete(routeEnforcementDataCache.keys().next().value);
+   while(routeEnforcementDataCache.size>20)routeEnforcementDataCache.delete(routeEnforcementDataCache.keys().next().value);
    return data;
   }catch(error){errors.push(endpoint+': '+(error?.message||'błąd połączenia'));}
   finally{clearTimeout(timeout);}
  }
- throw new Error(errors.join(' • ')||'Usługa OpenStreetMap jest niedostępna.');
+ throw new Error(errors.join(' • ')||'Usługi danych OpenStreetMap są niedostępne.');
 }
 function routeEnforcementMemberPoints(member,nodeIndex){
  if(member.type==='node'){
@@ -1148,7 +1190,7 @@ function addRouteEnforcementMarker(item){
  L.marker([item.lat,item.lon],{icon,pane:'routeEnforcementPane',zIndexOffset:500}).bindPopup(popup,{maxWidth:290}).addTo(routeEnforcementLayer);
 }
 function formatRouteDeviceDistance(meters){return (meters/1000).toFixed(1).replace('.',',')+' km od początku trasy';}
-function renderRouteEnforcementResults(markers,oppCount,serverTimestamp){
+function renderRouteEnforcementResults(markers,oppCount,serverTimestamp,partialWarning=''){
  const panel=$('routeEnforcementPanel');if(!panel)return;
  const counts={speed:markers.filter(x=>x.type==='speed').length,opp:markers.filter(x=>x.type==='opp').length,redlight:markers.filter(x=>x.type==='redlight').length};
  const total=markers.length,timestamp=serverTimestamp?' Stan bazy OSM: '+escapeHtml(serverTimestamp)+'.':'';
@@ -1158,8 +1200,9 @@ function renderRouteEnforcementResults(markers,oppCount,serverTimestamp){
   content+='<div>Fotoradary: '+counts.speed+' • punkty OPP: '+counts.opp+' • RedLight: '+counts.redlight+(oppCount?' • odcinki OPP: '+oppCount:'')+'.</div>';
   content+='<ul class="route-enforcement-list">'+markers.slice().sort((a,b)=>a.alongMeters-b.alongMeters).map(item=>'<li><strong>'+escapeHtml(item.label)+'</strong> — '+formatRouteDeviceDistance(item.alongMeters)+' <a href="'+routeEnforcementObjectUrl(item.objectType,item.objectId)+'" target="_blank" rel="noopener noreferrer">szczegóły ↗</a></li>').join('')+'</ul>';
  }
+ if(partialWarning)content+='<div><strong>Uwaga:</strong> '+escapeHtml(partialWarning)+'</div>';
  content+='<p class="route-enforcement-note">Źródło: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors (ODbL)</a>, dane społecznościowe. To nie jest kompletna ani oficjalna baza CANARD; brak znacznika nie oznacza braku urządzenia. Zweryfikuj lokalizacje na <a href="https://canard.gitd.gov.pl/mapa" target="_blank" rel="noopener noreferrer">oficjalnej mapie CANARD ↗</a>.'+timestamp+'</p>';
- panel.dataset.state='success';panel.innerHTML=content;panel.hidden=false;
+ panel.dataset.state=partialWarning?'warning':'success';panel.innerHTML=content;panel.hidden=false;
 }
 async function refreshRouteEnforcementForSelectedRoute(){
  const requestId=++routeEnforcementRequestId;routeEnforcementLayer.clearLayers();
@@ -1167,9 +1210,32 @@ async function refreshRouteEnforcementForSelectedRoute(){
  if(!isCarRoute){if(panel){panel.hidden=true;panel.innerHTML='';}return;}
  setRouteEnforcementStatus('Wyszukuję fotoradary, odcinkowe pomiary i kamery RedLight wzdłuż wybranej trasy…','loading');
  try{
-  const bounds=routeEnforcementBounds(),cacheKey=[bounds.south,bounds.west,bounds.north,bounds.east].map(x=>x.toFixed(2)).join(':');
-  const data=await requestRouteEnforcementData(cacheKey,buildRouteEnforcementQuery(bounds));
+  const boxes=buildRouteEnforcementBoxes(),batchSize=8,batches=[];
+  for(let i=0;i<boxes.length;i+=batchSize)batches.push(boxes.slice(i,i+batchSize));
+  if(!batches.length)throw new Error('Nie udało się podzielić geometrii trasy na fragmenty do sprawdzenia.');
+  const allElements=new Map();
+  let osmTimestamp='',failedBatches=0,failedReason='';
+  for(let i=0;i<batches.length;i++){
+   if(requestId!==routeEnforcementRequestId)return;
+   setRouteEnforcementStatus('Sprawdzam urządzenia wzdłuż trasy — fragment '+(i+1)+' z '+batches.length+'…','loading');
+   try{
+    const partData=await requestRouteEnforcementData(buildRouteEnforcementQuery(batches[i]));
+    if(requestId!==routeEnforcementRequestId)return;
+    if(partData.osm3s?.timestamp_osm_base)osmTimestamp=partData.osm3s.timestamp_osm_base;
+    (partData.elements||[]).forEach(element=>allElements.set(element.type+':'+element.id,element));
+   }catch(error){
+    failedBatches=batches.length-i;
+    failedReason=error?.message||'błąd usługi danych';
+    break;
+   }
+   if(i+1<batches.length)await new Promise(resolve=>setTimeout(resolve,300));
+  }
   if(requestId!==routeEnforcementRequestId)return;
+  if(!allElements.size&&failedBatches)throw new Error(failedReason);
+  const data={elements:Array.from(allElements.values()),osm3s:{timestamp_osm_base:osmTimestamp}};
+  const partialWarning=failedBatches
+   ?'Nie udało się pobrać '+failedBatches+' z '+batches.length+' fragmentów trasy. Pokazane dane są częściowe. '+failedReason
+   :'';
   const elements=Array.isArray(data.elements)?data.elements:[],nodeIndex=new Map(elements.filter(el=>el.type==='node').map(node=>[Number(node.id),node]));
   const matchedMarkers=[],matchedOsmIds=new Set(),matchedRelationIds=new Set();let matchedOppSegments=0;
   const addMarker=item=>{
@@ -1218,7 +1284,7 @@ async function refreshRouteEnforcementForSelectedRoute(){
    addMarker({type,label:type==='speed'?'Fotoradar':'Kamera RedLight',lat:Number(node.lat),lon:Number(node.lon),distanceMeters:measure.distanceMeters,alongMeters:measure.alongMeters,operator:tags.operator||'',ref:tags.ref||'',objectType:'node',objectId:node.id});
   }
   if(requestId!==routeEnforcementRequestId)return;
-  renderRouteEnforcementResults(matchedMarkers,matchedOppSegments,data.osm3s?.timestamp_osm_base||'');
+  renderRouteEnforcementResults(matchedMarkers,matchedOppSegments,osmTimestamp,partialWarning);
  }catch(error){
   if(requestId!==routeEnforcementRequestId)return;
   setRouteEnforcementStatus('Nie udało się pobrać danych o urządzeniach na trasie. '+(error?.message||'Sprawdź połączenie internetowe. Swoją trasę nadal możesz zweryfikować na oficjalnej mapie CANARD.'),'error');
@@ -2113,7 +2179,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   location.reload();
  });
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=052',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=053',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });

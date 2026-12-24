@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.52**.
+Aktualna wersja: **0.53**.
 
 ### Działające elementy prototypu
 
@@ -30,7 +30,7 @@ Aktualna wersja: **0.52**.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu.
-- Po wyznaczeniu trasy samochodowej aplikacja wyszukuje w korytarzu trasy oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight; oznacza je na mapie i pokazuje odległość od początku trasy.
+- Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
 
 ### Zakres danych — ważne ograniczenia
 
@@ -57,12 +57,22 @@ Aktualna wersja: **0.52**.
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
 
+### Informacje o wersji 0.53
+
+- Usunięto jedno duże zapytanie obejmujące prostokąt wokół całej trasy.
+- Trasa jest dzielona na krótkie odcinki, a każde zapytanie pobiera dane tylko z wąskiego korytarza danego fragmentu.
+- Zapytania są grupowane i wykonywane kolejno, z krótką przerwą.
+- Dodano trzy globalne publiczne instancje Overpass i automatyczny fallback przy 502/504 lub innych błędach.
+- Każdy fragment ma oddzielny cache; gdy część zapytań nie powiedzie się, wyświetlane są dostępne dane z jawnym ostrzeżeniem o niekompletności.
+- Zwiększono wersję Service Workera/cache do 0.53.
+- Bez zmian w logice geokodowania, routingu i nawigacji.
+
 ### Informacje o wersji 0.52
 
 - Po wyborze przebiegu trasy samochodowej pobierane są oznaczone urządzenia z OpenStreetMap przez publiczny Overpass API.
 - Punkty i odcinki są lokalnie dopasowywane do geometrii wybranej trasy; na mapie pojawiają się znaczniki fotoradarów, punktów OPP oraz kamer RedLight, a relacje OPP są rysowane jako odcinki.
 - Panel pod metryką trasy pokazuje urządzenia posortowane według odległości od początku trasy oraz link do obiektu OSM.
-- Wyniki zapytań są tymczasowo buforowane w pamięci aplikacji (30 minut). Zmiana trybu podróży lub wyczyszczenie trasy czyści warstwę.
+- Wyniki poszczególnych fragmentów są tymczasowo buforowane w pamięci aplikacji (30 minut). Zmiana trybu podróży lub wyczyszczenie trasy czyści warstwę. Zapytania korzystają z kilku publicznych instancji Overpass z mechanizmem przełączenia przy błędzie.
 - Dane OSM są społecznościowe i niepełne. Oficjalna mapa CANARD pozostaje źródłem do sprawdzania aktualnych lokalizacji.
 - Nie zmieniano silnika wyznaczania tras ani nawigacji GPS.
 
