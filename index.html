@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.29</title>
+<title>Szlakownik — wersja 0.30</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.29 • pieszy tryb domyślny • diagnostyka etapów planowania</footer>
+<footer>Szlakownik 0.30 • pieszy tryb domyślny • poprawka wyszukiwania adresów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -810,21 +810,28 @@ async function requestPhoton(query,center,zoom=6){
  const wait=Math.max(0,1100-(Date.now()-lastGeocodeAt));
  if(wait)await new Promise(r=>setTimeout(r,wait));
  lastGeocodeAt=Date.now();
- const params=new URLSearchParams({q:query,limit:'15',lang:'pl',countrycode:'PL',lat:String(center.lat),lon:String(center.lng),zoom:String(zoom),location_bias_scale:zoom>=14?'0.35':'0.15'});
+ // Publiczny Photon: używamy podstawowych, udokumentowanych parametrów.
+ // Dopasowanie do Świdnicy i okolicy odbywa się później po współrzędnych i nazwie.
+ const params=new URLSearchParams({q:String(query||'').trim(),limit:'15'});
  const url='https://photon.komoot.io/api/?'+params.toString();
- let response;
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),12000);
+ let response;
  try{
-  response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:controller.signal});
+  response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
  }catch(error){
   if(error&&error.name==='AbortError')throw new Error('Wyszukiwanie adresu trwa zbyt długo. Spróbuj ponownie albo wskaż punkt na mapie.');
   throw new Error('Nie można połączyć się z wyszukiwarką Photon. Sprawdź internet lub wybierz punkt przyciskiem „Mapa”.');
  }finally{clearTimeout(timeout);}
- if(!response.ok)throw new Error('Wyszukiwarka Photon odpowiedziała kodem '+response.status+'. Spróbuj ponownie albo wskaż punkt na mapie.');
+ const raw=await response.text();
+ if(!response.ok){
+  const detail=String(raw||'brak dodatkowych informacji').replace(/\\s+/g,' ').slice(0,180);
+  throw new Error('Wyszukiwarka Photon odpowiedziała kodem '+response.status+'. '+detail);
+ }
  let data;
- try{data=await response.json();}catch(_){throw new Error('Wyszukiwarka Photon zwróciła nieczytelną odpowiedź.');}
- return Array.isArray(data.features)?data.features.filter(f=>Array.isArray(f.geometry?.coordinates)&&f.geometry.coordinates.length>=2):[];
+ try{data=raw?JSON.parse(raw):null;}catch(_){throw new Error('Wyszukiwarka Photon zwróciła nieczytelną odpowiedź.');}
+ if(!data||!Array.isArray(data.features))throw new Error('Wyszukiwarka Photon nie zwróciła listy wyników.');
+ return data.features.filter(f=>Array.isArray(f.geometry?.coordinates)&&f.geometry.coordinates.length>=2);
 }
 function structuredAddressCandidates(query){
  const raw=String(query||'').trim();
