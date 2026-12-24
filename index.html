@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.42</title>
+<title>Szlakownik — wersja 0.43</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -55,6 +55,10 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
 #navigationOverlay[hidden]{display:none!important}
 #navigationOverlayStatus{pointer-events:auto;flex:1;min-width:0;background:#102d22ed;color:white;border:1px solid #ffffff50;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.35;box-shadow:0 3px 14px #0005}
 #exitFullscreenNavigation{pointer-events:auto;background:#fff;color:#173b2b;border:2px solid #173b2b;border-radius:12px;padding:11px 13px;box-shadow:0 3px 14px #0005}
+.navigation-wake-indicator{position:absolute;z-index:1190;top:max(84px,calc(env(safe-area-inset-top) + 72px));left:14px;max-width:calc(100vw - 28px);padding:7px 11px;border-radius:18px;background:#102d22ed;color:#fff;border:1px solid #ffffff70;font-size:12px;font-weight:700;box-shadow:0 2px 10px #0005;pointer-events:none}
+.navigation-wake-indicator[hidden]{display:none!important}
+.navigation-wake-indicator.is-warning{background:#654515ed;border-color:#f0d39a}
+
 .navigation-maneuver-card{position:absolute;z-index:1180;left:14px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;width:min(360px,calc(100vw - 28px));box-sizing:border-box;padding:12px 14px;background:#102d22ed;color:#fff;border:1px solid #ffffff70;border-left:5px solid #c99a32;border-radius:16px;box-shadow:0 4px 18px #0006;pointer-events:none}
 .navigation-maneuver-card[hidden]{display:none!important}
 .navigation-maneuver-symbol{width:66px;height:66px;flex:0 0 66px;display:grid;place-items:center;border-radius:13px;background:#ffffff18;color:#fff}
@@ -118,6 +122,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Odkrywaj miejsca, poznawaj historie i planuj wycieczki.</p>
   <div id="map" aria-label="Mapa Szlakownika"></div>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
+  <div id="navigationWakeIndicator" class="navigation-wake-indicator" role="status" hidden></div>
   <div id="navigationManeuverCard" class="navigation-maneuver-card" role="status" aria-live="polite" hidden>
    <div id="navigationManeuverSymbol" class="navigation-maneuver-symbol" aria-hidden="true"></div>
    <div class="navigation-maneuver-copy">
@@ -171,7 +176,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.42 • wizualne podpowiedzi manewrów</footer>
+<footer>Szlakownik 0.43 • ekran aktywny podczas nawigacji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -244,6 +249,7 @@ let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',rou
 let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
+let navigationWakeLock=null,navigationWakeLockPending=false;
 let navigationBrowseMode=false,navigationProgrammaticMapChange=false;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0,offRouteStreak=0;
 const mapContainer=map.getContainer();
@@ -1047,18 +1053,68 @@ function updateNavigationManeuver(progressMeters,offRoute=false){
  $('navigationManeuverStreet').textContent=street;
  card.hidden=false;
 }
+function setNavigationWakeIndicator(message,active){
+ const indicator=$('navigationWakeIndicator');
+ if(!indicator)return;
+ indicator.textContent=message;
+ indicator.classList.toggle('is-warning',!active);
+ indicator.hidden=false;
+}
+async function requestNavigationWakeLock(){
+ if(!navigationActive||document.visibilityState!=='visible')return;
+ if(!('wakeLock' in navigator)){
+  setNavigationWakeIndicator('Ekran może się wygasić — ta przeglądarka nie obsługuje blokady ekranu.',false);
+  return;
+ }
+ if(navigationWakeLock&&navigationWakeLock.released)navigationWakeLock=null;
+ if(navigationWakeLock||navigationWakeLockPending)return;
+ navigationWakeLockPending=true;
+ try{
+  const sentinel=await navigator.wakeLock.request('screen');
+  if(!navigationActive||document.visibilityState!=='visible'){
+   try{await sentinel.release();}catch(_){}
+   return;
+  }
+  navigationWakeLock=sentinel;
+  setNavigationWakeIndicator('☀ Ekran pozostanie włączony podczas nawigacji.',true);
+  sentinel.addEventListener('release',()=>{
+   if(navigationWakeLock===sentinel)navigationWakeLock=null;
+   if(navigationActive&&document.visibilityState==='visible'){
+    setNavigationWakeIndicator('Ekran może się wygasić — blokada została zwolniona przez system.',false);
+   }
+  });
+ }catch(error){
+  console.warn('Szlakownik: nie udało się zablokować wygaszania ekranu.',error);
+  setNavigationWakeIndicator('Ekran może się wygasić — sprawdź oszczędzanie energii.',false);
+ }finally{
+  navigationWakeLockPending=false;
+ }
+}
+async function releaseNavigationWakeLock(){
+ const sentinel=navigationWakeLock;
+ navigationWakeLock=null;
+ if(sentinel){
+  try{await sentinel.release();}catch(_){}
+ }
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!navigationActive)return;
+ if(document.visibilityState==='visible'){
+  requestNavigationWakeLock();
+ }
+});
 function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- navigationActive=true;navigationFirstFix=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
+ navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
  setTimeout(()=>map.invalidateSize({pan:false}),120);
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 function stopNavigation(showMessage=true){
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
- navigationWatchId=null;navigationActive=false;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;document.body.classList.remove('navigation-fullscreen');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),120);if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
+ navigationWatchId=null;navigationActive=false;releaseNavigationWakeLock();$('navigationWakeIndicator').hidden=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;document.body.classList.remove('navigation-fullscreen');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),120);if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
  if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
 }
 function setNavigationStatus(message){
