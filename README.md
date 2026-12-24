@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.59**.
+Aktualna wersja: **0.60**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,16 @@ Aktualna wersja: **0.59**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.60
+
+- Wzmocniono wyszukiwanie atrakcji w OpenStreetMap: dodano dodatkowe tagi turystyczne i historyczne (m.in. dziedzictwo, parki, ogrody, wodospady, źródła, skały, młyny, latarnie i wieże).
+- Dodano trzy serwery Overpass z sekwencyjnym przełączaniem awaryjnym w razie błędu HTTP, CORS lub timeoutu.
+- Wydłużono limit czasu pojedynczego zapytania do 60 sekund i zwiększono limit wyników zapytania do 1200.
+- Poprawiono deduplikację: nie odrzuca już różnych atrakcji tej samej kategorii tylko dlatego, że leżą w promieniu 220 m od obiektu pilotażowego. Duplikaty są rozpoznawane po zbliżonej nazwie i lokalizacji albo bardzo bliskich współrzędnych.
+- Puste wyniki są buforowane tylko 5 minut; poprawne niepuste katalogi przez 12 godzin.
+- Status panelu pokazuje liczbę rekordów pobranych, nowych wpisów, serwer użyty do pobrania i datę danych OSM, jeśli jest dostępna.
+- Routing, nawigacja, filtry kategorii i mechanizm zdjęć pozostają bez zmian.
 
 ### Informacje o wersji 0.59
 
