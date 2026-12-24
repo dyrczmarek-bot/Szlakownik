@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.31</title>
+<title>Szlakownik — wersja 0.32</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -32,7 +32,7 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row button{margin:3px 0}input{padding:10px;border:1px solid #cbd4cb;border-radius:9px;min-width:0;flex:1;background:white;color:var(--ink)}select{padding:10px;border:1px solid #cbd4cb;border-radius:9px;background:white;color:var(--ink)}
 .notice{border-left:4px solid var(--gold);padding:9px 11px;background:#faf7ed;border-radius:5px;font-size:13px;margin-top:12px}
 #routeStatus,#routeMetrics{font-size:13px;color:#315b43;margin-top:8px}#routeMetrics{font-weight:650}.planner{background:#f8faf6;border:1px solid #e8eee7;border-radius:12px;padding:12px;margin-top:6px}.planner-diagnostic{margin:8px 0 11px;padding:11px 12px;border:1px solid #d8e3d8;border-left:5px solid #6b9474;border-radius:10px;background:#edf4ed;color:#244a31;font-size:13px;font-weight:650;line-height:1.4;min-height:42px;overflow-wrap:anywhere}.planner-diagnostic[data-state="busy"]{background:#fff7e4;border-color:#e8d7a9;border-left-color:#c08b25;color:#6b4c0b}.planner-diagnostic[data-state="error"]{background:#fff0ec;border-color:#edc4b8;border-left-color:#bd5137;color:#842f1e}
-.point-row{display:flex;gap:7px;margin:7px 0;align-items:center}.point-row input{min-width:100px}.point-tag{width:24px;min-width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#e7eee8;color:#315b43;font-size:12px;font-weight:700}.point-tools{display:flex;gap:5px}.point-tools button{padding:8px 10px;font-size:12px}.route-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.step-list{padding-left:20px;margin:8px 0 0;font-size:13px}.step-list li{margin:4px 0}
+.point-row{display:flex;gap:7px;margin:7px 0;align-items:center}.point-row input{min-width:100px}.point-tag{width:24px;min-width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#e7eee8;color:#315b43;font-size:12px;font-weight:700}.point-tools{display:flex;gap:5px}.point-tools button{padding:8px 10px;font-size:12px}.route-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.route-alternatives{display:grid;grid-template-columns:1fr;gap:7px;margin-top:10px}.route-alternative-option{width:100%;white-space:normal;text-align:left;border:1px solid #dfe6dc;border-radius:12px;padding:10px 12px;background:#f7f9f5;color:#244a35}.route-alternative-option.active{background:#e8f0e8;border:2px solid #315b43;color:#123b2d}.route-alternative-option small{display:block;font-weight:400;color:#5d6c61;margin-top:3px}.step-list{padding-left:20px;margin:8px 0 0;font-size:13px}.step-list li{margin:4px 0}
 [hidden]{display:none!important}footer{text-align:center;color:#718077;font-size:11px;padding:18px}
 @media(min-width:700px){#map{height:455px}.planner-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{padding:17px}}
 
@@ -126,7 +126,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
    <div id="plannerPoints"></div>
    <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
    <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="pedestrian" selected>Pieszo</option><option value="auto">Samochodem</option><option value="bicycle">Rowerem</option></select></div>
-   <div id="routeStatus" role="status">Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div class="route-actions"><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button><button id="voiceToggle" type="button">🔊 Włącz głos</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
+   <div id="routeStatus" role="status">Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div id="routeAlternatives" class="route-alternatives" hidden></div><div class="route-actions><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button><button id="voiceToggle" type="button">🔊 Włącz głos</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
   </div>
  </section>
  <section class="panel" id="editor" hidden>
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.31 • dokładniejsze adresy i ręczne ustawianie punktów</footer>
+<footer>Szlakownik 0.32 • alternatywne trasy i ulepszona nawigacja głosowa</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -195,7 +195,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
 <script>
 'use strict';
 const hikerCss=document.createElement('style');
-hikerCss.textContent='.hiker-gps-icon{background:transparent;border:0!important}.hiker-gps-art{width:54px;height:66px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));transform-origin:27px 58px;transition:transform .35s ease}';
+hikerCss.textContent='.hiker-gps-icon{background:transparent;border:0!important}.hiker-gps-art{width:54px;height:66px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));transform:none!important;transform-origin:27px 58px}';
 document.head.appendChild(hikerCss);
 const places=[
 {name:'Podziemne Miasto Osówka',lat:50.669638,lon:16.418246,type:'Podziemia',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
@@ -215,10 +215,10 @@ streetLayer.addTo(map);
 const attractionLayer=L.layerGroup().addTo(map),plannerPins=L.layerGroup().addTo(map),drawnPins=L.layerGroup().addTo(map);
 const gpxLayer=L.layerGroup().addTo(map);
 places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.type)}`).addTo(attractionLayer));
-let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null;
+let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null,routeOptions=[],routeAlternativeLines=[],selectedRouteOptionIndex=0;
 let activePointerId=null,lastDrawPixel=null;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
-let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0;
+let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0,offRouteStreak=0;
 const mapContainer=map.getContainer();
 let weatherCurrentPoint=null,weatherDestinationPoint=null,weatherRouteEtaSeconds=0,weatherLastUpdated=0,weatherRequestId=0,weatherBusy=false;
 let userRoutes=[];try{userRoutes=JSON.parse(localStorage.getItem('szlakownik_routes')||'[]');if(!Array.isArray(userRoutes))userRoutes=[];}catch(_){userRoutes=[];}
@@ -515,7 +515,7 @@ $('plannerPoints').addEventListener('click',e=>{
  const remove=e.target.closest('[data-remove]');if(remove){plannerPoints.splice(Number(remove.dataset.remove),1);renderPlannerPoints();}
 });
 $('addWaypoint').onclick=()=>{const id='via'+Date.now();plannerPoints.splice(plannerPoints.length-1,0,{id,type:'via',value:'',latlng:null});renderPlannerPoints();};
-$('clearPlanner').onclick=()=>{stopNavigation(false);plannerPoints=[{id:'start',type:'start',value:'',latlng:null},{id:'end',type:'end',value:'',latlng:null}];renderPlannerPoints();plannerPins.clearLayers();if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';updateNavigationControls();setPlannerStatus('Punkty i wyznaczona trasa zostały wyczyszczone.');};
+$('clearPlanner').onclick=()=>{stopNavigation(false);plannerPoints=[{id:'start',type:'start',value:'',latlng:null},{id:'end',type:'end',value:'',latlng:null}];clearRouteAlternatives();renderPlannerPoints();plannerPins.clearLayers();if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';updateNavigationControls();setPlannerStatus('Punkty i wyznaczona trasa zostały wyczyszczone.');};
 map.on('click',e=>{
  // W trybie rysowania punkty zbierają zdarzenia pointermove; klik Leafleta nie może dublować punktów.
  if(drawing)return;
@@ -607,7 +607,8 @@ async function calculateRoute(){
   btn.disabled=true;btn.textContent='Wyznaczam…';window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError='';
   setPlannerStatus('Rozpoczynam planowanie. Sprawdzam punkty trasy…');
   stopNavigation(false);routeSource='planner';routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;updateNavigationControls();$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';
-  if(routeLine){map.removeLayer(routeLine);routeLine=null;}
+  if(routeLine&&map.hasLayer(routeLine)){map.removeLayer(routeLine);routeLine=null;}
+  clearRouteAlternatives();
   const resolved=[],lookupBias=map.getCenter();
   for(let i=0;i<plannerPoints.length;i++){
    const p=plannerPoints[i],pointLabel=p.type==='start'?'punkt A (początek)':p.type==='end'?'punkt B (cel)':'punkt pośredni';
@@ -627,8 +628,9 @@ async function calculateRoute(){
   refreshPlannerPins();fitPlannerPins();
   stage='wyznaczanie przebiegu przez serwer tras';window.__szlakownikLastRouteStage=stage;
   const costing=$('travelMode').value;
-  setPlannerStatus('Punkty odnalezione. Wysyłam trasę do serwera ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
+  setPlannerStatus('Punkty odnalezione. Szukam najlepszej trasy'+(plannerPoints.length===2?' i wariantów alternatywnych':'')+' ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
   const payload={locations:resolved.map((p,i)=>({lat:p.lat,lon:p.lng,type:(i>0&&i<resolved.length-1)?'through':'break',radius:35})),costing,units:'kilometers',language:'pl-PL'};
+  if(resolved.length===2)payload.alternates=2;
   const controller=new AbortController(),routeTimeout=setTimeout(()=>controller.abort(),30000);let response;
   try{
    response=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-Client-Id':'Szlakownik-prototype-0.11'},body:JSON.stringify(payload),signal:controller.signal});
@@ -639,29 +641,22 @@ async function calculateRoute(){
   const rawResponse=await response.text();let data=null;try{data=rawResponse?JSON.parse(rawResponse):null;}catch(_){}
   if(!response.ok){
    const detail=data&&(data.error||data.status_message||data.message)?(data.error||data.status_message||data.message):rawResponse;
-   throw new Error('Serwer tras odpowiedział kodem '+response.status+'. '+String(detail||'brak szczegółów').replace(/\s+/g,' ').slice(0,220));
+   throw new Error('Serwer tras odpowiedział kodem '+response.status+'. '+String(detail||'brak szczegółów').replace(/\\s+/g,' ').slice(0,220));
   }
-  if(!data)throw new Error('Serwer tras zwrócił odpowiedź, której nie udało się odczytać jako JSON.');
-  if(!data.trip?.legs?.length)throw new Error(data.error||data.status_message||'Serwer odpowiedział, ale nie znalazł przejezdnej trasy między wybranymi punktami.');
-  stage='odczyt geometrii trasy';window.__szlakownikLastRouteStage=stage;const coords=[];
-  for(const leg of data.trip.legs){const points=decodePolyline(leg.shape,6);coords.push(...(coords.length?points.slice(1):points));}
-  if(!coords.length)throw new Error('Serwer nie zwrócił geometrii trasy.');
-  routeGeometry=coords;weatherRouteEtaSeconds=Math.max(0,Number(data.trip.summary&&data.trip.summary.time)||0);
-  routeGuidance=[];let shapeOffset=0;
-  for(const leg of data.trip.legs){for(const m of (leg.maneuvers||[])){if(m.instruction)routeGuidance.push({index:shapeOffset+Number(m.begin_shape_index||0),instruction:String(m.instruction)});}shapeOffset+=decodePolyline(leg.shape,6).length-1;}
-  nextGuidanceIndex=0;stage='wyświetlanie trasy na mapie';window.__szlakownikLastRouteStage=stage;
-  stopNavigation(false);routeSource='planner';if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#c08b25',weight:6,opacity:.95}).addTo(map);
-  buildRouteDistances();updateNavigationControls();map.fitBounds(routeLine.getBounds(),{padding:[24,24],maxZoom:17});
-  const snapStart=Math.round(L.latLng(resolved[0].lat,resolved[0].lng).distanceTo(L.latLng(coords[0][0],coords[0][1])));
-  const lastResolved=resolved[resolved.length-1],lastCoord=coords[coords.length-1];
-  const snapEnd=Math.round(L.latLng(lastResolved.lat,lastResolved.lng).distanceTo(L.latLng(lastCoord[0],lastCoord[1])));
-  const snapWarnings=[];
-  if(snapStart>35)snapWarnings.push('Punkt A został dopasowany do sieci dróg/ścieżek w odległości około '+snapStart+' m od wpisanego miejsca');
-  if(snapEnd>35)snapWarnings.push('Punkt B został dopasowany do sieci dróg/ścieżek w odległości około '+snapEnd+' m od wpisanego miejsca');
-  const km=Number(data.trip.summary.length||0).toFixed(1),mins=Math.max(1,Math.round(Number(data.trip.summary.time||0)/60));
-  $('routeMetrics').textContent=`${km} km • około ${formatDuration(mins)} • ${costing==='auto'?'samochodem':costing==='pedestrian'?'pieszo':'rowerem'}`;
-  $('routeSteps').innerHTML=routeGuidance.map(m=>m.instruction).filter(Boolean).slice(0,12).map(m=>`<li>${escapeHtml(m)}</li>`).join('');
-  window.__szlakownikLastRouteStage='zakończono';setPlannerStatus(snapWarnings.length?'Trasa została wyznaczona, ale '+snapWarnings.join('; ')+'. Przeciągnij odpowiednią pinezkę bliżej wejścia lub dojścia do ścieżki i wyznacz trasę ponownie.':'Trasa została wyznaczona. Możesz rozpocząć nawigację GPS.');
+  if(!data||!data.trip?.legs?.length)throw new Error(data?.error||data?.status_message||'Serwer nie zwrócił podstawowej trasy.');
+  stage='odczyt wariantów tras';window.__szlakownikLastRouteStage=stage;
+  const candidateTrips=[data.trip,...(Array.isArray(data.alternates)?data.alternates.map(item=>item.trip||item):[])];
+  routeOptions=candidateTrips.map((trip,index)=>{
+   const coords=decodeTripGeometry(trip);
+   if(coords.length<2)return null;
+   const first=coords[0],last=coords[coords.length-1];
+   return {trip,coords,index,snapStart:Math.round(L.latLng(resolved[0].lat,resolved[0].lng).distanceTo(L.latLng(first[0],first[1]))),snapEnd:Math.round(L.latLng(resolved[resolved.length-1].lat,resolved[resolved.length-1].lng).distanceTo(L.latLng(last[0],last[1])))};
+  }).filter(Boolean);
+  if(!routeOptions.length)throw new Error('Serwer nie zwrócił poprawnego przebiegu trasy.');
+  stage='wyświetlanie wariantów na mapie';window.__szlakownikLastRouteStage=stage;
+  selectRouteOption(0,true);
+  window.__szlakownikLastRouteStage='zakończono';
+  if(routeOptions.length>1)setPlannerStatus('Znaleziono '+routeOptions.length+' przebiegi. Wybierz wygodniejszy wariant na liście, a potem rozpocznij nawigację.');
  }catch(err){
   const message=err&&err.message?err.message:String(err||'Nieznany błąd');
   window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError=message;
@@ -689,6 +684,93 @@ function buildRouteDistances(){
   if(!$('weatherPanel').hidden)refreshWeather(true);
  }
 }
+function decodeTripGeometry(trip){
+ const coords=[];
+ for(const leg of (trip?.legs||[])){
+  const points=decodePolyline(leg.shape,6);
+  coords.push(...(coords.length?points.slice(1):points));
+ }
+ return coords;
+}
+function buildGuidanceForTrip(trip){
+ const guidance=[];let shapeOffset=0;
+ for(const leg of (trip?.legs||[])){
+  const legPoints=decodePolyline(leg.shape,6);
+  for(const maneuver of (leg.maneuvers||[])){
+   const type=Number(maneuver.type);
+   if(type===1||type===4||type===5||type===6)continue;
+   const instruction=String(maneuver.instruction||maneuver.verbal_pre_transition_instruction||'').trim();
+   const alertText=String(maneuver.verbal_transition_alert_instruction||maneuver.verbal_pre_transition_instruction||instruction).trim();
+   const turnText=String(maneuver.verbal_pre_transition_instruction||instruction).trim();
+   if(!instruction&&!alertText&&!turnText)continue;
+   const index=Math.max(0,Math.min(routeCumulativeMeters.length-1,shapeOffset+Number(maneuver.begin_shape_index||0)));
+   guidance.push({index,distanceMeters:routeCumulativeMeters[index]||0,instruction,alertText,turnText,advanceAnnounced:false,turnAnnounced:false});
+  }
+  shapeOffset+=Math.max(0,legPoints.length-1);
+ }
+ return guidance.sort((a,b)=>a.distanceMeters-b.distanceMeters);
+}
+function clearRouteAlternatives(){
+ routeAlternativeLines.forEach(line=>{if(map.hasLayer(line))map.removeLayer(line);});
+ routeAlternativeLines=[];
+ routeOptions=[];
+ selectedRouteOptionIndex=0;
+ const panel=$('routeAlternatives');
+ if(panel){panel.innerHTML='';panel.hidden=true;}
+}
+function routeOptionLabel(option,index){
+ const km=Number(option.trip?.summary?.length||0).toFixed(1);
+ const mins=Math.max(1,Math.round(Number(option.trip?.summary?.time||0)/60));
+ return {title:index===0?'Trasa podstawowa':'Wariant '+(index+1),details:km+' km • około '+formatDuration(mins)};
+}
+function renderRouteAlternatives(){
+ const panel=$('routeAlternatives');
+ if(!panel)return;
+ if(routeOptions.length<=1){
+  panel.hidden=false;
+  panel.innerHTML=plannerPoints.length>2
+   ?'<div class="muted">Warianty alternatywne są dostępne dla trasy A–B bez punktów pośrednich. Usuń punkty pośrednie, aby poprosić o alternatywy.</div>'
+   :'<div class="muted">Silnik tras zwrócił jeden przebieg. Dla tej pary punktów nie udostępnił innego wariantu.</div>';
+  return;
+ }
+ panel.hidden=false;
+ panel.innerHTML='<b>Wybierz przebieg trasy:</b>'+routeOptions.map((option,index)=>{
+  const label=routeOptionLabel(option,index);
+  return '<button type="button" class="route-alternative-option'+(index===selectedRouteOptionIndex?' active':'')+'" data-route-option="'+index+'">'+escapeHtml(label.title)+(index===selectedRouteOptionIndex?' • wybrana':'')+'<small>'+escapeHtml(label.details)+'</small></button>';
+ }).join('');
+}
+function selectRouteOption(index,fit=true){
+ const option=routeOptions[index];
+ if(!option||!Array.isArray(option.coords)||option.coords.length<2)return;
+ if(routeLine&&map.hasLayer(routeLine))map.removeLayer(routeLine);
+ routeLine=null;
+ routeAlternativeLines.forEach(line=>{if(map.hasLayer(line))map.removeLayer(line);});
+ routeAlternativeLines=[];
+ selectedRouteOptionIndex=index;
+ routeOptions.forEach((item,i)=>{
+  if(i===index)return;
+  const line=L.polyline(item.coords,{color:'#78877d',weight:5,opacity:.78,dashArray:'6 8',interactive:false}).addTo(map);
+  routeAlternativeLines.push(line);
+ });
+ routeGeometry=option.coords;routeSource='planner';routeGuidance=[];routeProgressIndex=0;nextGuidanceIndex=0;offRouteStreak=0;lastOffRouteAnnouncement=0;
+ weatherRouteEtaSeconds=Math.max(0,Number(option.trip.summary?.time)||0);
+ routeLine=L.polyline(routeGeometry,{color:'#c08b25',weight:6,opacity:.98}).addTo(map);
+ buildRouteDistances();routeGuidance=buildGuidanceForTrip(option.trip);updateNavigationControls();
+ if(fit)map.fitBounds(routeLine.getBounds(),{padding:[24,24],maxZoom:17});
+ const km=Number(option.trip.summary?.length||0).toFixed(1),mins=Math.max(1,Math.round(Number(option.trip.summary?.time||0)/60));
+ const costing=$('travelMode').value;
+ $('routeMetrics').textContent=km+' km • około '+formatDuration(mins)+' • '+(costing==='auto'?'samochodem':costing==='pedestrian'?'pieszo':'rowerem');
+ $('routeSteps').innerHTML=routeGuidance.map(item=>item.instruction).filter(Boolean).slice(0,12).map(m=>'<li>'+escapeHtml(m)+'</li>').join('');
+ renderRouteAlternatives();
+ const warnings=[];
+ if(option.snapStart>35)warnings.push('punkt A dopasowano około '+option.snapStart+' m od wpisanego miejsca');
+ if(option.snapEnd>35)warnings.push('punkt B dopasowano około '+option.snapEnd+' m od wpisanego miejsca');
+ setPlannerStatus(warnings.length?'Wybrano '+routeOptionLabel(option,index).title+'. Uwaga: '+warnings.join('; ')+'.':'Wybrano '+routeOptionLabel(option,index).title+'. Możesz rozpocząć nawigację GPS.');
+}
+$('routeAlternatives').addEventListener('click',event=>{
+ const button=event.target.closest('[data-route-option]');
+ if(button)selectRouteOption(Number(button.dataset.routeOption));
+});
 function updateNavigationControls(){
  const hasRoute=routeGeometry.length>1;
  const isDraw=routeSource==='draw';
@@ -708,7 +790,7 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;lastNavigationLatLng=null;document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
+ navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
  setTimeout(()=>map.invalidateSize({pan:false}),120);
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
@@ -728,7 +810,7 @@ function onNavigationError(error){
  setNavigationStatus(messages[error.code]||'Wystąpił problem z lokalizacją GPS.');
 }
 function makeHikerIcon(){
- const art=`<div class="hiker-gps-art" style="transform:rotate(0deg)">
+ const art=`<div class="hiker-gps-art">
  <svg xmlns="http://www.w3.org/2000/svg" width="54" height="66" viewBox="0 0 54 66" aria-hidden="true">
   <ellipse cx="27" cy="58" rx="19" ry="5" fill="#087bd8" opacity=".28"/>
   <path d="M39 29 L48 61" stroke="#28343b" stroke-width="2.8" stroke-linecap="round"/><path d="M46 59 L50 63" stroke="#28343b" stroke-width="3" stroke-linecap="round"/>
@@ -756,14 +838,10 @@ function calculateBearing(from,to){
 function onNavigationPosition(position){
  if(!navigationActive||!routeGeometry.length)return;
  const here=L.latLng(position.coords.latitude,position.coords.longitude);
- let heading=Number.isFinite(position.coords.heading)&&position.coords.heading>=0&&position.coords.speed>0.5?position.coords.heading:null;
- if(heading===null&&lastNavigationLatLng&&lastNavigationLatLng.distanceTo(here)>3)heading=calculateBearing(lastNavigationLatLng,here);
  lastNavigationLatLng=here;
  rememberWeatherPosition(here);
  if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeHikerIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
  else navigationMarker.setLatLng(here);
- const art=navigationMarker.getElement()?.querySelector('.hiker-gps-art');
- if(art&&heading!==null)art.style.transform='rotate('+heading.toFixed(0)+'deg)';
  let nearest=routeProgressIndex,best=Infinity;
  // Szukamy najbliższego punktu od aktualnego postępu, z niewielkim zapasem wstecz.
  for(let i=Math.max(0,routeProgressIndex-3);i<routeGeometry.length;i++){
@@ -772,15 +850,31 @@ function onNavigationPosition(position){
  }
  // Nie przesuwaj postępu, gdy GPS wskazuje pozycję poza trasą.
  // Dzięki temu chwilowy błąd lokalizacji nie przeskoczy do dalszego fragmentu.
- if(best<=100)routeProgressIndex=Math.max(routeProgressIndex,nearest);
- const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
- const remaining=Math.max(0,total-(routeCumulativeMeters[routeProgressIndex]||0));
  const accuracy=Math.round(position.coords.accuracy||0);
- const offRoute=best>100;
+ const offRouteThreshold=Math.max(20,Math.min(35,accuracy>0?accuracy*2:25));
+ const offRoute=best>offRouteThreshold;
+ if(offRoute)offRouteStreak++;else offRouteStreak=0;
+ if(best<=offRouteThreshold)routeProgressIndex=Math.max(routeProgressIndex,nearest);
+ const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
+ const progressMeters=routeCumulativeMeters[routeProgressIndex]||0;
+ const remaining=Math.max(0,total-progressMeters);
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
- setNavigationStatus(`${offRoute?'Uwaga: jesteś poza przebiegiem trasy. ':'Na trasie. '}Do końca około ${remainingText}. Dokładność GPS: ±${accuracy} m.`);
- if(offRoute&&Date.now()-lastOffRouteAnnouncement>45000){speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.');lastOffRouteAnnouncement=Date.now();}
- if(!offRoute&&routeSource==='planner'&&voiceEnabled){while(nextGuidanceIndex<routeGuidance.length&&routeGuidance[nextGuidanceIndex].index<=routeProgressIndex+8){const step=routeGuidance[nextGuidanceIndex++];if(step.index>2)speakNavigation(step.instruction);}}
+ setNavigationStatus(`${offRoute?'Uwaga: jesteś około '+Math.round(best)+' m poza przebiegiem trasy. ':'Na trasie. '}Do końca około ${remainingText}. Dokładność GPS: ±${accuracy} m.`);
+ if(offRoute&&offRouteStreak>=2&&Date.now()-lastOffRouteAnnouncement>25000&&voiceEnabled){speakNavigation('Uwaga. Oddalasz się od wyznaczonej trasy. Sprawdź mapę i kierunek marszu.');lastOffRouteAnnouncement=Date.now();}
+ if(!offRoute&&routeSource==='planner'&&voiceEnabled){
+  for(const step of routeGuidance){
+   if(step.turnAnnounced)continue;
+   const metersToTurn=step.distanceMeters-progressMeters;
+   if(metersToTurn< -20){step.advanceAnnounced=true;step.turnAnnounced=true;continue;}
+   if(!step.advanceAnnounced&&metersToTurn<=100&&metersToTurn>18){
+    let alert=step.alertText||step.turnText;
+    if(!alert||alert===step.turnText)alert='Za około sto metrów. '+(step.turnText||step.instruction);
+    speakNavigation(alert);step.advanceAnnounced=true;
+   }
+   if(!step.turnAnnounced&&metersToTurn<=18&&metersToTurn>=-20){speakNavigation(step.turnText||step.instruction);step.turnAnnounced=true;}
+   break;
+  }
+ }
  map.panTo(here,{animate:true,duration:.35});
  if(routeProgressIndex>=routeGeometry.length-2&&best<60){weatherRouteEtaSeconds=0;setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');speakNavigation('Dotarłeś do celu.');stopNavigation(false);}
 }
@@ -995,7 +1089,7 @@ $('saveRoute').onclick=()=>{
  if(drawLine){map.removeLayer(drawLine);drawLine=null;}
  $('routeName').value='';$('routeStatusDraw').textContent='Trasa zapisana na tym urządzeniu.';render('own');
 };
-$('clearRoute').onclick=()=>{stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;drawn=[];drawnPins.clearLayers();if(drawLine){map.removeLayer(drawLine);drawLine=null;}drawing=false;finishFreehand();lastDrawPixel=null;plannerPins.clearLayers();$('routeMetrics').textContent='';$('routeSteps').innerHTML='';$('routeStatusDraw').textContent='Wyczyszczono linie tras na mapie.';$('mapStatus').textContent='Linie tras i znaczniki zostały usunięte z mapy.';updateNavigationControls();};
+$('clearRoute').onclick=()=>{stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}if(routeLine){map.removeLayer(routeLine);routeLine=null;}clearRouteAlternatives();routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;drawn=[];drawnPins.clearLayers();if(drawLine){map.removeLayer(drawLine);drawLine=null;}drawing=false;finishFreehand();lastDrawPixel=null;plannerPins.clearLayers();$('routeMetrics').textContent='';$('routeSteps').innerHTML='';$('routeStatusDraw').textContent='Wyczyszczono linie tras na mapie.';$('mapStatus').textContent='Linie tras i znaczniki zostały usunięte z mapy.';updateNavigationControls();};
 function showSavedRoute(i){const r=userRoutes[i];if(!r||!Array.isArray(r.points)||r.points.length<2)return;stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}const coords=r.points.map(p=>[Number(p.lat),Number(p.lng)]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(coords.length<2)return;if(routeLine)map.removeLayer(routeLine);routeGeometry=coords;routeSource='saved';routeGuidance=[];routeProgressIndex=0;nextGuidanceIndex=0;buildRouteDistances();routeLine=L.polyline(coords,{color:r.color||'#315b43',weight:5,opacity:.95}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[24,24]});$('navigationStatus').hidden=false;$('navigationStatus').textContent='Zapisana trasa gotowa. Możesz rozpocząć nawigację GPS.';updateNavigationControls();}
 function deleteSavedRoute(i){const previous=userRoutes.slice();userRoutes.splice(i,1);try{localStorage.setItem('szlakownik_routes',JSON.stringify(userRoutes));renderOwn();}catch(_){userRoutes=previous;alert('Nie udało się zaktualizować biblioteki tras.');}}
 updateNavigationControls();
