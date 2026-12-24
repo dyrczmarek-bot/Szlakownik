@@ -1,5 +1,11 @@
 # Historia wersji Szlakownika
 
+## 0.58 — poprawa panelu i przewijania atrakcji
+- Schowano promień, kategorię, wyszukiwarkę i przyciski lokalizacji pod rozwijanym przyciskiem „Filtry i wyszukiwanie”.
+- Powiększono kartę szczegółową; opis jest pełnoszerokościowy i przewijany niezależnie od reszty ekranu.
+- Dostosowano podział wysokości mapy i karty oraz obliczanie wysokości widoku względem rzeczywistego nagłówka, także po zmianie orientacji.
+- Bez zmian w danych atrakcji, geokodowaniu, routingu i nawigacji GPS.
+
 ## 0.57 — dzielony widok mapy i szczegółów atrakcji
 - Tryb atrakcji zajmuje ekran: mapa w górnej części, karta szczegółowa wybranego miejsca pod mapą.
 - Zastąpiono dymki na mapie małymi ikonami; kliknięcie ikony zmienia wybraną kartę.
