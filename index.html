@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.57</title>
+<title>Szlakownik — wersja 0.58</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -115,59 +115,60 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .install-menu-item .menu-symbol{color:#9a782e}
 .place-source{display:inline-block;margin-top:9px;color:#315b43;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 .attractions-panel{border:1px solid #dfe6dc;background:#fff}
-.attractions-panel[hidden]{display:none!important}
-.attractions-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.attractions-panel[hidden],.attraction-filter-panel[hidden]{display:none!important}
+.attractions-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto}
 .attractions-panel-head h2{margin:0;font-size:17px}
-.attractions-panel-head p{display:none}
-.attractions-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0}
+.attractions-top-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.attractions-top-actions button{padding:7px 11px;font-size:12px}
+.attraction-filter-panel{flex:0 0 auto;padding:7px 8px;margin:5px 0;border:1px solid #e1e8df;border-radius:10px;background:#f7f9f6}
+.attractions-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 7px}
 .attractions-filters label{display:grid;gap:3px;font-size:11px;font-weight:750;color:#315b43}
 .attractions-filters select,.attractions-filters input{width:100%;min-width:0;padding:7px 9px;font-size:12px}
 .attractions-filters .attraction-search-label{grid-column:1/-1}
-.attractions-actions{margin:4px 0;gap:6px}
+.attractions-actions{margin:0;gap:6px}
 .attractions-actions button{padding:7px 10px;font-size:11px}
-#attractionsStatus{font-size:11px;min-height:14px;margin:3px 0}
-.nearby-attractions-list{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;min-height:36px;max-height:40px;padding:2px 1px 5px;scrollbar-width:thin}
+#attractionsStatus{font-size:11px;min-height:14px;margin:2px 1px;flex:0 0 auto}
+.nearby-attractions-list{display:flex;flex:0 0 auto;gap:7px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;min-height:36px;max-height:40px;padding:2px 1px 5px;scrollbar-width:thin}
 .attraction-choice{flex:0 0 auto;max-width:190px;overflow:hidden;text-overflow:ellipsis;padding:7px 10px;border:1px solid #dfe6dc;background:#f5f7f3;color:#234332;font-size:11px;border-radius:18px}
 .attraction-choice.active{background:#123b2d;color:#fff;border-color:#123b2d}
-.attraction-detail{display:flex;flex-direction:column;gap:6px;min-height:0;flex:1 1 auto;overflow:hidden;padding:8px 9px;border:1px solid #e1e8df;border-radius:12px;background:#fbfcfa}
-.attraction-detail-top{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;min-height:88px}
-.attraction-detail-photo,.attraction-detail-placeholder{width:88px;height:88px;object-fit:cover;border-radius:9px;background:#e6ece4}
+.attraction-detail{display:flex;flex-direction:column;gap:7px;min-height:0;flex:1 1 0;overflow:hidden;padding:9px 10px;border:1px solid #e1e8df;border-radius:12px;background:#fbfcfa}
+.attraction-detail-top{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:start;flex:0 0 auto;min-height:82px}
+.attraction-detail-photo,.attraction-detail-placeholder{width:90px;height:90px;object-fit:cover;border-radius:9px;background:#e6ece4}
 .attraction-detail-placeholder{display:grid;place-items:center;color:#315b43;font-size:28px}
 .attraction-detail-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
-.attraction-detail-copy h3{margin:0;font-size:16px;line-height:1.2}
+.attraction-detail-copy h3{margin:0;font-size:17px;line-height:1.2}
 .attraction-detail-meta{font-size:11px;color:#66736b}
-.attraction-detail-description{font-size:12px;line-height:1.4;color:#34443a;min-height:0;max-height:92px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;white-space:pre-wrap}
-.attraction-detail-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:10px;line-height:1.25}
+.attraction-detail-description{display:block;flex:1 1 0;min-height:110px;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:3px 5px 5px 0;font-size:14px;line-height:1.5;color:#34443a;white-space:pre-wrap}
+.attraction-detail-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:0 0 auto;font-size:10px;line-height:1.25}
 .attraction-detail-links a{color:#315b43;text-decoration:underline;text-underline-offset:2px}
-.attraction-detail-actions{display:flex;flex-wrap:wrap;gap:6px}
+.attraction-detail-actions{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 auto}
 .attraction-detail-actions button{font-size:11px;padding:6px 9px}
-.attraction-photo-credit{font-size:9px;color:#6c776f}
+.attraction-photo-credit{font-size:9px;color:#6c776f;flex:0 0 auto}
 .attraction-pending{background:#fff5df;color:#75500b}
 .attractions-community-note{display:none}
 .attraction-map-icon{background:transparent!important;border:0!important}
 .attraction-map-icon span{display:grid;place-items:center;width:27px;height:27px;border:2px solid #fff;border-radius:50%;background:#315b43;color:white;font-size:14px;line-height:1;box-shadow:0 1px 5px #0006;transition:transform .12s,background .12s}
 .attraction-map-icon.is-selected span{background:#d39a28;color:#1d2923;transform:scale(1.13)}
-#mapPanel.attractions-mode{display:flex;flex-direction:column;height:calc(100dvh - 86px);min-height:560px;max-height:none;box-sizing:border-box;overflow:hidden;margin:0;padding:9px 10px 12px;border-radius:0}
+#mapPanel.attractions-mode{display:flex;flex-direction:column;height:calc(100dvh - var(--attractions-header-height, 104px));min-height:0;max-height:none;box-sizing:border-box;overflow:hidden;margin:0;padding:8px 10px 10px;border-radius:0}
 #mapPanel.attractions-mode>#heading,#mapPanel.attractions-mode>#intro,
 #mapPanel.attractions-mode>#weatherWidget,#mapPanel.attractions-mode>#roadInfoWidget,
 #mapPanel.attractions-mode>.map-tools,#mapPanel.attractions-mode>#roadLayerButtonStatus,
 #mapPanel.attractions-mode>#mapStatus,#mapPanel.attractions-mode>#roadReportsPanel{display:none!important}
-#mapPanel.attractions-mode>#map{flex:0 0 42%;height:42dvh;min-height:220px;max-height:390px;border-radius:11px}
-#mapPanel.attractions-mode>#nearbyAttractionsPanel{display:flex;flex:1 1 auto;flex-direction:column;gap:5px;min-height:0;max-height:calc(58dvh - 105px);margin-top:8px;padding:9px;overflow:hidden}
+#mapPanel.attractions-mode>#map{flex:0 0 38%;height:38dvh;min-height:190px;max-height:340px;border-radius:11px}
+#mapPanel.attractions-mode>#nearbyAttractionsPanel{display:flex;flex:1 1 0;flex-direction:column;gap:5px;min-height:0;max-height:none;margin-top:8px;padding:9px;overflow:hidden}
+body.attractions-open{overflow:hidden}
 body.attractions-open main> :not(#mapPanel),body.attractions-open footer{display:none!important}
-body.attractions-open main{max-width:none;margin:0;padding:0}
-body.attractions-open #mapPanel{box-shadow:none}
+body.attractions-open main{height:calc(100dvh - var(--attractions-header-height, 104px));max-width:none;margin:0;padding:0;overflow:hidden}
+body.attractions-open #mapPanel{height:100%;min-height:0;box-shadow:none}
 @media(max-width:480px){
+ .attractions-top-actions button{font-size:11px;padding:7px 9px}
  .attractions-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  .attractions-filters .attraction-search-label{grid-column:1/-1}
- #mapPanel.attractions-mode{height:calc(100dvh - 78px);min-height:540px}
- #mapPanel.attractions-mode>#map{flex-basis:40%;height:40dvh}
- #mapPanel.attractions-mode>#nearbyAttractionsPanel{max-height:calc(60dvh - 90px)}
- .attraction-detail-top{grid-template-columns:82px minmax(0,1fr)}
- .attraction-detail-photo,.attraction-detail-placeholder{width:82px;height:82px}
- .attraction-detail-description{max-height:82px}
-}
-body.navigation-fullscreen{body.navigation-fullscreen{overflow:hidden}
+ #mapPanel.attractions-mode>#map{flex-basis:38%;height:38dvh}
+ .attraction-detail-top{grid-template-columns:78px minmax(0,1fr);min-height:72px}
+ .attraction-detail-photo,.attraction-detail-placeholder{width:78px;height:78px}
+ .attraction-detail-description{min-height:100px;font-size:14px}
+}body.navigation-fullscreen{body.navigation-fullscreen{body.navigation-fullscreen{overflow:hidden}
 body.navigation-fullscreen header,body.navigation-fullscreen main>section:not(#mapPanel),body.navigation-fullscreen main>.notice,body.navigation-fullscreen footer{display:none!important}
 body.navigation-fullscreen main{position:static;max-width:none;margin:0;padding:0}
 body.navigation-fullscreen #mapPanel{position:fixed;inset:0;z-index:2000;margin:0;padding:0;border-radius:0;box-shadow:none;background:#dfe6dc}
@@ -244,16 +245,22 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Przeglądaj Polskę, odkrywaj miejsca i planuj wycieczki w dowolnym regionie.</p>
   <div id="map" aria-label="Mapa Szlakownika"></div>
   <section class="panel attractions-panel" id="nearbyAttractionsPanel" hidden>
-    <div class="attractions-panel-head"><div><h2>Atrakcje w pobliżu</h2><p class="muted">Miejsca w określonym promieniu od Twojej lokalizacji lub środka mapy.</p></div><button id="closeNearbyAttractions" type="button">Zamknij</button></div>
-    <div class="attractions-filters">
-     <label>Promień<select id="attractionRadius"><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select></label>
-     <label>Kategoria<select id="attractionCategory"><option value="all">Wszystkie</option><option value="historic">Zamki i zabytki</option><option value="underground">Podziemia</option><option value="museum">Muzea</option><option value="viewpoint">Punkty widokowe</option><option value="nature">Przyroda</option><option value="family">Dla rodzin</option><option value="other">Inne</option></select></label>
-     <label class="attraction-search-label">Szukaj<input id="attractionSearch" type="search" placeholder="Nazwa lub opis atrakcji…"></label>
+    <div class="attractions-panel-head"><h2>Atrakcje w pobliżu</h2><button id="closeNearbyAttractions" type="button">Zamknij</button></div>
+    <div class="attractions-top-actions">
+     <button id="toggleAttractionFilters" type="button" aria-expanded="false" aria-controls="attractionFilterPanel">⚙ Filtry i wyszukiwanie</button>
+     <button id="addCommunityAttraction" class="gold" type="button">＋ Dodaj miejsce</button>
     </div>
-    <div class="row attractions-actions"><button id="attractionUseGps" type="button">◎ Moja lokalizacja</button><button id="attractionUseMapCenter" type="button">⌖ Środek mapy</button><button id="addCommunityAttraction" class="gold" type="button">＋ Dodaj miejsce</button></div>
+    <div id="attractionFilterPanel" class="attraction-filter-panel" hidden>
+     <div class="attractions-filters">
+      <label>Promień<select id="attractionRadius"><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select></label>
+      <label>Kategoria<select id="attractionCategory"><option value="all">Wszystkie</option><option value="historic">Zamki i zabytki</option><option value="underground">Podziemia</option><option value="museum">Muzea</option><option value="viewpoint">Punkty widokowe</option><option value="nature">Przyroda</option><option value="family">Dla rodzin</option><option value="other">Inne</option></select></label>
+      <label class="attraction-search-label">Szukaj<input id="attractionSearch" type="search" placeholder="Nazwa lub opis atrakcji…"></label>
+     </div>
+     <div class="row attractions-actions"><button id="attractionUseGps" type="button">◎ Moja lokalizacja</button><button id="attractionUseMapCenter" type="button">⌖ Środek mapy</button></div>
+    </div>
     <div id="attractionsStatus" class="map-status" role="status" aria-live="polite">Ustal lokalizację GPS, aby zobaczyć atrakcje w promieniu 50 km.</div>
     <div id="nearbyAttractionsList" class="nearby-attractions-list" aria-label="Wybierz atrakcję"></div>
-  <div id="nearbyAttractionsDetail" class="attraction-detail" aria-live="polite"><p class="muted">Wybierz ikonę na mapie lub miejsce z listy.</p></div>
+    <div id="nearbyAttractionsDetail" class="attraction-detail" aria-live="polite"><p class="muted">Wybierz ikonę na mapie lub miejsce z listy.</p></div>
     <p class="attractions-community-note">Propozycje społeczności są niezweryfikowane i na razie zapisywane lokalnie. Aby przekazać je innym, użyj linku udostępniania. Wspólny katalog i moderacja wymagają jeszcze serwera.</p>
    </section>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
@@ -376,7 +383,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.57 • mapa i karta atrakcji</footer>
+<footer>Szlakownik 0.58 • poprawiony panel atrakcji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1075,7 +1082,7 @@ function renderNearbyAttractions(){
   const photoCredit=place.image?'<div class="attraction-photo-credit"><a href="'+escapeHtml(place.imageSource||'#')+'" target="_blank" rel="noopener noreferrer">Zdjęcie: '+escapeHtml(place.imageCredit||'źródło zdjęcia')+'</a> · <a href="'+escapeHtml(place.imageLicense||'#')+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.imageLicenseLabel||'licencja')+'</a></div>':'';
   const sourceLink=place.userSubmitted?(place.website?'<a href="'+escapeHtml(place.website)+'" target="_blank" rel="noopener noreferrer">Strona miejsca ↗</a>':''):'<a href="'+escapeHtml(place.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.source||'Źródło informacji')+' ↗</a>';
   const communityActions=place.userSubmitted?'<button type="button" data-share-attraction="'+escapeHtml(place.id)+'">Udostępnij link</button><button type="button" data-delete-attraction="'+escapeHtml(place.id)+'">Usuń u mnie</button>':'';
-  detail.innerHTML='<div class="attraction-detail-top">'+photo+'<div class="attraction-detail-copy"><h3>'+escapeHtml(place.name)+'</h3><span class="attraction-detail-meta">'+escapeHtml(place.type||info.label)+' · '+attractionDistanceLabel(place.distanceKm)+'</span>'+pending+'<div class="attraction-detail-description" tabindex="0" aria-label="Opis atrakcji">'+escapeHtml(place.description||'Brak opisu.')+'</div></div></div>'+photoCredit+'<div class="attraction-detail-links">'+sourceLink+'</div><div class="attraction-detail-actions">'+communityActions+'</div>';
+  detail.innerHTML='<div class="attraction-detail-top">'+photo+'<div class="attraction-detail-copy"><h3>'+escapeHtml(place.name)+'</h3><span class="attraction-detail-meta">'+escapeHtml(place.type||info.label)+' · '+attractionDistanceLabel(place.distanceKm)+'</span>'+pending+'</div></div><div class="attraction-detail-description" tabindex="0" aria-label="Opis atrakcji">'+escapeHtml(place.description||'Brak opisu.')+'</div>'+photoCredit+'<div class="attraction-detail-links">'+sourceLink+'</div><div class="attraction-detail-actions">'+communityActions+'</div>';
  }
  setAttractionsStatus('W promieniu '+radius+' km: '+nearby.length+' miejsc. Odległość liczona w linii prostej.','success');
  clearNearbyAttractionMarkers();if(!panel.hidden&&!navigationActive&&nearby.length){attractionLayer.addTo(map);nearby.forEach(addNearbyAttractionMarker);}
@@ -1084,14 +1091,28 @@ function selectNearbyAttraction(id,centerMap=true){
  const place=getAllAttractions().find(item=>item.id===id);if(!place)return;
  selectedAttractionId=id;renderNearbyAttractions();if(centerMap)map.setView([place.lat,place.lon],Math.max(map.getZoom(),15));
 }
+function setAttractionViewportHeight(){
+ const appHeader=document.querySelector('header');
+ const headerHeight=appHeader?appHeader.getBoundingClientRect().height:104;
+ document.documentElement.style.setProperty('--attractions-header-height',headerHeight+'px');
+}
+function toggleAttractionFilters(){
+ const panel=$('attractionFilterPanel'),button=$('toggleAttractionFilters');
+ const expanded=panel.hidden;panel.hidden=!expanded;button.setAttribute('aria-expanded',String(expanded));
+ button.textContent=expanded?'⚙ Ukryj filtry':'⚙ Filtry i wyszukiwanie';
+ setTimeout(()=>map.invalidateSize({pan:false}),100);
+}
 function openNearbyAttractions(){
  const panel=$('nearbyAttractionsPanel');
- if(panel.hidden){panel.hidden=false;$('mapPanel').classList.add('attractions-mode');document.body.classList.add('attractions-open');$('openNearbyAttractions').setAttribute('aria-expanded','true');renderNearbyAttractions();requestNearbyAttractionGps();setTimeout(()=>map.invalidateSize({pan:false}),160);}
+ if(panel.hidden){setAttractionViewportHeight();panel.hidden=false;$('mapPanel').classList.add('attractions-mode');document.body.classList.add('attractions-open');$('openNearbyAttractions').setAttribute('aria-expanded','true');renderNearbyAttractions();requestNearbyAttractionGps();setTimeout(()=>map.invalidateSize({pan:false}),160);}
  else closeNearbyAttractions();
 }
 function closeNearbyAttractions(){
  const panel=$('nearbyAttractionsPanel');if(panel)panel.hidden=true;
  const button=$('openNearbyAttractions');if(button)button.setAttribute('aria-expanded','false');
+ const filterPanel=$('attractionFilterPanel'),filterButton=$('toggleAttractionFilters');
+ if(filterPanel)filterPanel.hidden=true;
+ if(filterButton){filterButton.setAttribute('aria-expanded','false');filterButton.textContent='⚙ Filtry i wyszukiwanie';}
  $('mapPanel').classList.remove('attractions-mode');document.body.classList.remove('attractions-open');clearNearbyAttractionMarkers();setTimeout(()=>map.invalidateSize({pan:false}),160);
 }
 function requestNearbyAttractionGps(){
@@ -1255,6 +1276,7 @@ $('roadReportForm').addEventListener('submit',saveNewDriverReport);
 $('roadReportsList').addEventListener('click',handleDriverReportListAction);
 $('openNearbyAttractions').addEventListener('click',openNearbyAttractions);
 $('closeNearbyAttractions').addEventListener('click',closeNearbyAttractions);
+$('toggleAttractionFilters').addEventListener('click',toggleAttractionFilters);
 $('attractionRadius').addEventListener('change',renderNearbyAttractions);
 $('attractionCategory').addEventListener('change',renderNearbyAttractions);
 $('attractionSearch').addEventListener('input',renderNearbyAttractions);
@@ -2925,8 +2947,9 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   refreshingAfterWorkerUpdate=true;
   location.reload();
  });
+ window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=057',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=058',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
