@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.56**.
+Aktualna wersja: **0.57**.
 
 ### Działające elementy prototypu
 
@@ -29,8 +29,8 @@ Aktualna wersja: **0.56**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie, wyszukiwanie i znaczniki widoczne na mapie tylko przy otwartym panelu.
-- Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem.
+- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
+- Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa obsługuje zdjęcie z atrybucją i przewijany opis.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
 
@@ -59,6 +59,17 @@ Aktualna wersja: **0.56**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.57
+
+- Tryb „Atrakcje w pobliżu” otrzymał osobny układ dzielonego ekranu: mapa u góry i karta wybranego miejsca pod mapą.
+- Ukryto w tym trybie elementy nawigacyjne i drogowe, aby wykorzystać ekran na mapę oraz szczegóły atrakcji.
+- Zastąpiono duże okna popup małymi ikonami kategorii. Dotknięcie ikony aktualizuje kartę pod mapą.
+- Lista znalezionych miejsc jest prezentowana jako poziomy wybór; wybór miejsca z listy centruje mapę i podświetla ikonę.
+- Karta zawiera miniaturę, tytuł, kategorię, odległość, przewijany opis i link do źródła.
+- Dodano zdjęcie Zamku Książ z Wikimedia Commons: autor Agnieszeczka, licencja CC BY-SA 4.0; podpis i link do licencji widoczne w karcie.
+- Pozostałe atrakcje obsługują pola zdjęcia i atrybucji, ale zdjęcia trzeba dodawać dopiero po potwierdzeniu źródła i licencji.
+- Silnik tras i nawigacja GPS pozostają bez zmian.
 
 ### Informacje o wersji 0.56
 

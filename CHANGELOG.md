@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.57 — dzielony widok mapy i szczegółów atrakcji
+- Tryb atrakcji zajmuje ekran: mapa w górnej części, karta szczegółowa wybranego miejsca pod mapą.
+- Zastąpiono dymki na mapie małymi ikonami; kliknięcie ikony zmienia wybraną kartę.
+- Dodano poziomy wybór wyników, miniaturę zdjęcia, atrybucję źródła/licencji i przewijany opis.
+- Dodano zdjęcie Zamku Książ z Wikimedia Commons (Agnieszeczka, CC BY-SA 4.0) wraz z widocznym podpisem i linkiem do licencji.
+- Pozostałe rekordy mogą pokazywać zdjęcia po uzupełnieniu zweryfikowanych zasobów i licencji.
+- Bez zmian w logice geokodowania, silniku tras, routingu i nawigacji GPS.
+
 ## 0.56 — atrakcje w pobliżu i propozycje społeczności
 - Zastąpiono stałą sekcję polecanych atrakcji zwijanym panelem „Atrakcje w pobliżu”.
 - Domyślny promień 50 km od GPS, regulacja 10/25/50/100 km, filtry kategorii i wyszukiwarka.
