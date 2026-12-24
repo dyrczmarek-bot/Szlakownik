@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.32</title>
+<title>Szlakownik — wersja 0.33</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.32 • alternatywne trasy i ulepszona nawigacja głosowa</footer>
+<footer>Szlakownik 0.33 • wyszukiwanie w pobliżu lokalizacji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -601,6 +601,22 @@ $('travelMode').addEventListener('change',()=>{
  }
 });
 $('exitFullscreenNavigation').addEventListener('click',()=>stopNavigation(true));
+function hasExplicitSearchLocality(query){
+ return structuredAddressCandidates(query).some(candidate=>String(candidate.city||'').trim().length>0);
+}
+function getCurrentSearchAnchor(){
+ return new Promise(resolve=>{
+  if(!navigator.geolocation){resolve(null);return;}
+  navigator.geolocation.getCurrentPosition(
+   position=>{
+    const lat=Number(position.coords.latitude),lng=Number(position.coords.longitude);
+    resolve(Number.isFinite(lat)&&Number.isFinite(lng)?L.latLng(lat,lng):null);
+   },
+   ()=>resolve(null),
+   {enableHighAccuracy:true,maximumAge:30000,timeout:7000}
+  );
+ });
+}
 async function calculateRoute(){
  const btn=$('calculateRoute');let stage='kontrola danych';
  try{
@@ -609,14 +625,31 @@ async function calculateRoute(){
   stopNavigation(false);routeSource='planner';routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;updateNavigationControls();$('navigationStatus').hidden=true;$('routeMetrics').textContent='';$('routeSteps').innerHTML='';
   if(routeLine&&map.hasLayer(routeLine)){map.removeLayer(routeLine);routeLine=null;}
   clearRouteAlternatives();
-  const resolved=[],lookupBias=map.getCenter();
+  const resolved=[];
   for(let i=0;i<plannerPoints.length;i++){
    const p=plannerPoints[i],pointLabel=p.type==='start'?'punkt A (początek)':p.type==='end'?'punkt B (cel)':'punkt pośredni';
    let ll=p.latlng;
    if(!ll){
     if(!String(p.value||'').trim())throw new Error('Uzupełnij '+pointLabel+'.');
     stage='wyszukiwanie '+pointLabel;window.__szlakownikLastRouteStage=stage;
-    setPlannerStatus('Wyszukuję '+pointLabel+': '+p.value+'…');
+    let lookupBias;
+    if(hasExplicitSearchLocality(p.value)){
+     lookupBias=resolved.length?L.latLng(resolved[resolved.length-1].lat,resolved[resolved.length-1].lng):map.getCenter();
+     setPlannerStatus('Wyszukuję '+pointLabel+' w podanej miejscowości: '+p.value+'…');
+    }else if(resolved.length){
+     const previous=resolved[resolved.length-1];
+     lookupBias=L.latLng(previous.lat,previous.lng);
+     setPlannerStatus('Szukam „'+p.value+'” w pobliżu poprzedniego punktu trasy…');
+    }else{
+     setPlannerStatus('Ustalam Twoją lokalizację, aby znaleźć „'+p.value+'” w najbliższej okolicy…');
+     lookupBias=await getCurrentSearchAnchor();
+     if(!lookupBias){
+      lookupBias=map.getCenter();
+      setPlannerStatus('GPS jest niedostępny. Szukam „'+p.value+'” w okolicy widocznej mapy…');
+     }else{
+      setPlannerStatus('Szukam „'+p.value+'” w pobliżu Twojej lokalizacji…');
+     }
+    }
     try{ll=await resolveLocation(p.value,lookupBias);}
     catch(error){throw new Error('Nie udało się znaleźć '+pointLabel+' „'+p.value+'”. '+(error&&error.message?error.message:String(error)));}
     p.latlng=ll;
@@ -919,6 +952,11 @@ async function requestPhoton(query,center,zoom=6){
  // Publiczny Photon: używamy podstawowych, udokumentowanych parametrów.
  // Dopasowanie do Świdnicy i okolicy odbywa się później po współrzędnych i nazwie.
  const params=new URLSearchParams({q:String(query||'').trim(),limit:'50'});
+ if(center&&Number.isFinite(Number(center.lat))&&Number.isFinite(Number(center.lng))){
+  params.set('lat',String(Number(center.lat)));
+  params.set('lon',String(Number(center.lng)));
+  params.set('zoom',String(zoom));
+ }
  const url='https://photon.komoot.io/api/?'+params.toString();
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),12000);
@@ -953,62 +991,81 @@ function structuredAddressCandidates(query){
  if(!raw)return [];
  const candidates=[];
  const add=(street,city)=>{
-  street=String(street||'').trim().replace(/^(?:ulica|ul)\.?\s+/i,'');
+  street=String(street||'').trim().replace(/^(?:ulica|ul)\\.?\\s+/i,'');
   city=String(city||'').trim();
-  if(!street||!city)return;
+  if(!street)return;
   const key=normalizePlaceText(street)+'|'+normalizePlaceText(city);
   if(!candidates.some(c=>c.key===key))candidates.push({street,city,key});
  };
  const commaParts=raw.split(',').map(x=>x.trim()).filter(Boolean);
- if(commaParts.length>=2)add(commaParts[0],commaParts.slice(1).join(', '));
- const cleaned=raw.replace(/^(?:ulica|ul)\.?\s+/i,'').trim();
- const words=cleaned.split(/\s+/).filter(Boolean);
- for(const cityWords of [1,2,3]){
-  if(words.length>cityWords)add(words.slice(0,-cityWords).join(' '),words.slice(-cityWords).join(' '));
+ if(commaParts.length>=2){
+  add(commaParts[0],commaParts.slice(1).join(', '));
+  return candidates;
  }
+ const cleaned=raw.replace(/^(?:ulica|ul)\\.?\\s+/i,'').trim();
+ const address=splitStreetHouseNumber(cleaned);
+ const words=address.street.split(/\\s+/).filter(Boolean);
+ for(const cityWords of [1,2,3]){
+  if(words.length>cityWords){
+   const street=words.slice(0,-cityWords).join(' ')+(address.houseNumber?' '+address.houseNumber:'');
+   const city=words.slice(-cityWords).join(' ');
+   add(street,city);
+  }
+ }
+ if(!candidates.length)add(cleaned,'');
  return candidates;
 }
 async function resolveLocation(text,biasCenter=map.getCenter()){
  const query=String(text||'').trim();
  if(!query)throw new Error('Wpisz nazwę miejscowości, adres albo współrzędne.');
- const coord=query.match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);
+ const coord=query.match(/^(-?\\d+(?:\\.\\d+)?)\\s*[,; ]\\s*(-?\\d+(?:\\.\\d+)?)$/);
  if(coord){
   const lat=Number(coord[1]),lng=Number(coord[2]);
   if(Math.abs(lat)>90||Math.abs(lng)>180)throw new Error('Nieprawidłowe współrzędne.');
   return L.latLng(lat,lng);
  }
+ const anchor=biasCenter||map.getCenter();
  const key=normalizePlaceText(query);
- if(geocodeCache.has(key))return geocodeCache.get(key);
+ const cacheKey=key+'|'+anchor.lat.toFixed(3)+','+anchor.lng.toFixed(3);
+ if(geocodeCache.has(cacheKey))return geocodeCache.get(cacheKey);
  const local=lookupLocalPlace(query);
- if(local){geocodeCache.set(key,local);return local;}
- const center=biasCenter||map.getCenter();
- let features=[];
+ if(local){geocodeCache.set(cacheKey,local);return local;}
+ let features=[],rankingAnchor=anchor;
  const addressCandidates=structuredAddressCandidates(query);
- const requestedHouse=addressCandidates.map(candidate=>({candidate,parts:splitStreetHouseNumber(candidate.street)})).find(item=>item.parts.houseNumber)||null;
+ const requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||splitStreetHouseNumber(query.split(',')[0].trim());
  for(const candidate of addressCandidates){
-  // Dla adresu najpierw ustalamy środek miejscowości, a następnie szukamy ulicy
-  // z dużym przybliżeniem mapy. Nie używamy wyłączonego endpointu /structured.
-  let cityCenter=lookupLocalPlace(candidate.city);
-  if(!cityCenter){
-   const cityResults=await requestPhoton(candidate.city,center,12);
-   if(cityResults.length){
-    const c=cityResults[0].geometry.coordinates;
-    cityCenter=L.latLng(Number(c[1]),Number(c[0]));
+  let cityCenter=null;
+  if(candidate.city){
+   cityCenter=lookupLocalPlace(candidate.city);
+   if(!cityCenter){
+    const cityResults=await requestPhoton(candidate.city,anchor,12);
+    if(cityResults.length){
+     const c=cityResults[0].geometry.coordinates;
+     cityCenter=L.latLng(Number(c[1]),Number(c[0]));
+    }
    }
   }
-  const bias=cityCenter||center;
-  features=await requestPhoton(candidate.street+', '+candidate.city,bias,16);
-  if(!features.length)features=await requestPhoton(candidate.street,bias,16);
+  const bias=cityCenter||anchor;
+  rankingAnchor=bias;
+  const streetParts=splitStreetHouseNumber(candidate.street);
+  const searchText=(streetParts.street+(streetParts.houseNumber?' '+streetParts.houseNumber:'')+(candidate.city?', '+candidate.city:'')).trim();
+  features=await requestPhoton(searchText,bias,candidate.city?16:15);
+  if(!features.length&&streetParts.houseNumber){
+   features=await requestPhoton(streetParts.street+(candidate.city?', '+candidate.city:''),bias,15);
+  }
   if(features.length)break;
  }
  if(!features.length){
-  const cleanedQuery=query.replace(/^\s*(?:ulica|ul)\.?\s+/i,'').replace(/\s*,\s*/g,', ').trim();
-  features=await requestPhoton(cleanedQuery,center,addressCandidates.length?16:6);
-  if(!features.length&&!/\b(polska|poland)\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',center,addressCandidates.length?16:6);
+  const cleanedQuery=query.replace(/^\\s*(?:ulica|ul)\\.?\\s+/i,'').replace(/\\s*,\\s*/g,', ').trim();
+  features=await requestPhoton(cleanedQuery,anchor,15);
+  rankingAnchor=anchor;
+  if(!features.length&&!/\\b(polska|poland)\\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
  }
- if(!features.length)throw new Error('Nie znaleziono „'+query+'” w Polsce. Spróbuj wpisać „ul. Nazwa, Miejscowość” albo wskaż punkt na mapie.');
+ if(!features.length)throw new Error('Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz miejscowość albo wskaż punkt na mapie.');
  const qTokens=normalizePlaceText(query).split(' ').filter(t=>t&&!['ul','ulica','plac','pl','aleja','al','rondo','rynek'].includes(t));
- const centerLL=L.latLng(center.lat,center.lng);
+ const anchorLL=L.latLng(rankingAnchor.lat,rankingAnchor.lng);
+ const requestedHouseNumber=requestedHouse.houseNumber;
+ const requestedStreet=normalizePlaceText(requestedHouse.street);
  const score=f=>{
   const p=f.properties||{};
   const field=value=>normalizePlaceText(value||'');
@@ -1016,42 +1073,39 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   const matched=qTokens.filter(token=>allText.includes(token)).length;
   let value=matched*35;
   if(qTokens.length&&matched===qTokens.length)value+=50;
-  for(const candidate of addressCandidates){
-   const parts=splitStreetHouseNumber(candidate.street);
-   const city=field(candidate.city),street=field(parts.street);
-   const cityText=[p.city,p.locality,p.district,p.county].map(field).join(' ');
-   const roadText=[p.street,p.name].map(field).join(' ');
-   if(city&&cityText.includes(city))value+=90;
-   if(street&&roadText.includes(street))value+=130;
-   const streetTokens=street.split(' ').filter(Boolean);
-   if(streetTokens.length&&streetTokens.every(t=>roadText.includes(t)))value+=40;
+  if(requestedStreet){
+   const returnedStreet=field(p.street||p.name);
+   if(returnedStreet&&returnedStreet.includes(requestedStreet))value+=100;
   }
-  if(requestedHouse){
+  if(requestedHouseNumber){
    const actualHouse=normalizeHouseNumber(p.housenumber||p.house_number);
-   if(actualHouse===requestedHouse.parts.houseNumber)value+=500;
+   if(actualHouse===requestedHouseNumber)value+=500;
    else if(actualHouse)value-=500;
    else value-=100;
   }
   if(String(p.countrycode||'').toUpperCase()==='PL')value+=15;
   const coordinates=f.geometry.coordinates;
-  const distance=centerLL.distanceTo(L.latLng(Number(coordinates[1]),Number(coordinates[0])));
-  value-=Math.min(20,distance/50000);
-  return {value,matched};
+  const distance=anchorLL.distanceTo(L.latLng(Number(coordinates[1]),Number(coordinates[0])));
+  value-=Math.min(600,distance/100);
+  return {value,matched,distance};
  };
- if(requestedHouse){
-  const exactHouseMatches=features.filter(f=>normalizeHouseNumber((f.properties||{}).housenumber||(f.properties||{}).house_number)===requestedHouse.parts.houseNumber);
+ if(requestedHouseNumber){
+  const exactHouseMatches=features.filter(f=>normalizeHouseNumber((f.properties||{}).housenumber||(f.properties||{}).house_number)===requestedHouseNumber);
   if(!exactHouseMatches.length){
-   throw new Error('Wyniki mapy nie potwierdziły numeru domu „'+requestedHouse.parts.houseNumber+'” przy ulicy '+requestedHouse.parts.street+'. Nie wybieram sąsiedniego punktu. Użyj przycisku „Mapa” i wskaż dokładne wejście lub dojście do ulicy.');
+   throw new Error('Nie potwierdzono numeru domu „'+requestedHouseNumber+'” dla adresu '+requestedHouse.street+'. Nie wybieram innego budynku. Dopisz miejscowość albo wskaż dokładny punkt na mapie.');
   }
   features=exactHouseMatches;
  }
  features.sort((a,b)=>score(b).value-score(a).value);
  const best=score(features[0]);
- if(qTokens.length&&best.matched===0)throw new Error('Nie znaleziono dokładnego dopasowania dla „'+query+'”. Dopisz miejscowość lub wskaż punkt na mapie.');
+ if(qTokens.length&&best.matched===0)throw new Error('Nie znaleziono dokładnego dopasowania dla „'+query+'”. Dopisz miejscowość albo wskaż punkt na mapie.');
+ if(!hasExplicitSearchLocality(query)&&best.distance>25000){
+  throw new Error('Nie znaleziono „'+query+'” w promieniu 25 km od punktu odniesienia. Dopisz nazwę miejscowości, jeśli szukasz dalej.');
+ }
  const [lon,lat]=features[0].geometry.coordinates;
  if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180)throw new Error('Nie udało się odczytać współrzędnych miejsca „'+query+'”.');
  const ll=L.latLng(Number(lat),Number(lon));
- geocodeCache.set(key,ll);
+ geocodeCache.set(cacheKey,ll);
  return ll;
 }
 function decodePolyline(encoded,precision=6){let index=0,lat=0,lng=0,out=[],factor=Math.pow(10,precision);function next(){let result=0,shift=0,b;do{if(index>=encoded.length)throw new Error('Nieprawidłowa geometria trasy.');b=encoded.charCodeAt(index++)-63;result|=(b&0x1f)<<shift;shift+=5;}while(b>=0x20);return(result&1)?~(result>>1):(result>>1);}while(index<encoded.length){lat+=next();lng+=next();out.push([lat/factor,lng/factor]);}return out;}
