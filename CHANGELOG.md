@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.61 — lżejsze, kategoryzowane zapytania OSM
+- Dodano osobne zapytania OSM dla kategorii atrakcji; zmiana filtra kategorii uruchamia pobieranie odpowiednich rekordów.
+- Skrócono deklarowany czas zapytania do 20 sekund, ustawiono limit pamięci 64 MiB i ograniczono wynik do 700 obiektów.
+- Jedna akcja wyszukiwania wykonuje maksymalnie dwie próby na różnych instancjach Overpass; kolejne próby rotują serwery.
+- Dodano przycisk ręcznego ponowienia z 20-sekundową przerwą.
+- Skrócono komunikaty błędów i usunięto surowe odpowiedzi serwera z tekstu statusu.
+- Cache jest rozdzielony według promienia i kategorii, a ręczne ponowienie omija cache.
+- Bez zmian w zdjęciach, nawigacji i routingu.
+
 ## 0.60 — poprawa pobierania danych OSM
 - Dodano dodatkowe kategorie i tagi obiektów turystycznych OSM, aby katalog wykrywał szerszy zakres atrakcji.
 - Dodano trzy instancje Overpass i sekwencyjny fallback przy błędach HTTP, CORS i timeoutach.
