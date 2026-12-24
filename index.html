@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.33</title>
+<title>Szlakownik — wersja 0.34</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.33 • wyszukiwanie w pobliżu lokalizacji</footer>
+<footer>Szlakownik 0.34 • poprawiony wybór i ranking wariantów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -685,6 +685,7 @@ async function calculateRoute(){
    const first=coords[0],last=coords[coords.length-1];
    return {trip,coords,index,snapStart:Math.round(L.latLng(resolved[0].lat,resolved[0].lng).distanceTo(L.latLng(first[0],first[1]))),snapEnd:Math.round(L.latLng(resolved[resolved.length-1].lat,resolved[resolved.length-1].lng).distanceTo(L.latLng(last[0],last[1])))};
   }).filter(Boolean);
+  routeOptions=rankRouteOptions(routeOptions);
   if(!routeOptions.length)throw new Error('Serwer nie zwrócił poprawnego przebiegu trasy.');
   stage='wyświetlanie wariantów na mapie';window.__szlakownikLastRouteStage=stage;
   selectRouteOption(0,true);
@@ -752,9 +753,30 @@ function clearRouteAlternatives(){
  if(panel){panel.innerHTML='';panel.hidden=true;}
 }
 function routeOptionLabel(option,index){
- const km=Number(option.trip?.summary?.length||0).toFixed(1);
- const mins=Math.max(1,Math.round(Number(option.trip?.summary?.time||0)/60));
- return {title:index===0?'Trasa podstawowa':'Wariant '+(index+1),details:km+' km • około '+formatDuration(mins)};
+ const length=Number(option.trip?.summary?.length||0);
+ const seconds=Number(option.trip?.summary?.time||0);
+ const minLength=Math.min(...routeOptions.map(item=>Number(item.trip?.summary?.length||Infinity)));
+ const minTime=Math.min(...routeOptions.map(item=>Number(item.trip?.summary?.time||Infinity)));
+ const tags=[];
+ if(Math.abs(length-minLength)<0.001)tags.push('najkrótsza');
+ if(Math.abs(seconds-minTime)<1)tags.push('najszybsza');
+ const title=index===0?'Polecana':'Wariant '+(index+1);
+ const details=length.toFixed(1)+' km • około '+formatDuration(Math.max(1,Math.round(seconds/60)));
+ return {title,details,tags};
+}
+function rankRouteOptions(options){
+ if(!options.length)return options;
+ const minLength=Math.min(...options.map(item=>Number(item.trip?.summary?.length||Infinity)));
+ const minTime=Math.min(...options.map(item=>Number(item.trip?.summary?.time||Infinity)));
+ options.forEach(item=>{
+  const length=Number(item.trip?.summary?.length||minLength);
+  const seconds=Number(item.trip?.summary?.time||minTime);
+  // Równoważymy dystans i czas, by wskazać najlepszy kompromis.
+  item.preferenceScore=(length/Math.max(minLength,0.001)+seconds/Math.max(minTime,1))/2;
+ });
+ return options.sort((a,b)=>a.preferenceScore-b.preferenceScore||
+  Number(a.trip?.summary?.time||0)-Number(b.trip?.summary?.time||0)||
+  Number(a.trip?.summary?.length||0)-Number(b.trip?.summary?.length||0));
 }
 function renderRouteAlternatives(){
  const panel=$('routeAlternatives');
@@ -767,14 +789,27 @@ function renderRouteAlternatives(){
   return;
  }
  panel.hidden=false;
- panel.innerHTML='<b>Wybierz przebieg trasy:</b>'+routeOptions.map((option,index)=>{
-  const label=routeOptionLabel(option,index);
-  return '<button type="button" class="route-alternative-option'+(index===selectedRouteOptionIndex?' active':'')+'" data-route-option="'+index+'">'+escapeHtml(label.title)+(index===selectedRouteOptionIndex?' • wybrana':'')+'<small>'+escapeHtml(label.details)+'</small></button>';
- }).join('');
+ panel.innerHTML='<b>Wybierz trasę — kliknij wariant, aby od razu pokazać go na mapie:</b>'+
+  routeOptions.map((option,index)=>{
+   const label=routeOptionLabel(option,index);
+   const tags=label.tags.length?' • '+label.tags.join(' / '):'';
+   return '<button type="button" class="route-alternative-option'+(index===selectedRouteOptionIndex?' active':'')+'" data-route-option="'+index+'">'+
+    escapeHtml(label.title)+(index===selectedRouteOptionIndex?' • wybrana':'')+
+    '<small>'+escapeHtml(label.details+tags)+' • Pokaż na mapie</small></button>';
+  }).join('');
+ panel.querySelectorAll('[data-route-option]').forEach(button=>{
+  button.addEventListener('click',()=>{
+   const index=Number(button.getAttribute('data-route-option'));
+   selectRouteOption(index,true);
+  });
+ });
 }
 function selectRouteOption(index,fit=true){
  const option=routeOptions[index];
- if(!option||!Array.isArray(option.coords)||option.coords.length<2)return;
+ if(!option||!Array.isArray(option.coords)||option.coords.length<2){
+  setPlannerStatus('Nie udało się wyświetlić tego wariantu. Wybierz inny przebieg.');
+  return;
+ }
  if(routeLine&&map.hasLayer(routeLine))map.removeLayer(routeLine);
  routeLine=null;
  routeAlternativeLines.forEach(line=>{if(map.hasLayer(line))map.removeLayer(line);});
@@ -782,28 +817,33 @@ function selectRouteOption(index,fit=true){
  selectedRouteOptionIndex=index;
  routeOptions.forEach((item,i)=>{
   if(i===index)return;
-  const line=L.polyline(item.coords,{color:'#78877d',weight:5,opacity:.78,dashArray:'6 8',interactive:false}).addTo(map);
+  const line=L.polyline(item.coords,{color:'#87958b',weight:4,opacity:.88,dashArray:'7 8',interactive:false}).addTo(map);
   routeAlternativeLines.push(line);
  });
- routeGeometry=option.coords;routeSource='planner';routeGuidance=[];routeProgressIndex=0;nextGuidanceIndex=0;offRouteStreak=0;lastOffRouteAnnouncement=0;
+ routeGeometry=option.coords;routeSource='planner';routeGuidance=[];
+ routeProgressIndex=0;nextGuidanceIndex=0;offRouteStreak=0;lastOffRouteAnnouncement=0;
  weatherRouteEtaSeconds=Math.max(0,Number(option.trip.summary?.time)||0);
- routeLine=L.polyline(routeGeometry,{color:'#c08b25',weight:6,opacity:.98}).addTo(map);
+ routeLine=L.polyline(routeGeometry,{color:'#c08b25',weight:8,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(map);
+ if(typeof routeLine.bringToFront==='function')routeLine.bringToFront();
  buildRouteDistances();routeGuidance=buildGuidanceForTrip(option.trip);updateNavigationControls();
- if(fit)map.fitBounds(routeLine.getBounds(),{padding:[24,24],maxZoom:17});
- const km=Number(option.trip.summary?.length||0).toFixed(1),mins=Math.max(1,Math.round(Number(option.trip.summary?.time||0)/60));
+ const applyMapView=()=>{
+  map.invalidateSize({pan:false});
+  if(fit)map.fitBounds(routeLine.getBounds(),{padding:[30,30],maxZoom:18});
+ };
+ applyMapView();
+ setTimeout(applyMapView,100);
+ const km=Number(option.trip.summary?.length||0).toFixed(1);
+ const mins=Math.max(1,Math.round(Number(option.trip.summary?.time||0)/60));
  const costing=$('travelMode').value;
  $('routeMetrics').textContent=km+' km • około '+formatDuration(mins)+' • '+(costing==='auto'?'samochodem':costing==='pedestrian'?'pieszo':'rowerem');
  $('routeSteps').innerHTML=routeGuidance.map(item=>item.instruction).filter(Boolean).slice(0,12).map(m=>'<li>'+escapeHtml(m)+'</li>').join('');
  renderRouteAlternatives();
+ const label=routeOptionLabel(option,index),tags=label.tags.length?' ('+label.tags.join(', ')+')':'';
  const warnings=[];
  if(option.snapStart>35)warnings.push('punkt A dopasowano około '+option.snapStart+' m od wpisanego miejsca');
  if(option.snapEnd>35)warnings.push('punkt B dopasowano około '+option.snapEnd+' m od wpisanego miejsca');
- setPlannerStatus(warnings.length?'Wybrano '+routeOptionLabel(option,index).title+'. Uwaga: '+warnings.join('; ')+'.':'Wybrano '+routeOptionLabel(option,index).title+'. Możesz rozpocząć nawigację GPS.');
+ setPlannerStatus('Na mapie pokazano '+label.title+tags+'.'+(warnings.length?' Uwaga: '+warnings.join('; ')+'.':' Możesz rozpocząć nawigację GPS.'));
 }
-$('routeAlternatives').addEventListener('click',event=>{
- const button=event.target.closest('[data-route-option]');
- if(button)selectRouteOption(Number(button.dataset.routeOption));
-});
 function updateNavigationControls(){
  const hasRoute=routeGeometry.length>1;
  const isDraw=routeSource==='draw';
