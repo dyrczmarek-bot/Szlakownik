@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.53**.
+Aktualna wersja: **0.54**.
 
 ### Działające elementy prototypu
 
@@ -29,7 +29,7 @@ Aktualna wersja: **0.53**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu.
+- Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
 
 ### Zakres danych — ważne ograniczenia
@@ -56,6 +56,15 @@ Aktualna wersja: **0.53**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.54
+
+- Po wyborze trasy samochodowej aplikacja pobiera GetCapabilities WMS (jeśli nie było wcześniej) i wykonuje serię zapytań GetFeatureInfo wzdłuż geometrii trasy.
+- Punkty kontrolne są rozmieszczone adaptacyjnie na całym przebiegu; odpowiedzi są grupowane i buforowane przez 10 minut. Nieudane odczyty są liczone osobno, a lista wyników informuje o skali niekompletności.
+- Znalezione obiekty są oznaczane na mapie i wyświetlane na liście w kolejności kilometrów od początku trasy.
+- Panel ostrzega, że znaczniki są orientacyjnymi punktami odczytu WMS, a usługa obejmuje wyłącznie sieć dróg GDDKiA.
+- Nie znalezienie obiektu w punktach próbkowania nie jest gwarancją, że na drodze nie ma utrudnienia.
+- Bez zmian w logice geokodowania, routingu i nawigacji.
 
 ### Informacje o wersji 0.53
 

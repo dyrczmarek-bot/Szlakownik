@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.54 — remonty i utrudnienia GDDKiA na trasie
+- Dodano automatyczne próbkowanie geometrii wybranej trasy samochodowej przez GetFeatureInfo oficjalnej usługi WMS.
+- Wyniki prezentowane są na mapie i na liście wraz z kilometrażem od początku trasy.
+- Dodano buforowanie odpowiedzi i obsługę wyników częściowych.
+- Wyraźnie oznaczono ograniczenie zasięgu do sieci dróg GDDKiA oraz orientacyjny charakter punktu odczytu WMS.
+- Bez zmian w routingu i nawigacji GPS.
+
 ## 0.53 — poprawa stabilności danych urządzeń na długich trasach
 - Zastąpiono jedno rozległe zapytanie korytarzem podzielonym na mniejsze fragmenty trasy.
 - Dodano fallback na kilka publicznych instancji Overpass.
