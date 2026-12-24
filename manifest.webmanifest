@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Szlakownik — odkrywaj miejsca",
   "short_name": "Szlakownik",
-  "description": "Odkrywaj miejsca. Poznawaj historie. Ruszaj w drogę.",
+  "description": "Mapa Polski, planowanie tras, GPS i odkrywanie miejsc.",
   "start_url": "./index.html?source=pwa",
   "scope": "./",
   "display": "standalone",
