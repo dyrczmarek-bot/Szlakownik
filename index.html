@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.34</title>
+<title>Szlakownik — wersja 0.35</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.34 • poprawiony wybór i ranking wariantów</footer>
+<footer>Szlakownik 0.35 • adresy wiejskie i orientacyjny punkt miejscowości</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -602,7 +602,7 @@ $('travelMode').addEventListener('change',()=>{
 });
 $('exitFullscreenNavigation').addEventListener('click',()=>stopNavigation(true));
 function hasExplicitSearchLocality(query){
- return structuredAddressCandidates(query).some(candidate=>String(candidate.city||'').trim().length>0);
+ return !!parseRuralHouseAddress(query)||structuredAddressCandidates(query).some(candidate=>String(candidate.city||'').trim().length>0);
 }
 function getCurrentSearchAnchor(){
  return new Promise(resolve=>{
@@ -626,6 +626,7 @@ async function calculateRoute(){
   if(routeLine&&map.hasLayer(routeLine)){map.removeLayer(routeLine);routeLine=null;}
   clearRouteAlternatives();
   const resolved=[];
+  const approximateAddressNotes=[];
   for(let i=0;i<plannerPoints.length;i++){
    const p=plannerPoints[i],pointLabel=p.type==='start'?'punkt A (początek)':p.type==='end'?'punkt B (cel)':'punkt pośredni';
    let ll=p.latlng;
@@ -656,12 +657,14 @@ async function calculateRoute(){
    }
    const lat=Number(ll.lat),lng=Number(ll.lng);
    if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error('Nieprawidłowe współrzędne '+pointLabel+'.');
-   resolved.push({lat,lng});setPlannerStatus('Znaleziono '+pointLabel+'.');
+   resolved.push({lat,lng});
+   if(ll._szlakownikApproximateNote&&!approximateAddressNotes.includes(ll._szlakownikApproximateNote))approximateAddressNotes.push(ll._szlakownikApproximateNote);
+   setPlannerStatus(ll._szlakownikApproximateNote||'Znaleziono '+pointLabel+'.');
   }
   refreshPlannerPins();fitPlannerPins();
   stage='wyznaczanie przebiegu przez serwer tras';window.__szlakownikLastRouteStage=stage;
   const costing=$('travelMode').value;
-  setPlannerStatus('Punkty odnalezione. Szukam najlepszej trasy'+(plannerPoints.length===2?' i wariantów alternatywnych':'')+' ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
+  setPlannerStatus((approximateAddressNotes.length?approximateAddressNotes.join(' ')+' ':'')+'Punkty odnalezione. Szukam najlepszej trasy'+(plannerPoints.length===2?' i wariantów alternatywnych':'')+' ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
   const payload={locations:resolved.map((p,i)=>({lat:p.lat,lon:p.lng,type:(i>0&&i<resolved.length-1)?'through':'break',radius:35})),costing,units:'kilometers',language:'pl-PL'};
   if(resolved.length===2)payload.alternates=2;
   const controller=new AbortController(),routeTimeout=setTimeout(()=>controller.abort(),30000);let response;
@@ -690,7 +693,11 @@ async function calculateRoute(){
   stage='wyświetlanie wariantów na mapie';window.__szlakownikLastRouteStage=stage;
   selectRouteOption(0,true);
   window.__szlakownikLastRouteStage='zakończono';
-  if(routeOptions.length>1)setPlannerStatus('Znaleziono '+routeOptions.length+' przebiegi. Wybierz wygodniejszy wariant na liście, a potem rozpocznij nawigację.');
+  if(approximateAddressNotes.length){
+   setPlannerStatus(approximateAddressNotes.join(' ')+(routeOptions.length>1?' Znaleziono '+routeOptions.length+' przebiegi. Wybierz wygodniejszy wariant na liście, a potem rozpocznij nawigację.':' Trasa została wyznaczona do orientacyjnego punktu w miejscowości.'));
+  }else if(routeOptions.length>1){
+   setPlannerStatus('Znaleziono '+routeOptions.length+' przebiegi. Wybierz wygodniejszy wariant na liście, a potem rozpocznij nawigację.');
+  }
  }catch(err){
   const message=err&&err.message?err.message:String(err||'Nieznany błąd');
   window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError=message;
@@ -1026,6 +1033,35 @@ function splitStreetHouseNumber(value){
 function normalizeHouseNumber(value){
  return String(value||'').toLowerCase().replace(/\s+/g,'').trim();
 }
+function parseRuralHouseAddress(query){
+ const raw=String(query||'').trim();
+ if(!raw)return null;
+ const parseNumberedPart=value=>{
+  const match=String(value||'').trim().match(/^(.*?)\s+(\d+[a-z]?)$/i);
+  if(!match)return null;
+  const village=match[1].trim().replace(/^(?:wieś|miejscowość)\s+/i,'');
+  if(!village)return null;
+  return {village,houseNumber:normalizeHouseNumber(match[2])};
+ };
+ const commaParts=raw.split(',').map(part=>part.trim()).filter(Boolean);
+ if(commaParts.length>=2){
+  const numbered=parseNumberedPart(commaParts[0]);
+  const locality=commaParts.slice(1).join(', ').trim();
+  if(numbered&&normalizePlaceText(numbered.village)===normalizePlaceText(locality))return {...numbered,locality};
+  return null;
+ }
+ const middle=raw.match(/^(.*?)\s+(\d+[a-z]?)\s+(.+)$/i);
+ if(middle&&normalizePlaceText(middle[1])===normalizePlaceText(middle[3])){
+  return {village:middle[1].trim(),houseNumber:normalizeHouseNumber(middle[2]),locality:middle[3].trim()};
+ }
+ return parseNumberedPart(raw);
+}
+function isVillageFeature(feature){
+ const properties=feature&&feature.properties||{};
+ const key=String(properties.osm_key||'').toLowerCase();
+ const value=String(properties.osm_value||'').toLowerCase();
+ return key==='place'&&['village','hamlet','isolated_dwelling'].includes(value);
+}
 function structuredAddressCandidates(query){
  const raw=String(query||'').trim();
  if(!raw)return [];
@@ -1075,7 +1111,9 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  if(local){geocodeCache.set(cacheKey,local);return local;}
  let features=[],rankingAnchor=anchor;
  const addressCandidates=structuredAddressCandidates(query);
- const requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||splitStreetHouseNumber(query.split(',')[0].trim());
+ const ruralAddress=parseRuralHouseAddress(query);
+ const requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||(ruralAddress?{street:ruralAddress.village,houseNumber:ruralAddress.houseNumber}:splitStreetHouseNumber(query.split(',')[0].trim()));
+ let usedVillageFallback=false;
  for(const candidate of addressCandidates){
   let cityCenter=null;
   if(candidate.city){
@@ -1104,11 +1142,24 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   rankingAnchor=anchor;
   if(!features.length&&!/\\b(polska|poland)\\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
  }
- if(!features.length)throw new Error('Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz miejscowość albo wskaż punkt na mapie.');
- const qTokens=normalizePlaceText(query).split(' ').filter(t=>t&&!['ul','ulica','plac','pl','aleja','al','rondo','rynek'].includes(t));
- const anchorLL=L.latLng(rankingAnchor.lat,rankingAnchor.lng);
  const requestedHouseNumber=requestedHouse.houseNumber;
- const requestedStreet=normalizePlaceText(requestedHouse.street);
+ const exactHouseExists=()=>features.some(feature=>normalizeHouseNumber((feature.properties||{}).housenumber||(feature.properties||{}).house_number)===requestedHouseNumber);
+ if(requestedHouseNumber&&ruralAddress&&(!features.length||!exactHouseExists())){
+  const villageResults=await requestPhoton(ruralAddress.village,anchor,12);
+  const villageName=normalizePlaceText(ruralAddress.village);
+  const villageMatches=villageResults.filter(feature=>{
+   if(!isVillageFeature(feature))return false;
+   const properties=feature.properties||{};
+   return [properties.name,properties.locality,properties.city].some(value=>normalizePlaceText(value||'')===villageName);
+  });
+  if(villageMatches.length){features=villageMatches;rankingAnchor=anchor;usedVillageFallback=true;}
+ }
+ if(!features.length)throw new Error('Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz miejscowość albo wskaż punkt na mapie.');
+ const searchTextForScoring=usedVillageFallback?ruralAddress.village:query;
+ const qTokens=normalizePlaceText(searchTextForScoring).split(' ').filter(t=>t&&!['ul','ulica','plac','pl','aleja','al','rondo','rynek'].includes(t));
+ const anchorLL=L.latLng(rankingAnchor.lat,rankingAnchor.lng);
+
+ const requestedStreet=usedVillageFallback?'':normalizePlaceText(requestedHouse.street);
  const score=f=>{
   const p=f.properties||{};
   const field=value=>normalizePlaceText(value||'');
@@ -1132,7 +1183,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   value-=Math.min(600,distance/100);
   return {value,matched,distance};
  };
- if(requestedHouseNumber){
+ if(requestedHouseNumber&&!usedVillageFallback){
   const exactHouseMatches=features.filter(f=>normalizeHouseNumber((f.properties||{}).housenumber||(f.properties||{}).house_number)===requestedHouseNumber);
   if(!exactHouseMatches.length){
    throw new Error('Nie potwierdzono numeru domu „'+requestedHouseNumber+'” dla adresu '+requestedHouse.street+'. Nie wybieram innego budynku. Dopisz miejscowość albo wskaż dokładny punkt na mapie.');
@@ -1148,6 +1199,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  const [lon,lat]=features[0].geometry.coordinates;
  if(!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180)throw new Error('Nie udało się odczytać współrzędnych miejsca „'+query+'”.');
  const ll=L.latLng(Number(lat),Number(lon));
+ if(usedVillageFallback)ll._szlakownikApproximateNote='Nie potwierdzono numeru domu „'+requestedHouseNumber+'”. Używam orientacyjnego punktu wsi „'+ruralAddress.village+'”, a nie konkretnego budynku.';
  geocodeCache.set(cacheKey,ll);
  return ll;
 }
