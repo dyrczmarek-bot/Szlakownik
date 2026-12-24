@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.39</title>
+<title>Szlakownik — wersja 0.40</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.39 • nawigacja i długie trasy piesze</footer>
+<footer>Szlakownik 0.40 • przybliżony widok podczas nawigacji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -218,7 +218,7 @@ places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b
 let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null,routeOptions=[],routeAlternativeLines=[],selectedRouteOptionIndex=0;
 let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
-let navigationWatchId=null,navigationMarker=null,navigationActive=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
+let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0,offRouteStreak=0;
 const mapContainer=map.getContainer();
 let weatherCurrentPoint=null,weatherDestinationPoint=null,weatherRouteEtaSeconds=0,weatherLastUpdated=0,weatherRequestId=0,weatherBusy=false;
@@ -952,7 +952,7 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- navigationActive=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
+ navigationActive=true;navigationFirstFix=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
  setTimeout(()=>map.invalidateSize({pan:false}),120);
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
@@ -1037,7 +1037,16 @@ function onNavigationPosition(position){
    break;
   }
  }
- map.panTo(here,{animate:true,duration:.35});
+ if(navigationFirstFix){
+  // Po uruchomieniu nawigacji przejdź z widoku całej trasy do czytelnego widoku ulic.
+  // Nie oddalaj mapy, jeśli użytkownik wcześniej przybliżył ją jeszcze bardziej.
+  const navigationZoom=Math.max(map.getZoom(),17);
+  map.setView(here,navigationZoom,{animate:false});
+  navigationFirstFix=false;
+ }else{
+  // Kolejne odczyty GPS płynnie przesuwają mapę za wędrowcem, zachowując poziom zoomu.
+  map.panTo(here,{animate:true,duration:.45});
+ }
  if(routeProgressIndex>=routeGeometry.length-2&&best<60){weatherRouteEtaSeconds=0;setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');speakNavigation('Dotarłeś do celu.');stopNavigation(false);}
 }
 $('startNavigation').addEventListener('click',startNavigation);
