@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.55 — zgłoszenia drogowe kierowców (prototyp bez konta)
+- Dodano zgłoszenia korków, wypadków/kolizji, remontów, zamknięć i zagrożeń.
+- Lokalizacja z GPS lub wskazanie punktu na mapie.
+- Lokalne przechowywanie, znaczniki na mapie, lista zgłoszeń i automatyczne wygasanie.
+- Udostępnianie zgłoszeń przez link oraz import otwartego linku na innym urządzeniu.
+- Brak automatycznej wspólnej bazy i synchronizacji — do tego potrzebny jest backend. Bez dodatkowych kont i usług zewnętrznych.
+- Routing i nawigacja bez zmian.
+
 ## 0.54.1 — widoczne komunikaty warstwy GDDKiA
 - Dodano status warstwy bezpośrednio pod przyciskiem, również gdy zwijany panel „Informacje drogowe” jest zamknięty.
 - Podczas łączenia przycisk pokazuje stan ładowania; po błędzie wyświetlany jest czytelny komunikat i przycisk wraca do normalnego stanu.

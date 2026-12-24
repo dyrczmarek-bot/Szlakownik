@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.54.1**.
+Aktualna wersja: **0.55**.
 
 ### Działające elementy prototypu
 
@@ -56,6 +56,17 @@ Aktualna wersja: **0.54.1**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.55
+
+- Dodano formularz zgłaszania korków, wypadków/kolizji, remontów, zamknięć i zagrożeń na drodze.
+- Miejsce zgłoszenia można pobrać z GPS albo wskazać dotknięciem mapy.
+- Zgłoszenia są zapisywane lokalnie na urządzeniu, nanoszone na mapę i automatycznie wygasają po wybranym czasie (1, 2, 6 lub 12 godzin).
+- Dodano udostępnianie pojedynczego zgłoszenia jako linku oraz import po otwarciu linku na innym urządzeniu.
+- Dodano listę aktywnych zgłoszeń z możliwością pokazania, udostępnienia i usunięcia wpisu.
+- Nie jest to jeszcze automatyczna wspólna baza wszystkich użytkowników: aplikacja statyczna bez backendu nie synchronizuje wpisów między urządzeniami. Link jest ręcznym sposobem przekazania zgłoszenia.
+- Nie dodano kont, tokenów ani zewnętrznego serwera.
+- Bez zmian w logice geokodowania, routingu, nawigacji GPS i integracji WMS.
 
 ### Informacje o wersji 0.54.1
 
