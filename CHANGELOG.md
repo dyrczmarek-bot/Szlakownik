@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.56 — atrakcje w pobliżu i propozycje społeczności
+- Zastąpiono stałą sekcję polecanych atrakcji zwijanym panelem „Atrakcje w pobliżu”.
+- Domyślny promień 50 km od GPS, regulacja 10/25/50/100 km, filtry kategorii i wyszukiwarka.
+- Atrakcje są dodawane do mapy tylko przy otwartym panelu; warstwa jest czyszczona po zamknięciu i przed uruchomieniem nawigacji.
+- Dodano formularz propozycji społeczności z lokalizacją GPS lub punktem mapy, kategorią, opisem i opcjonalnym adresem strony.
+- Propozycje są lokalne, niezweryfikowane i możliwe do przekazania linkiem; brak globalnej synchronizacji i moderacji bez backendu.
+- Bez zmian w geokodowaniu, silniku tras, routingu i nawigacji GPS.
+
 ## 0.55 — zgłoszenia drogowe kierowców (prototyp bez konta)
 - Dodano zgłoszenia korków, wypadków/kolizji, remontów, zamknięć i zagrożeń.
 - Lokalizacja z GPS lub wskazanie punktu na mapie.

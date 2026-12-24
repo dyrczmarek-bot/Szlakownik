@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.55**.
+Aktualna wersja: **0.56**.
 
 ### Działające elementy prototypu
 
@@ -29,18 +29,21 @@ Aktualna wersja: **0.55**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
+- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie, wyszukiwanie i znaczniki widoczne na mapie tylko przy otwartym panelu.
+- Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
 
 ### Zakres danych — ważne ograniczenia
 
 - Podręczny indeks kilku miejsc z Gór Sowich i okolic jest tylko lokalnym cache'em przyspieszającym wyszukiwanie. Brak wpisu w tym indeksie nie blokuje wyszukania innego miejsca w Polsce — zapytanie trafia do Photona.
-- Rekomendacje atrakcji są obecnie pilotażowym zestawem z Gór Sowich i Dolnego Śląska. Nie jest to jeszcze ogólnopolski katalog atrakcji.
+- Wbudowane atrakcje pozostają pilotażowym zestawem z Gór Sowich i Dolnego Śląska. Panel pokazuje tylko miejsca w wybranym promieniu od punktu GPS lub ręcznie ustawionego środka mapy; nie jest to jeszcze ogólnopolski katalog.
 - Link do krajowej mapy PTTK, Geoportalu i usług Banku Danych o Lasach nie oznacza, że pełna geometria wszystkich szlaków została już zaimportowana do Szlakownika.
 - Warstwa WMS pokazuje utrudnienia przekazywane przez GDDKiA dla dróg zarządzanych przez tę instytucję. Nie jest to pełna mapa wszystkich dróg lokalnych ani pomiar ruchu w czasie rzeczywistym. Korki i prędkości ruchu wymagają odrębnego dostawcy danych.
 - Warstwa urządzeń kontroli ruchu korzysta z danych społecznościowych OpenStreetMap i nie jest kompletną ani oficjalną bazą CANARD. Brak obiektu w OSM nie oznacza braku urządzenia. Link do oficjalnej mapy CANARD pozostaje dostępny do weryfikacji.
 - Trasy, GPX, wyszukiwanie, routing, mapy i pogoda wymagają połączenia z internetem. Prototyp nie zapewnia pełnej nawigacji offline.
-- Zapisane trasy są obecnie przechowywane lokalnie na urządzeniu. Nie ma jeszcze kont użytkowników ani synchronizacji serwerowej.
+- Zapisane trasy i propozycje atrakcji są obecnie przechowywane lokalnie na urządzeniu. Propozycje można przekazywać linkiem, ale nie istnieje jeszcze wspólna baza, automatyczna synchronizacja ani moderacja serwerowa; wpisy społeczności są jawnie oznaczone jako niezweryfikowane.
+- Dodanie zdjęć do katalogu społecznościowego, centralna moderacja i synchronizacja będą wymagały backendu oraz zasad ochrony danych i licencjonowania zdjęć.
 - Publiczne usługi geokodowania i routingu mogą mieć limity, przerwy lub niepełne dane. Przebieg trasy należy weryfikować w terenie.
 
 ## Źródła i usługi
@@ -56,6 +59,17 @@ Aktualna wersja: **0.55**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.56
+
+- Usunięto długą sekcję polecanych atrakcji ze strony głównej; dodano zwijany panel „Atrakcje w pobliżu”.
+- Atrakcje nie są nanoszone na mapę podczas uruchamiania. Znaczniki pojawiają się tylko przy otwartym panelu i są usuwane po jego zamknięciu oraz przed startem nawigacji pełnoekranowej.
+- Panel domyślnie wyszukuje w promieniu 50 km od GPS; można wybrać 10, 25 lub 100 km, filtrować kategorie i przeszukiwać nazwy oraz opisy.
+- Dodano ręczne ustawienie punktu odniesienia środkiem mapy, gdy GPS jest niedostępny.
+- Dodano formularz społecznościowego zgłaszania miejsca z GPS albo wskazaniem na mapie, kategorią, opisem i opcjonalną stroną internetową.
+- Nowe wpisy są oznaczone jako niezweryfikowane, zapisane lokalnie i mogą być udostępniane/importowane przez link. Użytkownik może usunąć własny lokalny wpis.
+- Nie ma jeszcze wspólnej bazy, automatycznej synchronizacji ani moderacji między użytkownikami — wymaga to backendu.
+- Nie zmieniano silnika geokodowania, routingu pieszo/samochodem/rowerem ani prowadzenia nawigacji GPS. Nawigacja przed startem czyści warstwę atrakcji.
 
 ### Informacje o wersji 0.55
 

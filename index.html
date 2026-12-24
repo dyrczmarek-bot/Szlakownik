@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.55</title>
+<title>Szlakownik — wersja 0.56</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -114,6 +114,28 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .install-menu-item{border-top:1px solid var(--line)!important;margin-top:4px;padding-top:13px!important}
 .install-menu-item .menu-symbol{color:#9a782e}
 .place-source{display:inline-block;margin-top:9px;color:#315b43;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.attractions-panel{border:1px solid #dfe6dc;background:#fff}
+.attractions-panel[hidden]{display:none!important}
+.attractions-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.attractions-panel-head h2{margin-bottom:4px}
+.attractions-panel-head p{margin:0}
+.attractions-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.attractions-filters label{display:grid;gap:5px;font-size:12px;font-weight:750;color:#315b43}
+.attractions-filters select,.attractions-filters input{width:100%;min-width:0}
+.attractions-filters .attraction-search-label{grid-column:1/-1}
+.attractions-actions{margin:8px 0}
+.nearby-attractions-list{margin-top:10px}
+.attraction-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.attraction-card h3{margin:0}
+.attraction-card p{margin:0}
+.attraction-card-top{display:flex;flex-wrap:wrap;gap:5px}
+.attraction-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.attraction-card-actions button{padding:7px 10px;font-size:12px;white-space:normal}
+.attraction-pending{background:#fff5df;color:#75500b}
+.attractions-community-note{font-size:11px;line-height:1.4;color:#66736b;margin:12px 0 0}
+.attraction-map-icon{background:transparent!important;border:0!important}
+.attraction-map-icon span{display:grid;place-items:center;width:36px;height:36px;border:2px solid #fff;border-radius:50%;background:#315b43;color:white;font-size:18px;line-height:1;box-shadow:0 2px 8px #0007}
+@media(max-width:480px){.attractions-filters{grid-template-columns:1fr}.attractions-filters .attraction-search-label{grid-column:auto}.attractions-panel-head{align-items:center}}
 body.navigation-fullscreen{overflow:hidden}
 body.navigation-fullscreen header,body.navigation-fullscreen main>section:not(#mapPanel),body.navigation-fullscreen main>.notice,body.navigation-fullscreen footer{display:none!important}
 body.navigation-fullscreen main{position:static;max-width:none;margin:0;padding:0}
@@ -230,7 +252,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     </div>
    </details>
   </div>
-  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false" aria-busy="false">🚧 Utrudnienia GDDKiA: wyłączone</button><button id="openRoadReport" type="button">⚠ Zgłoś zdarzenie</button></div>
+  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false" aria-busy="false">🚧 Utrudnienia GDDKiA: wyłączone</button><button id="openNearbyAttractions" type="button" aria-expanded="false" aria-controls="nearbyAttractionsPanel">🧭 Atrakcje w pobliżu</button><button id="openRoadReport" type="button">⚠ Zgłoś zdarzenie</button></div>
   <div id="roadLayerButtonStatus" class="road-layer-status" role="status" aria-live="polite" data-state="info" hidden></div>
   <div id="mapStatus" class="map-status" role="status">Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.</div>
   <div id="roadReportsPanel" class="road-reports-panel" hidden>
@@ -239,10 +261,17 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
    <p class="road-reports-note">Zgłoszenia są przechowywane na tym urządzeniu. Aby przekazać je innym kierowcom, użyj przycisku „Udostępnij link”. Nie jest to jeszcze automatyczna wspólna baza wszystkich użytkowników.</p>
   </div>
  </section>
- <section class="panel" id="homeRecommendations">
-  <h2>Polecamy odkryć</h2><p class="muted">Pierwszy obszar pilotażowy to Góry Sowie i Dolny Śląsk. Katalog atrakcji będziemy rozszerzać na kolejne regiony Polski.</p>
-  <div class="cards" id="recommendedCards"></div>
-  <p class="muted" style="margin-bottom:0">Opisy przygotowano na podstawie wskazanych źródeł. Przed wizytą sprawdź aktualne godziny, bilety i zasady zwiedzania na stronie obiektu.</p>
+ <section class="panel attractions-panel" id="nearbyAttractionsPanel" hidden>
+  <div class="attractions-panel-head"><div><h2>Atrakcje w pobliżu</h2><p class="muted">Miejsca w określonym promieniu od Twojej lokalizacji lub środka mapy.</p></div><button id="closeNearbyAttractions" type="button">Zamknij</button></div>
+  <div class="attractions-filters">
+   <label>Promień<select id="attractionRadius"><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select></label>
+   <label>Kategoria<select id="attractionCategory"><option value="all">Wszystkie</option><option value="historic">Zamki i zabytki</option><option value="underground">Podziemia</option><option value="museum">Muzea</option><option value="viewpoint">Punkty widokowe</option><option value="nature">Przyroda</option><option value="family">Dla rodzin</option><option value="other">Inne</option></select></label>
+   <label class="attraction-search-label">Szukaj<input id="attractionSearch" type="search" placeholder="Nazwa lub opis atrakcji…"></label>
+  </div>
+  <div class="row attractions-actions"><button id="attractionUseGps" type="button">◎ Moja lokalizacja</button><button id="attractionUseMapCenter" type="button">⌖ Środek mapy</button><button id="addCommunityAttraction" class="gold" type="button">＋ Dodaj miejsce</button></div>
+  <div id="attractionsStatus" class="map-status" role="status" aria-live="polite">Ustal lokalizację GPS, aby zobaczyć atrakcje w promieniu 50 km.</div>
+  <div id="nearbyAttractionsList" class="cards nearby-attractions-list"></div>
+  <p class="attractions-community-note">Propozycje społeczności są niezweryfikowane i na razie zapisywane lokalnie. Aby przekazać je innym, użyj linku udostępniania. Wspólny katalog i moderacja wymagają jeszcze serwera.</p>
  </section>
  <section class="panel" id="routePlanner" hidden>
   <div class="planner">
@@ -263,7 +292,20 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
  <section class="panel" id="content" hidden></section>
  <div class="notice"><b>Informacja o danych:</b> opisy atrakcji mają podane źródła, ale przed wizytą sprawdź aktualne informacje u zarządcy obiektu. Aplikacja nie zawiera jeszcze zweryfikowanej geometrii oficjalnych szlaków PTTK. Kolor szlaku nie oznacza poziomu trudności. Trasa wyznaczona algorytmem zależy od danych mapowych i nie zastępuje oznakowania w terenie.</div>
 </main>
-<dialog id="roadReportDialog" class="install-dialog road-report-dialog" aria-labelledby="roadReportTitle">
+<dialog id="communityAttractionDialog" class="install-dialog road-report-dialog" aria-labelledby="communityAttractionTitle">
+  <form id="communityAttractionForm" class="road-report-inner">
+   <h2 id="communityAttractionTitle">Dodaj propozycję atrakcji</h2>
+   <p>Dodaj miejsce, które warto poznać. Nie wpisuj danych osobowych. Nowa propozycja będzie oznaczona jako niezweryfikowana.</p>
+   <label for="communityAttractionName">Nazwa miejsca</label><input id="communityAttractionName" type="text" minlength="3" maxlength="100" required placeholder="Np. punkt widokowy, muzeum…">
+   <label for="communityAttractionCategory">Kategoria</label><select id="communityAttractionCategory" required><option value="historic">Zamki i zabytki</option><option value="underground">Podziemia</option><option value="museum">Muzea</option><option value="viewpoint">Punkty widokowe</option><option value="nature">Przyroda</option><option value="family">Dla rodzin</option><option value="other">Inne</option></select>
+   <label for="communityAttractionDescription">Krótki opis (maks. 500 znaków)</label><textarea id="communityAttractionDescription" maxlength="500" required placeholder="Co warto tu zobaczyć?"></textarea>
+   <label for="communityAttractionWebsite">Strona internetowa (opcjonalnie)</label><input id="communityAttractionWebsite" type="url" maxlength="250" placeholder="https://…">
+   <div class="road-report-actions"><button id="communityAttractionUseGps" type="button">◎ Użyj GPS</button><button id="communityAttractionPickMap" type="button">⌖ Wskaż na mapie</button></div>
+   <div id="communityAttractionLocationStatus" class="road-report-location" role="status" aria-live="polite">Nie wskazano lokalizacji.</div>
+   <div class="road-report-actions" style="justify-content:flex-end"><button id="communityAttractionCancel" type="button">Anuluj</button><button class="primary" type="submit">Dodaj propozycję</button></div>
+  </form>
+ </dialog>
+ <dialog id="roadReportDialog" class="install-dialog road-report-dialog" aria-labelledby="roadReportTitle">
   <form id="roadReportForm" class="road-report-inner">
    <h2 id="roadReportTitle">Zgłoś zdarzenie drogowe</h2>
    <p>Wskaż miejsce, wybierz rodzaj zdarzenia i dodaj krótki opis. Nie wpisuj danych osobowych ani numerów rejestracyjnych.</p>
@@ -302,7 +344,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.55 • zgłoszenia kierowców</footer>
+<footer>Szlakownik 0.56 • atrakcje w pobliżu i katalog społecznościowy</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -354,12 +396,12 @@ const hikerCss=document.createElement('style');
 hikerCss.textContent='.hiker-gps-icon{background:transparent;border:0!important}.hiker-gps-art{width:54px;height:66px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));transform:none!important;transform-origin:27px 58px}';
 document.head.appendChild(hikerCss);
 const places=[
-{name:'Podziemne Miasto Osówka',lat:50.669638,lon:16.418246,type:'Podziemia',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
-{name:'Sztolnie Walimskie – Rzeczka',lat:50.6978,lon:16.4841,type:'Historia',description:'Jeden z siedmiu kompleksów projektu Riese w Górach Sowich. Udostępniona trasa prowadzi przez podziemne wyrobiska z okresu II wojny światowej; zwiedzanie odbywa się z przewodnikiem.',url:'https://sztolnie.pl/',source:'Oficjalna strona Sztolni Walimskich'},
-{name:'Kompleks Włodarz',lat:50.6757,lon:16.4573,type:'Podziemia',description:'Rozległy obiekt projektu Riese udostępniony do zwiedzania z przewodnikiem. Trasa obejmuje podziemia na dwóch poziomach, a także zalaną część zwiedzaną łodziami.',url:'https://wlodarz.pl/',source:'Oficjalna strona Kompleksu Włodarz'},
-{name:'Wieża na Wielkiej Sowie',lat:50.6809,lon:16.4854,type:'Góry',description:'Wielka Sowa (1015 m n.p.m.) jest najwyższym szczytem Gór Sowich. Na szczycie stoi 25-metrowa wieża widokowa, z której przy dobrej pogodzie można podziwiać rozległą panoramę Sudetów.',url:'https://www.wiezedolnegoslaska.pl/2026/08/02/wieza-widokowa-na-wielkiej-sowie/',source:'Wieże Widokowe Dolnego Śląska'},
-{name:'Twierdza Srebrna Góra',lat:50.5718,lon:16.6502,type:'Zabytki',description:'Potężny pruski zespół górskich fortyfikacji wzniesiony w latach 1765–1777. Centralnym elementem jest Donjon; obiekt można zwiedzać z przewodnikiem i poznawać także na trasach tematycznych.',url:'https://forty.pl/',source:'Oficjalna strona Twierdzy Srebrna Góra'},
-{name:'Zamek Książ',lat:50.8428,lon:16.2911,type:'Zabytki',description:'Jeden z największych zamków w Polsce, położony w Wałbrzychu. Trasa zwiedzania przybliża dzieje rodu Hochbergów i wojenne losy obiektu; osobno udostępniona jest podziemna trasa turystyczna.',url:'https://www.ksiaz.walbrzych.pl/',source:'Oficjalna strona Zamku Książ'}
+{name:'Podziemne Miasto Osówka',id:'osowka',category:'underground',lat:50.669638,lon:16.418246,type:'Podziemia',description:'Podziemny kompleks projektu Riese, którego budowę rozpoczęto w 1943 roku. Zwiedzanie obejmuje betonowe korytarze i hale; dostępne są różne trasy z przewodnikiem.',url:'https://www.osowka.pl/',source:'Oficjalna strona Osówki'},
+{name:'Sztolnie Walimskie – Rzeczka',id:'sztolnie-rzeczka',category:'underground',lat:50.6978,lon:16.4841,type:'Historia',description:'Jeden z siedmiu kompleksów projektu Riese w Górach Sowich. Udostępniona trasa prowadzi przez podziemne wyrobiska z okresu II wojny światowej; zwiedzanie odbywa się z przewodnikiem.',url:'https://sztolnie.pl/',source:'Oficjalna strona Sztolni Walimskich'},
+{name:'Kompleks Włodarz',id:'wlodarz',category:'underground',lat:50.6757,lon:16.4573,type:'Podziemia',description:'Rozległy obiekt projektu Riese udostępniony do zwiedzania z przewodnikiem. Trasa obejmuje podziemia na dwóch poziomach, a także zalaną część zwiedzaną łodziami.',url:'https://wlodarz.pl/',source:'Oficjalna strona Kompleksu Włodarz'},
+{name:'Wieża na Wielkiej Sowie',id:'wielka-sowa',category:'viewpoint',lat:50.6809,lon:16.4854,type:'Góry',description:'Wielka Sowa (1015 m n.p.m.) jest najwyższym szczytem Gór Sowich. Na szczycie stoi 25-metrowa wieża widokowa, z której przy dobrej pogodzie można podziwiać rozległą panoramę Sudetów.',url:'https://www.wiezedolnegoslaska.pl/2026/08/02/wieza-widokowa-na-wielkiej-sowie/',source:'Wieże Widokowe Dolnego Śląska'},
+{name:'Twierdza Srebrna Góra',id:'twierdza-srebrna-gora',category:'historic',lat:50.5718,lon:16.6502,type:'Zabytki',description:'Potężny pruski zespół górskich fortyfikacji wzniesiony w latach 1765–1777. Centralnym elementem jest Donjon; obiekt można zwiedzać z przewodnikiem i poznawać także na trasach tematycznych.',url:'https://forty.pl/',source:'Oficjalna strona Twierdzy Srebrna Góra'},
+{name:'Zamek Książ',id:'zamek-ksiaz',category:'historic',lat:50.8428,lon:16.2911,type:'Zabytki',description:'Jeden z największych zamków w Polsce, położony w Wałbrzychu. Trasa zwiedzania przybliża dzieje rodu Hochbergów i wojenne losy obiektu; osobno udostępniona jest podziemna trasa turystyczna.',url:'https://www.ksiaz.walbrzych.pl/',source:'Oficjalna strona Zamku Książ'}
 ];
 const $=id=>document.getElementById(id);
 const POLAND_VIEW_CENTER=[52.05,19.25],POLAND_VIEW_ZOOM=5;
@@ -384,6 +426,9 @@ const DRIVER_REPORT_TYPES={
  hazard:{label:'Zagrożenie na drodze',icon:'⚠'}
 };
 let driverReports=[],driverReportDraftLocation=null,driverReportMapPickMode=false;
+const COMMUNITY_ATTRACTIONS_STORAGE_KEY='szlakownik_community_attractions_v1';
+const ATTRACTION_CATEGORIES={historic:{label:'Zamki i zabytki',icon:'🏛️'},underground:{label:'Podziemia',icon:'⛏️'},museum:{label:'Muzea',icon:'🏺'},viewpoint:{label:'Punkty widokowe',icon:'🌄'},nature:{label:'Przyroda',icon:'🌲'},family:{label:'Dla rodzin',icon:'👨‍👩‍👧'},other:{label:'Inne',icon:'📍'}};
+let communityAttractions=[],attractionOrigin=null,communityAttractionDraftLocation=null,attractionMapPickMode=false;
 const ROAD_WMS_URL='https://mapy.geoportal.gov.pl/wss/service/utrudnienia';
 let roadDisruptionsLayer=null,roadLayerVisible=false,roadLayerReady=false,roadLayerLoading=false,roadLayerNames=[],roadLayerTitles=[],roadLayerInfoFormat='',roadLayerErrorShown=false;
 const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
@@ -864,9 +909,9 @@ function handleDriverReportListAction(event){
 const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19});
 const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'Labels and boundaries © Esri',maxZoom:19,opacity:1});
 streetLayer.addTo(map);
-const attractionLayer=L.layerGroup().addTo(map),plannerPins=L.layerGroup().addTo(map),drawnPins=L.layerGroup().addTo(map);
+const attractionsPane=map.createPane('attractionsPane');attractionsPane.style.zIndex='640';
+const attractionLayer=L.layerGroup(),plannerPins=L.layerGroup().addTo(map),drawnPins=L.layerGroup().addTo(map);
 const gpxLayer=L.layerGroup().addTo(map);
-places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.type)}`).addTo(attractionLayer));
 let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null,routeOptions=[],routeAlternativeLines=[],selectedRouteOptionIndex=0;
 let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
@@ -895,14 +940,13 @@ function render(page='home'){
  const showPlanner=page==='planner';
  const showDraw=page==='draw';
  const showContent=['walk','bike','own'].includes(page);
- $('homeRecommendations').hidden=!showHome;
+ if(!showHome)closeNearbyAttractions();
  $('routePlanner').hidden=!showPlanner;
  $('editor').hidden=!showDraw;
  $('content').hidden=!showContent;
  $('heading').textContent=(configs[page]||configs.home)[0];
  $('intro').textContent=(configs[page]||configs.home)[1];
  document.querySelectorAll('#appMenu button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- if(showHome)renderHomeRecommendations();
  if(page==='walk')$('content').innerHTML='<h2>Szlaki piesze w Polsce</h2><div class="notice">Szlakownik rozwijamy ogólnopolsko. Kolory szlaków oznaczają rodzaj oznakowania, a nie poziom trudności. Pełny krajowy rejestr i zweryfikowane geometrie szlaków będziemy integrować etapami — nie wszystkie szlaki są jeszcze dostępne bezpośrednio w aplikacji.</div><div class="cards"><div class="card"><h3>Mapa szlaków PTTK – cała Polska</h3><p class="muted">Ogólnopolska platforma prezentuje szlaki turystyczne w podziale na województwa i prowadzi do map regionalnych.</p><a class="place-source" href="https://szlaki.pttk.pl/" target="_blank" rel="noopener noreferrer">Otwórz ogólnopolską mapę PTTK ↗</a></div><div class="card"><h3>Geoportal – kompozycja Turystyka</h3><p class="muted">Państwowe dane przestrzenne dotyczące m.in. zabytków, obszarów chronionych, infrastruktury i zasobów turystycznych.</p><a class="place-source" href="https://mapy.geoportal.gov.pl/" target="_blank" rel="noopener noreferrer">Otwórz Geoportal ↗</a></div><div class="card"><h3>Lasy Państwowe – dane turystyczne</h3><p class="muted">Usługi mapowe BDL obejmują m.in. infrastrukturę turystyczną, ścieżki dydaktyczne i szlaki turystyczne na terenach leśnych.</p><a class="place-source" href="https://bdl.lasy.gov.pl/portal/uslugi-ogc" target="_blank" rel="noopener noreferrer">Zobacz usługi mapowe BDL ↗</a></div><div class="card"><h3>Wczytaj ślad GPX</h3><p class="muted">Możesz wyświetlić własny ślad GPX z dowolnego regionu Polski. Plik pozostaje na Twoim urządzeniu.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Pokaż GPX na mapie</button></div><div id="gpxStatus" class="map-status" role="status">Nie wczytano jeszcze pliku GPX.</div><button type="button" id="showSavedGpx">Otwórz moje zapisane trasy</button></div><div class="card"><h3>Rejestr szlaków Szlakownika</h3><p class="muted">Docelowo: nazwa, kolor, przebieg, długość, przewyższenie, czas przejścia, nawierzchnia i połączenia z atrakcjami.</p><span class="pill">Ogólnopolska integracja danych w przygotowaniu</span></div></div>';
  if(page==='bike')$('content').innerHTML='<h2>Trasy rowerowe</h2><div class="cards"><div class="card"><h3>Rekreacyjne i rodzinne</h3><p class="muted">Dystans, nawierzchnia, przewyższenie i czas przejazdu.</p></div><div class="card"><h3>MTB i górskie</h3><p class="muted">Profil wysokościowy, trudność techniczna i rodzaj podłoża.</p></div><div class="card"><h3>Szosowe</h3><p class="muted">Długość, typ dróg i natężenie ruchu — jeśli dane będą dostępne.</p></div></div><p class="muted">Baza tras rowerowych zostanie dodana po weryfikacji źródeł i licencji danych.</p>';
  if(page==='own')renderOwn();
@@ -949,8 +993,175 @@ function loadGpxFile(){
  reader.onerror=()=>$('gpxStatus').textContent='Nie udało się odczytać pliku z urządzenia.';
  reader.readAsText(file);
 }
-function renderHomeRecommendations(){
- $('recommendedCards').innerHTML=places.map((p,i)=>`<article class="card recommend-card"><div class="recommend-top"><span class="pill">${escapeHtml(p.type)}</span><span class="recommend-number">0${i+1}</span></div><h3>${escapeHtml(p.name)}</h3><p class="muted">${escapeHtml(p.description)}</p><button type="button" data-place="${i}">Pokaż na mapie</button><a class="place-source" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.source)} ↗</a></article>`).join('');
+function getAllAttractions(){return places.concat(communityAttractions);}
+function attractionDistanceKm(a,b){
+ const radians=value=>value*Math.PI/180;
+ const dLat=radians(b.lat-a.lat),dLng=radians(b.lng-a.lng);
+ const lat1=radians(a.lat),lat2=radians(b.lat);
+ const hav=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLng/2)**2;
+ return 6371*2*Math.atan2(Math.sqrt(hav),Math.sqrt(1-hav));
+}
+function attractionDistanceLabel(km){return km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km';}
+function setAttractionsStatus(message,state='info'){
+ const el=$('attractionsStatus');if(!el)return;el.textContent=message;el.dataset.state=state;
+}
+function clearNearbyAttractionMarkers(){
+ attractionLayer.clearLayers();
+ if(map.hasLayer(attractionLayer))map.removeLayer(attractionLayer);
+}
+function addNearbyAttractionMarker(place){
+ const category=ATTRACTION_CATEGORIES[place.category]||ATTRACTION_CATEGORIES.other;
+ const icon=L.divIcon({className:'attraction-map-icon',html:'<span aria-hidden="true">'+category.icon+'</span>',iconSize:[36,36],iconAnchor:[18,18]});
+ const verification=place.userSubmitted?'<small>Propozycja społeczności — niezweryfikowana.</small>':'<small>Źródło: '+escapeHtml(place.source||'opis pilotażowy')+'.</small>';
+ const popup='<div><strong>'+escapeHtml(place.name)+'</strong><br><small>'+escapeHtml(place.type||category.label)+'</small><p style="white-space:pre-wrap;margin:6px 0">'+escapeHtml(place.description||'')+'</p>'+verification+'</div>';
+ const marker=L.marker([place.lat,place.lon],{icon,pane:'attractionsPane',riseOnHover:true});
+ marker.options.attractionId=place.id;marker.bindPopup(popup,{maxWidth:290}).addTo(attractionLayer);
+}
+function renderNearbyAttractions(){
+ const list=$('nearbyAttractionsList'),panel=$('nearbyAttractionsPanel');if(!list||!panel)return;
+ if(!attractionOrigin){
+  clearNearbyAttractionMarkers();list.innerHTML='<p class="muted">Najpierw ustal lokalizację GPS albo użyj środka mapy jako punktu odniesienia.</p>';
+  setAttractionsStatus('Nie ustalono lokalizacji. Włącz GPS lub wybierz środek mapy.','warning');return;
+ }
+ const radius=Math.max(1,Math.min(100,Number($('attractionRadius').value)||50));
+ const category=$('attractionCategory').value||'all',query=$('attractionSearch').value.trim().toLocaleLowerCase('pl');
+ const nearby=getAllAttractions().map(place=>({...place,distanceKm:attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})}))
+  .filter(place=>place.distanceKm<=radius)
+  .filter(place=>category==='all'||place.category===category)
+  .filter(place=>!query||(place.name+' '+(place.description||'')+' '+(place.type||'')).toLocaleLowerCase('pl').includes(query))
+  .sort((a,b)=>a.distanceKm-b.distanceKm);
+ if(!nearby.length)list.innerHTML='<p class="muted">Nie znaleziono atrakcji spełniających wybrane kryteria w promieniu '+radius+' km. Spróbuj zwiększyć zasięg lub zmienić kategorię.</p>';
+ else list.innerHTML=nearby.map(place=>{
+  const info=ATTRACTION_CATEGORIES[place.category]||ATTRACTION_CATEGORIES.other;
+  const pending=place.userSubmitted?'<span class="pill attraction-pending">Propozycja społeczności · niezweryfikowana</span>':'';
+  const source=place.userSubmitted?(place.website?'<a class="place-source" href="'+escapeHtml(place.website)+'" target="_blank" rel="noopener noreferrer">Strona miejsca ↗</a>':''):'<a class="place-source" href="'+escapeHtml(place.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.source||'Źródło informacji')+' ↗</a>';
+  const communityActions=place.userSubmitted?'<button type="button" data-share-attraction="'+escapeHtml(place.id)+'">Udostępnij link</button><button type="button" data-delete-attraction="'+escapeHtml(place.id)+'">Usuń u mnie</button>':'';
+  return '<article class="card attraction-card"><div class="attraction-card-top"><span class="pill">'+escapeHtml(place.type||info.label)+'</span><span class="pill">'+attractionDistanceLabel(place.distanceKm)+'</span>'+pending+'</div><h3>'+escapeHtml(place.name)+'</h3><p class="muted">'+escapeHtml(place.description||'Brak opisu.')+'</p>'+source+'<div class="attraction-card-actions"><button type="button" data-nearby-place="'+escapeHtml(place.id)+'">Pokaż na mapie</button>'+communityActions+'</div></article>';
+ }).join('');
+ setAttractionsStatus('Punkt odniesienia: '+attractionOrigin.label+'. Znaleziono '+nearby.length+' miejsc w promieniu '+radius+' km. Odległość jest liczona w linii prostej.','success');
+ clearNearbyAttractionMarkers();
+ if(!panel.hidden&&!navigationActive&&nearby.length){attractionLayer.addTo(map);nearby.forEach(addNearbyAttractionMarker);}
+}
+function openNearbyAttractions(){
+ const panel=$('nearbyAttractionsPanel');
+ if(panel.hidden){panel.hidden=false;$('openNearbyAttractions').setAttribute('aria-expanded','true');renderNearbyAttractions();requestNearbyAttractionGps();}
+ else closeNearbyAttractions();
+}
+function closeNearbyAttractions(){
+ const panel=$('nearbyAttractionsPanel');if(panel)panel.hidden=true;
+ const button=$('openNearbyAttractions');if(button)button.setAttribute('aria-expanded','false');
+ clearNearbyAttractionMarkers();
+}
+function requestNearbyAttractionGps(){
+ if(!navigator.geolocation){setAttractionsStatus('Ta przeglądarka nie udostępnia GPS. Możesz użyć środka mapy jako punktu odniesienia.','warning');return;}
+ setAttractionsStatus('Ustalam lokalizację GPS…');
+ navigator.geolocation.getCurrentPosition(position=>{
+  attractionOrigin={lat:position.coords.latitude,lng:position.coords.longitude,label:'Twoja lokalizacja GPS'};
+  if(!navigationActive)map.setView([attractionOrigin.lat,attractionOrigin.lng],Math.max(map.getZoom(),12));
+  renderNearbyAttractions();
+ },error=>{
+  const messages={1:'Brak zgody na GPS.',2:'Nie udało się ustalić GPS.',3:'Upłynął czas oczekiwania na GPS.'};
+  setAttractionsStatus((messages[error.code]||'Nie udało się ustalić GPS.')+' Użyj środka mapy albo zezwól na lokalizację.','warning');
+  if(attractionOrigin)renderNearbyAttractions();
+ },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
+}
+function useAttractionMapCenter(){
+ const center=map.getCenter();attractionOrigin={lat:center.lat,lng:center.lng,label:'Środek mapy — wybór ręczny'};renderNearbyAttractions();
+}
+function showAttractionOnMap(id){
+ const place=getAllAttractions().find(item=>item.id===id);if(!place)return;
+ if($('nearbyAttractionsPanel').hidden){$('nearbyAttractionsPanel').hidden=false;$('openNearbyAttractions').setAttribute('aria-expanded','true');}
+ renderNearbyAttractions();map.setView([place.lat,place.lon],Math.max(map.getZoom(),15));
+ let target=null;attractionLayer.eachLayer(marker=>{if(marker.options.attractionId===id)target=marker;});
+ if(target)setTimeout(()=>target.openPopup(),160);
+}
+function sanitizeCommunityAttraction(value){
+ if(!value||typeof value!=='object')return null;
+ const id=String(value.id||''),name=String(value.name||'').trim().slice(0,100);
+ const category=String(value.category||'other'),lat=Number(value.lat),lng=Number(value.lng),createdAt=Number(value.createdAt),now=Date.now();
+ if(!/^[A-Za-z0-9._-]{1,80}$/.test(id)||name.length<3)return null;
+ if(!Object.prototype.hasOwnProperty.call(ATTRACTION_CATEGORIES,category))return null;
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+ if(!Number.isFinite(createdAt)||createdAt>now+10*60*1000)return null;
+ const description=String(value.description||'').trim().slice(0,500);let website='';
+ const rawWebsite=String(value.website||'').trim().slice(0,250);
+ if(rawWebsite){try{const parsed=new URL(rawWebsite);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return null;website=parsed.href;}catch(_){return null;}}
+ return {id,name,category,lat,lng,lon:lng,description,website,createdAt,shared:Boolean(value.shared),userSubmitted:true,verified:false};
+}
+function persistCommunityAttractions(){
+ try{localStorage.setItem(COMMUNITY_ATTRACTIONS_STORAGE_KEY,JSON.stringify(communityAttractions));return true;}
+ catch(_){setAttractionsStatus('Nie udało się zapisać propozycji na tym urządzeniu. Sprawdź wolne miejsce w pamięci.','error');return false;}
+}
+function loadCommunityAttractions(){
+ try{const saved=JSON.parse(localStorage.getItem(COMMUNITY_ATTRACTIONS_STORAGE_KEY)||'[]');communityAttractions=Array.isArray(saved)?saved.map(sanitizeCommunityAttraction).filter(Boolean):[];}
+ catch(_){communityAttractions=[];}
+}
+function setCommunityAttractionDraftLocation(latlng,label){
+ communityAttractionDraftLocation={lat:Number(latlng.lat),lng:Number(latlng.lng)};
+ $('communityAttractionLocationStatus').textContent=label+' • '+communityAttractionDraftLocation.lat.toFixed(5)+', '+communityAttractionDraftLocation.lng.toFixed(5);
+}
+function openCommunityAttractionDialog(){
+ attractionMapPickMode=false;communityAttractionDraftLocation=null;$('communityAttractionForm').reset();
+ $('communityAttractionLocationStatus').textContent='Nie wskazano lokalizacji. Użyj GPS albo wskaż punkt na mapie.';
+ $('communityAttractionDialog').showModal();
+}
+function requestCommunityAttractionGps(){
+ const status=$('communityAttractionLocationStatus');
+ if(!navigator.geolocation){status.textContent='Ta przeglądarka nie udostępnia GPS.';return;}
+ status.textContent='Ustalam lokalizację GPS…';
+ navigator.geolocation.getCurrentPosition(position=>setCommunityAttractionDraftLocation({lat:position.coords.latitude,lng:position.coords.longitude},'Pozycja GPS'),error=>{
+  const messages={1:'Brak zgody na GPS.',2:'Nie udało się ustalić GPS.',3:'Upłynął czas oczekiwania na GPS.'};
+  status.textContent=(messages[error.code]||'Nie udało się ustalić GPS.')+' Możesz wskazać punkt na mapie.';
+ },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
+}
+function communityAttractionShareUrl(place){
+ const payload={v:1,id:place.id,name:place.name,category:place.category,lat:place.lat,lng:place.lng,description:place.description,website:place.website,createdAt:place.createdAt};
+ const url=new URL(window.location.href);url.hash='szlakownik-attraction='+encodeURIComponent(JSON.stringify(payload));return url.toString();
+}
+async function shareCommunityAttraction(id){
+ const place=communityAttractions.find(item=>item.id===id);if(!place)return;
+ const url=communityAttractionShareUrl(place),title='Propozycja atrakcji — '+place.name;
+ const text=place.name+' • '+(ATTRACTION_CATEGORIES[place.category]?.label||'Atrakcja')+' • propozycja niezweryfikowana';
+ try{
+  if(typeof navigator.share==='function')await navigator.share({title,text,url});
+  else if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(url);
+  else window.prompt('Skopiuj link do propozycji atrakcji:',url);
+  setAttractionsStatus('Link do propozycji „'+place.name+'” został przygotowany do udostępnienia.','success');
+ }catch(error){
+  if(error&&error.name==='AbortError')return;
+  try{if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(url);else window.prompt('Skopiuj link do propozycji atrakcji:',url);setAttractionsStatus('Link skopiowano do schowka.','success');}
+  catch(_){window.prompt('Skopiuj link do propozycji atrakcji:',url);}
+ }
+}
+function deleteCommunityAttraction(id){
+ const previous=communityAttractions.slice();communityAttractions=communityAttractions.filter(item=>item.id!==id);
+ if(!persistCommunityAttractions()){communityAttractions=previous;return;}renderNearbyAttractions();
+}
+function saveNewCommunityAttraction(event){
+ event.preventDefault();
+ if(!communityAttractionDraftLocation){$('communityAttractionLocationStatus').textContent='Najpierw użyj GPS albo wskaż miejsce na mapie.';return;}
+ const now=Date.now();
+ const place=sanitizeCommunityAttraction({id:makeDriverReportId(),name:$('communityAttractionName').value,category:$('communityAttractionCategory').value,
+  lat:communityAttractionDraftLocation.lat,lng:communityAttractionDraftLocation.lng,description:$('communityAttractionDescription').value,website:$('communityAttractionWebsite').value,createdAt:now});
+ if(!place){$('communityAttractionLocationStatus').textContent='Nie udało się zapisać propozycji. Sprawdź nazwę, opis, lokalizację i adres strony.';return;}
+ communityAttractions.push(place);
+ if(!persistCommunityAttractions()){communityAttractions=communityAttractions.filter(item=>item.id!==place.id);return;}
+ if(!attractionOrigin)attractionOrigin={lat:place.lat,lng:place.lng,label:'Nowo dodana atrakcja'};
+ $('communityAttractionDialog').close();$('nearbyAttractionsPanel').hidden=false;$('openNearbyAttractions').setAttribute('aria-expanded','true');
+ renderNearbyAttractions();setAttractionsStatus('Dodano lokalną propozycję „'+place.name+'”. Jest niezweryfikowana; możesz udostępnić ją linkiem.','success');
+}
+function importSharedCommunityAttractionFromUrl(){
+ const prefix='#szlakownik-attraction=';if(!window.location.hash.startsWith(prefix))return;
+ try{
+  const payload=JSON.parse(decodeURIComponent(window.location.hash.slice(prefix.length)));
+  if(payload.v!==1)throw new Error('Nieobsługiwana wersja udostępnionej propozycji.');
+  const place=sanitizeCommunityAttraction({...payload,shared:true});if(!place)throw new Error('Link zawiera nieprawidłowe dane atrakcji.');
+  if(!communityAttractions.some(item=>item.id===place.id)){communityAttractions.push(place);if(!persistCommunityAttractions())throw new Error('Nie udało się zapisać odebranej propozycji.');}
+  attractionOrigin={lat:place.lat,lng:place.lng,label:'Udostępniona propozycja'};map.setView([place.lat,place.lng],Math.max(map.getZoom(),14));
+  $('nearbyAttractionsPanel').hidden=false;$('openNearbyAttractions').setAttribute('aria-expanded','true');renderNearbyAttractions();
+  setAttractionsStatus('Odebrano propozycję „'+place.name+'”. Miejsce pozostaje niezweryfikowane.','warning');
+ }catch(error){$('mapStatus').textContent='Nie udało się wczytać propozycji atrakcji: '+(error.message||'nieprawidłowe dane')+'.';}
+ try{history.replaceState(null,'',window.location.pathname+window.location.search);}catch(_){}
 }
 function renderOwn(){
  const cards=userRoutes.map((r,i)=>`<article class="card saved-route-card" data-route-card="${i}"><h3>${escapeHtml(r.name||'Trasa bez nazwy')}</h3><span class="pill">${escapeHtml(r.mode||'Piesza')}</span><span class="pill">${r.source==='gpx'?'GPX':'Własna'}</span><p class="muted">${Array.isArray(r.points)?r.points.length:0} punktów • ${r.savedAt?'zapisano '+new Date(r.savedAt).toLocaleDateString('pl-PL'):'zapis lokalny'}</p><div class="row"><button data-show-route="${i}">Pokaż na mapie</button><button class="primary gold" data-navigate-route="${i}">▶ Nawiguj</button><button data-export-route="${i}">Eksportuj GPX</button><button data-delete-route="${i}">Usuń</button></div></article>`).join('');
@@ -979,7 +1190,9 @@ $('appMenu').addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!$('appMenu').hidden&&!e.target.closest('#appMenu')&&!e.target.closest('#menuToggle'))closeMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
 document.addEventListener('click',e=>{
- const p=e.target.closest('[data-place]');if(p){const place=places[Number(p.dataset.place)];if(!place)return;map.setView([place.lat,place.lon],14);attractionLayer.eachLayer(m=>{if(m.getLatLng().lat===place.lat&&m.getLatLng().lng===place.lon)m.openPopup();});}
+ const p=e.target.closest('[data-nearby-place]');if(p)showAttractionOnMap(p.dataset.nearbyPlace);
+ const shareAttraction=e.target.closest('[data-share-attraction]');if(shareAttraction)shareCommunityAttraction(shareAttraction.dataset.shareAttraction);
+ const deleteAttraction=e.target.closest('[data-delete-attraction]');if(deleteAttraction&&confirm('Usunąć tę propozycję z tego urządzenia?'))deleteCommunityAttraction(deleteAttraction.dataset.deleteAttraction);
  const show=e.target.closest('[data-show-route]');if(show)showSavedRoute(Number(show.dataset.showRoute));
  const nav=e.target.closest('[data-navigate-route]');if(nav){showSavedRoute(Number(nav.dataset.navigateRoute));startNavigation();}
  const exp=e.target.closest('[data-export-route]');if(exp)exportSavedRoute(Number(exp.dataset.exportRoute));
@@ -1003,6 +1216,18 @@ $('roadReportPickMap').addEventListener('click',()=>{
 $('roadReportCancel').addEventListener('click',()=>{$('roadReportDialog').close();driverReportMapPickMode=false;});
 $('roadReportForm').addEventListener('submit',saveNewDriverReport);
 $('roadReportsList').addEventListener('click',handleDriverReportListAction);
+$('openNearbyAttractions').addEventListener('click',openNearbyAttractions);
+$('closeNearbyAttractions').addEventListener('click',closeNearbyAttractions);
+$('attractionRadius').addEventListener('change',renderNearbyAttractions);
+$('attractionCategory').addEventListener('change',renderNearbyAttractions);
+$('attractionSearch').addEventListener('input',renderNearbyAttractions);
+$('attractionUseGps').addEventListener('click',requestNearbyAttractionGps);
+$('attractionUseMapCenter').addEventListener('click',useAttractionMapCenter);
+$('addCommunityAttraction').addEventListener('click',openCommunityAttractionDialog);
+$('communityAttractionUseGps').addEventListener('click',requestCommunityAttractionGps);
+$('communityAttractionPickMap').addEventListener('click',()=>{attractionMapPickMode=true;$('communityAttractionDialog').close();$('mapStatus').textContent='Dotknij mapy w miejscu dodawanej atrakcji. Formularz otworzy się ponownie po wskazaniu punktu.';});
+$('communityAttractionCancel').addEventListener('click',()=>{$('communityAttractionDialog').close();attractionMapPickMode=false;});
+$('communityAttractionForm').addEventListener('submit',saveNewCommunityAttraction);
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
 $('showPoland').addEventListener('click',()=>{map.setView(POLAND_VIEW_CENTER,POLAND_VIEW_ZOOM);$('mapStatus').textContent='Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.';});
 map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');rememberWeatherPosition(e.latlng);$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
@@ -1197,6 +1422,13 @@ map.on('click',e=>{
   setDriverReportDraftLocation(e.latlng,'Miejsce wskazane na mapie');
   $('mapStatus').textContent='Wskazano miejsce zdarzenia. Uzupełnij zgłoszenie i zatwierdź.';
   setTimeout(()=>{if(!$('roadReportDialog').open)$('roadReportDialog').showModal();},120);
+  return;
+ }
+ if(attractionMapPickMode){
+  attractionMapPickMode=false;
+  setCommunityAttractionDraftLocation(e.latlng,'Miejsce wskazane na mapie');
+  $('mapStatus').textContent='Wskazano lokalizację atrakcji. Uzupełnij formularz i zatwierdź.';
+  setTimeout(()=>{if(!$('communityAttractionDialog').open)$('communityAttractionDialog').showModal();},120);
   return;
  }
  if(routePickIndex!==null){setPlannerPoint(routePickIndex,e.latlng,`Mapa: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);routePickIndex=null;setPlannerStatus('Punkt ustawiony. Możesz wskazać kolejny lub wyznaczyć trasę.');return;}
@@ -2036,6 +2268,7 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
+ closeNearbyAttractions();
  navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
  setTimeout(()=>map.invalidateSize({pan:false}),120);
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
@@ -2606,6 +2839,8 @@ function deleteSavedRoute(i){const previous=userRoutes.slice();userRoutes.splice
 updateNavigationControls();
 loadDriverReports();
 importSharedDriverReportFromUrl();
+loadCommunityAttractions();
+importSharedCommunityAttractionFromUrl();
 render('home');
 // Instalacja PWA: natywny prompt na zgodnych przeglądarkach, instrukcja na iOS i w pozostałych.
 let deferredInstallPrompt=null;
@@ -2654,7 +2889,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   location.reload();
  });
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=055',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=056',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
