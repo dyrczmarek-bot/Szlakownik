@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.22</title>
+<title>Szlakownik — wersja 0.23</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.22 • pogoda w miejscu i celu trasy • prognoza wymaga internetu</footer>
+<footer>Szlakownik 0.23 • biblioteka tras GPX i własnych • pogoda wymaga internetu</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -253,7 +253,20 @@ function renderHomeRecommendations(){
  $('recommendedCards').innerHTML=places.map((p,i)=>`<article class="card recommend-card"><div class="recommend-top"><span class="pill">${escapeHtml(p.type)}</span><span class="recommend-number">0${i+1}</span></div><h3>${escapeHtml(p.name)}</h3><p class="muted">${escapeHtml(p.description)}</p><button type="button" data-place="${i}">Pokaż na mapie</button><a class="place-source" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.source)} ↗</a></article>`).join('');
 }
 function renderOwn(){
- $('content').innerHTML='<h2>Moje zapisane trasy</h2><p class="muted">Trasy są przechowywane na tym urządzeniu.</p>'+(userRoutes.length?'<div class="cards">'+userRoutes.map((r,i)=>`<div class="card"><h3>${escapeHtml(r.name)}</h3><span class="pill">${escapeHtml(r.mode||'Piesza')}</span><span class="pill">${r.source==='gpx'?'GPX':'Własna'}</span><p class="muted">${r.points.length} punktów • zapis lokalny</p><button data-show-route="${i}">Pokaż na mapie</button> <button class="primary gold" data-navigate-route="${i}">▶ Nawiguj</button> <button data-delete-route="${i}">Usuń</button></div>`).join('')+'</div>':'<p class="muted">Nie masz jeszcze zapisanych tras. Wczytaj plik GPX lub narysuj własną trasę.</p>');
+ const cards=userRoutes.map((r,i)=>`<article class="card saved-route-card" data-route-card="${i}"><h3>${escapeHtml(r.name||'Trasa bez nazwy')}</h3><span class="pill">${escapeHtml(r.mode||'Piesza')}</span><span class="pill">${r.source==='gpx'?'GPX':'Własna'}</span><p class="muted">${Array.isArray(r.points)?r.points.length:0} punktów • ${r.savedAt?'zapisano '+new Date(r.savedAt).toLocaleDateString('pl-PL'):'zapis lokalny'}</p><div class="row"><button data-show-route="${i}">Pokaż na mapie</button><button class="primary gold" data-navigate-route="${i}">▶ Nawiguj</button><button data-export-route="${i}">Eksportuj GPX</button><button data-delete-route="${i}">Usuń</button></div></article>`).join('');
+ $('content').innerHTML='<h2>Biblioteka tras</h2><p class="muted">Wszystkie trasy GPX i własne zapisane na tym urządzeniu. Możesz dodawać kolejne pliki, wyświetlać je na mapie, uruchamiać nawigację i eksportować do GPX.</p><div class="card"><h3>Dodaj trasę GPX</h3><p class="muted">Wybierz plik z telefonu. Po imporcie zostanie zapisany w bibliotece.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Dodaj do biblioteki</button></div><div id="gpxStatus" class="map-status" role="status">Nie wybrano pliku GPX.</div></div><div class="row" style="margin:12px 0"><input id="routeLibrarySearch" type="search" placeholder="Szukaj trasy po nazwie…"><span class="pill">Łącznie: ${userRoutes.length}</span></div>${cards?'<div class="cards" id="routeLibraryCards">'+cards+'</div>':'<p class="muted">Biblioteka jest jeszcze pusta. Dodaj plik GPX albo narysuj i zapisz własną trasę.</p>'}';
+ const search=$('routeLibrarySearch');
+ if(search)search.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase('pl');document.querySelectorAll('[data-route-card]').forEach(card=>{card.hidden=!card.textContent.toLocaleLowerCase('pl').includes(q);});});
+}
+function exportSavedRoute(i){
+ const r=userRoutes[i];if(!r||!Array.isArray(r.points)||r.points.length<2)return;
+ const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+ const points=r.points.filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))&&Math.abs(Number(p.lat))<=90&&Math.abs(Number(p.lng))<=180);
+ if(points.length<2)return;
+ const body=points.map(p=>'<trkpt lat="'+Number(p.lat)+'" lon="'+Number(p.lng)+'"></trkpt>').join('');
+ const xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Szlakownik" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'+esc(r.name||'Trasa Szlakownika')+'</name><trkseg>'+body+'</trkseg></trk></gpx>';
+ const url=URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));
+ const a=document.createElement('a');a.href=url;a.download=(r.name||'szlakownik-trasa').replace(/[^a-z0-9ąćęłńóśźż_-]+/gi,'_')+'.gpx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function openMenu(){const menu=$('appMenu');menu.hidden=false;$('menuToggle').setAttribute('aria-expanded','true');$('menuToggle').setAttribute('aria-label','Zamknij menu');}
 function closeMenu(){const menu=$('appMenu');if(!menu)return;menu.hidden=true;$('menuToggle').setAttribute('aria-expanded','false');$('menuToggle').setAttribute('aria-label','Otwórz menu');}
@@ -269,7 +282,8 @@ document.addEventListener('click',e=>{
  const p=e.target.closest('[data-place]');if(p){const place=places[Number(p.dataset.place)];if(!place)return;map.setView([place.lat,place.lon],14);attractionLayer.eachLayer(m=>{if(m.getLatLng().lat===place.lat&&m.getLatLng().lng===place.lon)m.openPopup();});}
  const show=e.target.closest('[data-show-route]');if(show)showSavedRoute(Number(show.dataset.showRoute));
  const nav=e.target.closest('[data-navigate-route]');if(nav){showSavedRoute(Number(nav.dataset.navigateRoute));startNavigation();}
- const del=e.target.closest('[data-delete-route]');if(del)deleteSavedRoute(Number(del.dataset.deleteRoute));
+ const exp=e.target.closest('[data-export-route]');if(exp)exportSavedRoute(Number(exp.dataset.exportRoute));
+ const del=e.target.closest('[data-delete-route]');if(del&&confirm('Usunąć tę trasę z biblioteki?'))deleteSavedRoute(Number(del.dataset.deleteRoute));
 });
 document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();if(e.target?.id==='showSavedGpx')render('own');});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
@@ -813,7 +827,7 @@ $('saveRoute').onclick=()=>{
 };
 $('clearRoute').onclick=()=>{stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}if(routeLine){map.removeLayer(routeLine);routeLine=null;}routeGeometry=[];weatherDestinationPoint=null;weatherRouteEtaSeconds=0;routeSource='planner';if(!$('weatherPanel').hidden)refreshWeather(true);$('navigationStatus').hidden=true;drawn=[];drawnPins.clearLayers();if(drawLine){map.removeLayer(drawLine);drawLine=null;}drawing=false;finishFreehand();lastDrawPixel=null;plannerPins.clearLayers();$('routeMetrics').textContent='';$('routeSteps').innerHTML='';$('routeStatusDraw').textContent='Wyczyszczono linie tras na mapie.';$('mapStatus').textContent='Linie tras i znaczniki zostały usunięte z mapy.';updateNavigationControls();};
 function showSavedRoute(i){const r=userRoutes[i];if(!r||!Array.isArray(r.points)||r.points.length<2)return;stopNavigation(false);if(navigationMarker){map.removeLayer(navigationMarker);navigationMarker=null;}const coords=r.points.map(p=>[Number(p.lat),Number(p.lng)]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(coords.length<2)return;if(routeLine)map.removeLayer(routeLine);routeGeometry=coords;routeSource='saved';routeGuidance=[];routeProgressIndex=0;nextGuidanceIndex=0;buildRouteDistances();routeLine=L.polyline(coords,{color:r.color||'#315b43',weight:5,opacity:.95}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[24,24]});$('navigationStatus').hidden=false;$('navigationStatus').textContent='Zapisana trasa gotowa. Możesz rozpocząć nawigację GPS.';updateNavigationControls();}
-function deleteSavedRoute(i){userRoutes.splice(i,1);localStorage.setItem('szlakownik_routes',JSON.stringify(userRoutes));renderOwn();}
+function deleteSavedRoute(i){const previous=userRoutes.slice();userRoutes.splice(i,1);try{localStorage.setItem('szlakownik_routes',JSON.stringify(userRoutes));renderOwn();}catch(_){userRoutes=previous;alert('Nie udało się zaktualizować biblioteki tras.');}}
 updateNavigationControls();
 render('home');
 // Instalacja PWA: natywny prompt na zgodnych przeglądarkach, instrukcja na iOS i w pozostałych.
