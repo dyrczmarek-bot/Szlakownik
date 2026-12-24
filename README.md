@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.50**.
+Aktualna wersja: **0.51**.
 
 ### Działające elementy prototypu
 
@@ -29,14 +29,15 @@ Aktualna wersja: **0.50**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Panel odnośników do oficjalnych źródeł informacji drogowych i urządzeń CANARD.
+- Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; nazwy warstw są odczytywane z GetCapabilities, a szczegóły obiektu są pobierane przez GetFeatureInfo, jeżeli usługa udostępnia ten format.
 
 ### Zakres danych — ważne ograniczenia
 
 - Podręczny indeks kilku miejsc z Gór Sowich i okolic jest tylko lokalnym cache'em przyspieszającym wyszukiwanie. Brak wpisu w tym indeksie nie blokuje wyszukania innego miejsca w Polsce — zapytanie trafia do Photona.
 - Rekomendacje atrakcji są obecnie pilotażowym zestawem z Gór Sowich i Dolnego Śląska. Nie jest to jeszcze ogólnopolski katalog atrakcji.
 - Link do krajowej mapy PTTK, Geoportalu i usług Banku Danych o Lasach nie oznacza, że pełna geometria wszystkich szlaków została już zaimportowana do Szlakownika.
-- Panel drogowy otwiera oficjalne mapy źródłowe. Zdarzenia, korki, fotoradary, OPP i RedLight nie są jeszcze automatycznie nanoszone na mapę Szlakownika.
+- Warstwa WMS pokazuje utrudnienia przekazywane przez GDDKiA dla dróg zarządzanych przez tę instytucję. Nie jest to pełna mapa wszystkich dróg lokalnych ani pomiar ruchu w czasie rzeczywistym. Korki i prędkości ruchu wymagają odrębnego dostawcy danych.
+- Fotoradary, OPP i RedLight z CANARD nie są jeszcze nanoszone automatycznie na mapę; nadal prowadzi do nich oficjalny odnośnik.
 - Trasy, GPX, wyszukiwanie, routing, mapy i pogoda wymagają połączenia z internetem. Prototyp nie zapewnia pełnej nawigacji offline.
 - Zapisane trasy są obecnie przechowywane lokalnie na urządzeniu. Nie ma jeszcze kont użytkowników ani synchronizacji serwerowej.
 - Publiczne usługi geokodowania i routingu mogą mieć limity, przerwy lub niepełne dane. Przebieg trasy należy weryfikować w terenie.
@@ -51,7 +52,18 @@ Aktualna wersja: **0.50**.
 - **Bank Danych o Lasach — usługi OGC, w tym warstwy turystyczne**: https://bdl.lasy.gov.pl/portal/uslugi-ogc
 - **CANARD/GITD — urządzenia nadzoru ruchu**: https://canard.gitd.gov.pl/mapa
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
+- **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.51
+
+- Dodano przełączaną warstwę WMS utrudnień GDDKiA na mapie Leaflet.
+- Aplikacja odczytuje nazwy warstw i obsługiwane formaty szczegółów z GetCapabilities. Kliknięcie obiektu próbuje pobrać atrybuty przez GetFeatureInfo.
+- Warstwa ma osobny panel stanu, atrybucję źródła i obsługę błędu usługi.
+- Zwiększono wersję Service Workera i nazwę cache do 0.51.
+- Nie zmieniano kodu geokodowania, routingu pieszo/samochodem/rowerem ani prowadzenia nawigacji.
+
+**Ograniczenia prototypu:** działanie zależy od dostępności publicznej usługi WMS oraz od tego, czy serwer zezwala na zapytania GetCapabilities/GetFeatureInfo z przeglądarki. Jeśli polityka CORS Geoportalu blokuje te zapytania, warstwa nie uruchomi się w tej wersji i potrzebny będzie kontrolowany proxy po stronie backendu. Przed zastosowaniem komercyjnym trzeba potwierdzić warunki ponownego wykorzystania i wymagane oznaczenie źródła.
 
 ## Kierunek rozwoju
 

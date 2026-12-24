@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.50</title>
+<title>Szlakownik — wersja 0.51</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -39,6 +39,11 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .road-source-link:focus-visible,.road-info-details>summary:focus-visible{outline:3px solid #d0a13b;outline-offset:2px}
 .road-info-panel>small{font-size:11px;line-height:1.35;color:#536258;margin-top:-4px}
 .road-info-note{padding:9px 10px;border-left:3px solid #c99a32;background:#faf5e8;color:#55482b;border-radius:5px;font-size:12px;line-height:1.35}
+.road-layer-status{padding:9px 10px;border:1px solid #dfe6dc;border-radius:9px;background:#f7faf6;color:#315b43;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.road-layer-status[data-state="loading"]{background:#fff7e4;border-color:#e8d7a9;color:#6b4c0b}
+.road-layer-status[data-state="error"]{background:#fff0ec;border-color:#edc4b8;color:#842f1e}
+.road-layer-legend{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#58665c;line-height:1.35}
+.road-layer-swatch{flex:0 0 18px;height:7px;margin-top:4px;border-radius:2px;background:#d3a72e;border:1px solid #80651e}
 .road-info-panel>.road-info-attribution{padding-top:5px;border-top:1px solid #e1e6e1;color:#66736a}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}.card{border:1px solid var(--line);border-radius:13px;padding:12px;background:#fff}.recommend-card{display:flex;flex-direction:column;align-items:flex-start;min-height:178px}.recommend-card button{margin-top:auto}.recommend-top{display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:8px}.recommend-number{font-size:12px;color:#a8b0a8;font-weight:700;letter-spacing:1px}.pill{display:inline-block;font-size:11px;padding:4px 8px;border-radius:12px;background:#edf2ed;color:#315b43;margin:2px}
@@ -160,7 +165,9 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     <summary>🚦 Informacje drogowe</summary>
     <div class="road-info-panel">
      <strong>Oficjalne źródła drogowe</strong>
-     <p>Otwórz aktualne mapy urządzeń i utrudnień. Na tym etapie są to zewnętrzne mapy — ich dane nie są jeszcze automatycznie nanoszone na mapę Szlakownika.</p>
+     <p>Warstwa GDDKiA może być wyświetlana bezpośrednio na mapie Szlakownika. Włącz ją przyciskiem pod mapą. Obejmuje utrudnienia na sieci dróg zarządzanych przez GDDKiA.</p>
+     <div id="roadLayerPanelStatus" class="road-layer-status" role="status" aria-live="polite" data-state="info">Warstwa utrudnień jest wyłączona. Dane zostaną pobrane z oficjalnej usługi WMS po jej włączeniu.</div>
+     <div class="road-layer-legend"><span class="road-layer-swatch" aria-hidden="true"></span><span>Oznaczenia utrudnień i ich zasięgu pochodzą z usługi Geoportalu. Szczegóły obiektu pojawią się po kliknięciu, o ile usługa udostępnia GetFeatureInfo.</span></div>
      <a class="road-source-link" href="https://canard.gitd.gov.pl/mapa" target="_blank" rel="noopener noreferrer">📷 CANARD — fotoradary, OPP i RedLight</a>
      <small>Na mapie CANARD wybierzesz pomiar punktowy, odcinkowy i rejestrację przejazdu na czerwonym świetle.</small>
      <a class="road-source-link" href="https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/" target="_blank" rel="noopener noreferrer">🚧 GDDKiA — mapa utrudnień</a>
@@ -172,7 +179,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     </div>
    </details>
   </div>
-  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button></div>
+  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false">🚧 Utrudnienia GDDKiA: wyłączone</button></div>
   <div id="mapStatus" class="map-status" role="status">Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.</div>
  </section>
  <section class="panel" id="homeRecommendations">
@@ -206,7 +213,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.50 • wymuszona aktualizacja PWA</footer>
+<footer>Szlakownik 0.51 • warstwa utrudnień GDDKiA (WMS)</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -268,7 +275,124 @@ const places=[
 const $=id=>document.getElementById(id);
 const POLAND_VIEW_CENTER=[52.05,19.25],POLAND_VIEW_ZOOM=5;
 const map=L.map('map').setView(POLAND_VIEW_CENTER,POLAND_VIEW_ZOOM);
+const roadDisruptionsPane=map.createPane('roadDisruptionsPane');roadDisruptionsPane.style.zIndex='350';
+const ROAD_WMS_URL='https://mapy.geoportal.gov.pl/wss/service/utrudnienia';
+let roadDisruptionsLayer=null,roadLayerVisible=false,roadLayerReady=false,roadLayerLoading=false,roadLayerNames=[],roadLayerTitles=[],roadLayerInfoFormat='',roadLayerErrorShown=false;
 const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
+
+function setRoadLayerStatus(message,state='info'){
+ const panel=$('roadLayerPanelStatus'),button=$('roadLayerToggle');
+ if(panel){panel.textContent=message;panel.dataset.state=state;}
+ if(button){button.setAttribute('aria-pressed',String(roadLayerVisible));button.textContent=roadLayerVisible?'🚧 Utrudnienia GDDKiA: włączone':'🚧 Utrudnienia GDDKiA: wyłączone';}
+}
+function directWmsChildText(node,name){
+ const child=Array.from(node.children||[]).find(item=>String(item.localName||'').toLowerCase()===name.toLowerCase());
+ return child?.textContent?.trim()||'';
+}
+function parseRoadWmsCapabilities(xmlText){
+ const doc=new DOMParser().parseFromString(xmlText,'text/xml');
+ if(doc.querySelector('parsererror')||doc.getElementsByTagNameNS('*','Exception').length||doc.getElementsByTagNameNS('*','ServiceException').length)throw new Error('Geoportal zwrócił nieprawidłowy opis usługi WMS.');
+ const allLayers=Array.from(doc.getElementsByTagNameNS('*','Layer'));
+ const namedLayers=allLayers.map(node=>({node,name:directWmsChildText(node,'Name'),title:directWmsChildText(node,'Title'),hasChildren:Array.from(node.children||[]).some(child=>String(child.localName||'').toLowerCase()==='layer')})).filter(item=>item.name);
+ const leaves=namedLayers.filter(item=>!item.hasChildren);
+ const preferred=leaves.filter(item=>/utrudn|gddkia|zdarzen|road/i.test(item.name+' '+item.title));
+ const selected=preferred.length?preferred:(leaves.length?leaves:namedLayers);
+ const unique=[...new Map(selected.map(item=>[item.name,item])).values()];
+ if(!unique.length)throw new Error('WMS nie udostępnił nazw warstw, których można użyć na mapie.');
+ const getFeatureInfo=Array.from(doc.getElementsByTagNameNS('*','GetFeatureInfo'))[0];
+ const formats=getFeatureInfo?Array.from(getFeatureInfo.getElementsByTagNameNS('*','Format')).map(node=>node.textContent.trim()).filter(Boolean):[];
+ const infoFormat=formats.find(value=>/json/i.test(value))||formats.find(value=>/text\/plain/i.test(value))||formats.find(value=>/text\/html/i.test(value))||'';
+ return {names:unique.map(item=>item.name),titles:unique.map(item=>item.title||item.name),infoFormat};
+}
+async function loadRoadDisruptionsLayer(){
+ const capabilitiesUrl=new URL(ROAD_WMS_URL);
+ capabilitiesUrl.searchParams.set('SERVICE','WMS');
+ capabilitiesUrl.searchParams.set('REQUEST','GetCapabilities');
+ capabilitiesUrl.searchParams.set('VERSION','1.3.0');
+ const response=await fetch(capabilitiesUrl.toString(),{mode:'cors',cache:'no-store'});
+ if(!response.ok)throw new Error('Usługa Geoportalu odpowiedziała kodem HTTP '+response.status+'.');
+ const capabilities=await response.text();
+ const parsed=parseRoadWmsCapabilities(capabilities);
+ roadLayerNames=parsed.names;roadLayerTitles=parsed.titles;roadLayerInfoFormat=parsed.infoFormat;
+ roadDisruptionsLayer=L.tileLayer.wms(ROAD_WMS_URL,{
+  layers:roadLayerNames.join(','),styles:'',format:'image/png',transparent:true,
+  version:'1.3.0',crs:L.CRS.EPSG3857,opacity:.94,pane:'roadDisruptionsPane',
+  attribution:'Dane: GDDKiA / KPD • usługa WMS: Geoportal GUGiK'
+ });
+ roadDisruptionsLayer.on('tileerror',()=>{
+  if(roadLayerErrorShown)return;
+  roadLayerErrorShown=true;
+  setRoadLayerStatus('Warstwa została włączona, ale Geoportal zgłosił błąd pobierania części mapy. Sprawdź połączenie lub otwórz oficjalną mapę GDDKiA.','error');
+ });
+ roadDisruptionsLayer.on('load',()=>{
+  if(!roadLayerErrorShown&&roadLayerVisible)setRoadLayerStatus('Warstwa aktywna. Źródło: GDDKiA przez WMS Geoportalu. Widoczne informacje dotyczą dróg zarządzanych przez GDDKiA.');
+ });
+ roadLayerReady=true;
+}
+async function toggleRoadDisruptionsLayer(){
+ if(roadLayerLoading)return;
+ if(roadLayerVisible){
+  if(roadDisruptionsLayer)map.removeLayer(roadDisruptionsLayer);
+  roadLayerVisible=false;roadLayerErrorShown=false;
+  setRoadLayerStatus('Warstwa utrudnień jest wyłączona.');return;
+ }
+ roadLayerLoading=true;$('roadLayerToggle').disabled=true;
+ setRoadLayerStatus('Łączenie z oficjalną usługą WMS Geoportalu i odczytywanie dostępnych warstw…','loading');
+ try{
+  if(!roadLayerReady)await loadRoadDisruptionsLayer();
+  roadLayerVisible=true;roadLayerErrorShown=false;roadDisruptionsLayer.addTo(map);
+  const title=roadLayerTitles.length?roadLayerTitles.join(', '):'Utrudnienia drogowe GDDKiA';
+  setRoadLayerStatus('Warstwa aktywna: '+title+'. Dane są pobierane bezpośrednio z Geoportalu; zakres obejmuje sieć GDDKiA, nie wszystkie drogi lokalne.');
+ }catch(error){
+  roadLayerVisible=false;
+  const detail=error?.message||'Nieznany błąd połączenia.';
+  setRoadLayerStatus('Nie udało się uruchomić warstwy WMS. '+detail+' Możesz nadal otworzyć oficjalną mapę GDDKiA z odnośnika powyżej.','error');
+ }finally{
+  roadLayerLoading=false;$('roadLayerToggle').disabled=false;
+ }
+}
+function roadFeatureInfoText(raw,format){
+ if(/json/i.test(format)){
+  try{
+   const data=JSON.parse(raw),features=Array.isArray(data.features)?data.features:[];
+   if(!features.length)return '';
+   return features.slice(0,5).map((feature,index)=>{
+    const props=feature.properties||feature.attributes||{};
+    const rows=Object.entries(props).filter(([key,value])=>value!==null&&value!==undefined&&String(value).trim()!=='').map(([key,value])=>key+': '+String(value));
+    return (features.length>1?'Obiekt '+(index+1)+'\n':'')+rows.join('\n');
+   }).join('\n\n');
+  }catch(_){return raw;}
+ }
+ if(/html/i.test(format)){
+  const doc=new DOMParser().parseFromString(raw,'text/html');
+  return (doc.body?.textContent||'').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').trim();
+ }
+ return raw.replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').trim();
+}
+async function showRoadFeatureInfo(latlng){
+ if(!roadLayerVisible||!roadLayerInfoFormat)return;
+ const size=map.getSize(),bounds=map.getBounds();
+ const southWest=L.CRS.EPSG3857.project(bounds.getSouthWest()),northEast=L.CRS.EPSG3857.project(bounds.getNorthEast());
+ const point=map.latLngToContainerPoint(latlng);
+ const queryUrl=new URL(ROAD_WMS_URL);
+ const params={
+  SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',CRS:'EPSG:3857',
+  BBOX:[southWest.x,southWest.y,northEast.x,northEast.y].join(','),
+  WIDTH:Math.max(1,Math.round(size.x)),HEIGHT:Math.max(1,Math.round(size.y)),
+  LAYERS:roadLayerNames.join(','),QUERY_LAYERS:roadLayerNames.join(','),
+  INFO_FORMAT:roadLayerInfoFormat,FEATURE_COUNT:'5',I:Math.round(point.x),J:Math.round(point.y)
+ };
+ Object.entries(params).forEach(([key,value])=>queryUrl.searchParams.set(key,value));
+ try{
+  const response=await fetch(queryUrl.toString(),{mode:'cors',cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const raw=await response.text(),details=roadFeatureInfoText(raw,roadLayerInfoFormat);
+  if(!details){L.popup({maxWidth:340}).setLatLng(latlng).setContent('<b>Brak szczegółów</b><br>W tym miejscu usługa nie zwróciła opisu utrudnienia.').openOn(map);return;}
+  L.popup({maxWidth:360}).setLatLng(latlng).setContent('<div><strong>Informacje GDDKiA</strong><p style="white-space:pre-wrap;margin:7px 0 0">'+escapeHtml(details.slice(0,3000))+'</p><small>Źródło: Geoportal GUGiK / GDDKiA</small></div>').openOn(map);
+ }catch(error){
+  setRoadLayerStatus('Mapa WMS jest włączona, ale nie udało się pobrać szczegółów klikniętego obiektu. '+(error?.message||''),'error');
+ }
+}
 // Esri World Imagery is included as a demonstration layer; confirm licensing before production use.
 const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19});
 const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'Labels and boundaries © Esri',maxZoom:19,opacity:1});
@@ -396,6 +520,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();if(e.target?.id==='showSavedGpx')render('own');});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
+$('roadLayerToggle').addEventListener('click',toggleRoadDisruptionsLayer);
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
 $('showPoland').addEventListener('click',()=>{map.setView(POLAND_VIEW_CENTER,POLAND_VIEW_ZOOM);$('mapStatus').textContent='Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.';});
 map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');rememberWeatherPosition(e.latlng);$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
@@ -585,7 +710,8 @@ $('clearPlanner').onclick=()=>{stopNavigation(false);plannerPoints=[{id:'start',
 map.on('click',e=>{
  // W trybie rysowania punkty zbierają zdarzenia pointermove; klik Leafleta nie może dublować punktów.
  if(drawing)return;
- if(routePickIndex!==null){setPlannerPoint(routePickIndex,e.latlng,`Mapa: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);routePickIndex=null;setPlannerStatus('Punkt ustawiony. Możesz wskazać kolejny lub wyznaczyć trasę.');}
+ if(routePickIndex!==null){setPlannerPoint(routePickIndex,e.latlng,`Mapa: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);routePickIndex=null;setPlannerStatus('Punkt ustawiony. Możesz wskazać kolejny lub wyznaczyć trasę.');return;}
+ if(roadLayerVisible)showRoadFeatureInfo(e.latlng);
 });
 
 // Rysowanie odręczne: natywne Touch Events na telefonach oraz Pointer Events dla myszy/rysika.
@@ -1796,7 +1922,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   location.reload();
  });
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=050',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=051',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
