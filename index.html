@@ -1007,8 +1007,11 @@ function structuredAddressCandidates(query){
  const words=address.street.split(/\s+/).filter(Boolean);
  for(const cityWords of [1,2,3]){
   if(words.length>cityWords){
-   const street=words.slice(0,-cityWords).join(' ')+(address.houseNumber?' '+address.houseNumber:'');
    const city=words.slice(-cityWords).join(' ');
+   // Bez przecinka rozpoznaj miasto tylko wtedy, gdy znamy je w lokalnym indeksie.
+   // Dzięki temu np. „Marii Konopnickiej” pozostaje nazwą ulicy.
+   if(!lookupLocalPlace(city))continue;
+   const street=words.slice(0,-cityWords).join(' ')+(address.houseNumber?' '+address.houseNumber:'');
    add(street,city);
   }
  }
