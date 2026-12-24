@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.53 — poprawa stabilności danych urządzeń na długich trasach
+- Zastąpiono jedno rozległe zapytanie korytarzem podzielonym na mniejsze fragmenty trasy.
+- Dodano fallback na kilka publicznych instancji Overpass.
+- Dodano buforowanie per fragment oraz ostrzeżenie, gdy wyniki są częściowe.
+- Zwiększono Service Worker/cache do 0.53.
+- Routing i nawigacja bez zmian.
+
 ## 0.52 — urządzenia kontroli ruchu na wyznaczonej trasie
 - Po wyznaczeniu trasy samochodowej pobierane są oznaczone obiekty OSM w korytarzu trasy.
 - Dodano oznaczenia fotoradarów, punktów OPP i kamer RedLight.
