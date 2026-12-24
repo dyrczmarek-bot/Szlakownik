@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.60 — poprawa pobierania danych OSM
+- Dodano dodatkowe kategorie i tagi obiektów turystycznych OSM, aby katalog wykrywał szerszy zakres atrakcji.
+- Dodano trzy instancje Overpass i sekwencyjny fallback przy błędach HTTP, CORS i timeoutach.
+- Zwiększono czas na zapytanie do 60 sekund i limit wyniku do 1200 obiektów.
+- Zmieniono deduplikację: odrzuca duplikaty po nazwie i bliskiej lokalizacji lub bardzo bliskie punkty tej samej kategorii, ale nie różne atrakcje w sąsiedztwie.
+- Skrócono cache pustych wyników do 5 minut; poprawne katalogi pozostają buforowane 12 godzin.
+- Status wyników pokazuje liczbę pobranych i dodanych obiektów oraz użyty serwer Overpass.
+- Bez zmian w zdjęciach, nawigacji i routingu.
+
 ## 0.59 — większy katalog i fotografie atrakcji
 - Dodano dynamiczne pobieranie nazwanych atrakcji z OpenStreetMap/Overpass w wybranym promieniu 10/25/50/100 km.
 - Zmiana promienia odświeża katalog; wyniki są sortowane od najbliższych, deduplikowane i buforowane lokalnie przez 12 godzin.
