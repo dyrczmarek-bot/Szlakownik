@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.57**.
+Aktualna wersja: **0.58**.
 
 ### Działające elementy prototypu
 
@@ -59,6 +59,14 @@ Aktualna wersja: **0.57**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.58
+
+- Przeniesiono promień wyszukiwania, kategorię, wyszukiwarkę i wybór punktu odniesienia GPS/środka mapy do zwijanego panelu „Filtry i wyszukiwanie”.
+- W widoku atrakcji domyślnie widoczny jest tylko przycisk filtrów i „Dodaj miejsce”; filtry rozwijają się na żądanie.
+- Przebudowano kartę szczegółową: zdjęcie i tytuł są na górze, a opis zajmuje osobny, pełnoszerokościowy obszar z niezależnym przewijaniem.
+- Zwiększono dostępną przestrzeń karty i proporcje układu dzielonego; wysokość widoku jest obliczana z uwzględnieniem rzeczywistej wysokości nagłówka i reaguje na zmianę rozmiaru ekranu.
+- Nie zmieniano danych atrakcji, geokodowania, routingu ani nawigacji GPS.
 
 ### Informacje o wersji 0.57
 
