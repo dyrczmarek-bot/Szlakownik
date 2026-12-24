@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#123b2d">
-<meta name="description" content="Szlakownik — odkrywaj miejsca, poznawaj historie i ruszaj w drogę.">
+<meta name="description" content="Ogólnopolska mapa turystyczna Szlakownika: odkrywaj miejsca, szlaki i planuj trasy w całej Polsce.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.46</title>
+<title>Szlakownik — wersja 0.47</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -132,7 +132,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
 </header>
 <main>
  <section class="panel" id="mapPanel">
-  <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Odkrywaj miejsca, poznawaj historie i planuj wycieczki.</p>
+  <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Przeglądaj Polskę, odkrywaj miejsca i planuj wycieczki w dowolnym regionie.</p>
   <div id="map" aria-label="Mapa Szlakownika"></div>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
   <div id="navigationWakeIndicator" class="navigation-wake-indicator" role="status" hidden></div>
@@ -172,11 +172,11 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     </div>
    </details>
   </div>
-  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button></div>
-  <div id="mapStatus" class="map-status" role="status">Mapa regionu Gór Sowich i okolic Wałbrzycha.</div>
+  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button></div>
+  <div id="mapStatus" class="map-status" role="status">Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.</div>
  </section>
  <section class="panel" id="homeRecommendations">
-  <h2>Polecamy odkryć</h2><p class="muted">Zabytki, podziemia i miejsca warte odwiedzenia w regionie.</p>
+  <h2>Polecamy odkryć</h2><p class="muted">Pierwszy obszar pilotażowy to Góry Sowie i Dolny Śląsk. Katalog atrakcji będziemy rozszerzać na kolejne regiony Polski.</p>
   <div class="cards" id="recommendedCards"></div>
   <p class="muted" style="margin-bottom:0">Opisy przygotowano na podstawie wskazanych źródeł. Przed wizytą sprawdź aktualne godziny, bilety i zasady zwiedzania na stronie obiektu.</p>
  </section>
@@ -206,7 +206,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.46 • rozpoznawanie numeru przed ulicą</footer>
+<footer>Szlakownik 0.47 • mapa i wyszukiwanie ogólnopolskie</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -266,7 +266,8 @@ const places=[
 {name:'Zamek Książ',lat:50.8428,lon:16.2911,type:'Zabytki',description:'Jeden z największych zamków w Polsce, położony w Wałbrzychu. Trasa zwiedzania przybliża dzieje rodu Hochbergów i wojenne losy obiektu; osobno udostępniona jest podziemna trasa turystyczna.',url:'https://www.ksiaz.walbrzych.pl/',source:'Oficjalna strona Zamku Książ'}
 ];
 const $=id=>document.getElementById(id);
-const map=L.map('map').setView([50.70,16.43],11);
+const POLAND_VIEW_CENTER=[52.05,19.25],POLAND_VIEW_ZOOM=5;
+const map=L.map('map').setView(POLAND_VIEW_CENTER,POLAND_VIEW_ZOOM);
 const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
 // Esri World Imagery is included as a demonstration layer; confirm licensing before production use.
 const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19});
@@ -310,7 +311,7 @@ function render(page='home'){
  $('intro').textContent=(configs[page]||configs.home)[1];
  document.querySelectorAll('#appMenu button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(showHome)renderHomeRecommendations();
- if(page==='walk')$('content').innerHTML='<h2>Oznakowane szlaki piesze PTTK</h2><div class="notice">Kolory: czerwony, niebieski, żółty, zielony i czarny. Kolor oznacza rodzaj oznakowania, a nie poziom trudności. Przebiegi w Szlakowniku dodamy po uzyskaniu i sprawdzeniu danych źródłowych.</div><div class="cards"><div class="card"><h3>Szlaki Dolnego Śląska – PTTK</h3><p class="muted">Oficjalna regionalna platforma prezentuje przebiegi szlaków pieszych, ich kolory, długości i powiązane atrakcje.</p><a class="place-source" href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">Otwórz mapę PTTK Dolnego Śląska ↗</a></div><div class="card"><h3>Wczytaj ślad GPX</h3><p class="muted">Jeśli masz plik GPX szlaku, możesz wyświetlić jego przebieg na mapie Szlakownika. Plik pozostaje na Twoim urządzeniu.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Pokaż GPX na mapie</button></div><div id="gpxStatus" class="map-status" role="status">Nie wczytano jeszcze pliku GPX.</div><button type="button" id="showSavedGpx">Otwórz moje zapisane trasy</button></div><div class="card"><h3>Rejestr Szlakownika</h3><p class="muted">Docelowo: nazwa szlaku, kolor, przebieg na mapie, długość, przewyższenie, czas przejścia i połączenia z atrakcjami.</p><span class="pill">Integracja danych w przygotowaniu</span></div></div>';
+ if(page==='walk')$('content').innerHTML='<h2>Szlaki piesze w Polsce</h2><div class="notice">Szlakownik rozwijamy ogólnopolsko. Kolory szlaków oznaczają rodzaj oznakowania, a nie poziom trudności. Pełny krajowy rejestr i zweryfikowane geometrie szlaków będziemy integrować etapami — nie wszystkie szlaki są jeszcze dostępne bezpośrednio w aplikacji.</div><div class="cards"><div class="card"><h3>Mapa szlaków PTTK – cała Polska</h3><p class="muted">Ogólnopolska platforma prezentuje szlaki turystyczne w podziale na województwa i prowadzi do map regionalnych.</p><a class="place-source" href="https://szlaki.pttk.pl/" target="_blank" rel="noopener noreferrer">Otwórz ogólnopolską mapę PTTK ↗</a></div><div class="card"><h3>Geoportal – kompozycja Turystyka</h3><p class="muted">Państwowe dane przestrzenne dotyczące m.in. zabytków, obszarów chronionych, infrastruktury i zasobów turystycznych.</p><a class="place-source" href="https://mapy.geoportal.gov.pl/" target="_blank" rel="noopener noreferrer">Otwórz Geoportal ↗</a></div><div class="card"><h3>Lasy Państwowe – dane turystyczne</h3><p class="muted">Usługi mapowe BDL obejmują m.in. infrastrukturę turystyczną, ścieżki dydaktyczne i szlaki turystyczne na terenach leśnych.</p><a class="place-source" href="https://bdl.lasy.gov.pl/portal/uslugi-ogc" target="_blank" rel="noopener noreferrer">Zobacz usługi mapowe BDL ↗</a></div><div class="card"><h3>Wczytaj ślad GPX</h3><p class="muted">Możesz wyświetlić własny ślad GPX z dowolnego regionu Polski. Plik pozostaje na Twoim urządzeniu.</p><div class="row"><input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"><select id="gpxColor" aria-label="Kolor śladu"><option value="#d62828">Czerwony</option><option value="#1769c2">Niebieski</option><option value="#e2b51b">Żółty</option><option value="#278447">Zielony</option><option value="#222222">Czarny</option></select><button type="button" id="loadGpx" class="primary">Pokaż GPX na mapie</button></div><div id="gpxStatus" class="map-status" role="status">Nie wczytano jeszcze pliku GPX.</div><button type="button" id="showSavedGpx">Otwórz moje zapisane trasy</button></div><div class="card"><h3>Rejestr szlaków Szlakownika</h3><p class="muted">Docelowo: nazwa, kolor, przebieg, długość, przewyższenie, czas przejścia, nawierzchnia i połączenia z atrakcjami.</p><span class="pill">Ogólnopolska integracja danych w przygotowaniu</span></div></div>';
  if(page==='bike')$('content').innerHTML='<h2>Trasy rowerowe</h2><div class="cards"><div class="card"><h3>Rekreacyjne i rodzinne</h3><p class="muted">Dystans, nawierzchnia, przewyższenie i czas przejazdu.</p></div><div class="card"><h3>MTB i górskie</h3><p class="muted">Profil wysokościowy, trudność techniczna i rodzaj podłoża.</p></div><div class="card"><h3>Szosowe</h3><p class="muted">Długość, typ dróg i natężenie ruchu — jeśli dane będą dostępne.</p></div></div><p class="muted">Baza tras rowerowych zostanie dodana po weryfikacji źródeł i licencji danych.</p>';
  if(page==='own')renderOwn();
  closeMenu();
@@ -395,6 +396,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(e.target?.id==='loadGpx')loadGpxFile();if(e.target?.id==='showSavedGpx')render('own');});
 $('satellite').onclick=()=>{satelliteOn=!satelliteOn;if(satelliteOn){map.removeLayer(streetLayer);satelliteLayer.addTo(map);satelliteLabels.addTo(map);$('satellite').textContent='Widok satelitarny: włączony';}else{map.removeLayer(satelliteLabels);map.removeLayer(satelliteLayer);streetLayer.addTo(map);$('satellite').textContent='Widok satelitarny: wyłączony';}};
 $('locate').onclick=()=>{$('mapStatus').textContent='Pobieram lokalizację urządzenia…';map.locate({setView:true,maxZoom:15});};
+$('showPoland').addEventListener('click',()=>{map.setView(POLAND_VIEW_CENTER,POLAND_VIEW_ZOOM);$('mapStatus').textContent='Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.';});
 map.on('locationfound',e=>{setPlannerPoint(0,e.latlng,'Moja lokalizacja');rememberWeatherPosition(e.latlng);$('mapStatus').textContent='Lokalizacja GPS została ustalona.';setPlannerStatus('Początek trasy ustawiony na podstawie GPS.');});
 map.on('locationerror',()=>{$('mapStatus').textContent='Nie udało się ustalić lokalizacji. Sprawdź zgodę na GPS i połączenie HTTPS.';setPlannerStatus('Nie udało się ustalić lokalizacji. Sprawdź zgodę na GPS i połączenie HTTPS.');});
 
@@ -1245,9 +1247,9 @@ function formatDuration(mins){if(mins<60)return `${mins} min`;const h=Math.floor
 function normalizePlaceText(value){
  return String(value||'').toLocaleLowerCase('pl').replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
-// Lokalny indeks punktów startowych i miejsc znanych z obszaru pierwszego wdrożenia.
-// Współrzędne miast i miejscowości pochodzą z publicznych źródeł geograficznych;
-// punkty atrakcji wykorzystują istniejące współrzędne demonstracyjne aplikacji.
+// Mały podręczny indeks kilku miejsc z pierwszego obszaru pilotażowego.
+// To wyłącznie cache ułatwiający szybkie rozpoznawanie znanych nazw, a nie krajowa baza ani ograniczenie obszaru wyszukiwania.
+// Pozostałe miejscowości i adresy są wyszukiwane przez Photon na podstawie danych OpenStreetMap.
 const localPlaceIndex=[
  {name:'Świdnica',lat:50.84378,lon:16.48859,aliases:['swidnica','swidnica polska','swidnica dolnoslaskie','swidnica wojewodztwo dolnoslaskie']},
  {name:'Wałbrzych',lat:50.7672018855532,lon:16.2826711399833,aliases:['walbrzych','walbrzych polska','walbrzych dolnoslaskie','walbrzych wojewodztwo dolnoslaskie']},
@@ -1259,6 +1261,7 @@ const localPlaceIndex=[
  {name:'Twierdza Srebrna Góra',lat:50.5718,lon:16.6502,aliases:['twierdza srebrna gora','srebrna gora']},
  {name:'Zamek Książ',lat:50.8428,lon:16.2911,aliases:['zamek ksiaz','ksiaz']}
 ];
+// Lokalny cache jest tylko optymalizacją; brak wyniku zawsze prowadzi do ogólnopolskiego geokodera Photon.
 function lookupLocalPlace(query){
  const q=normalizePlaceText(query);
  if(!q)return null;
