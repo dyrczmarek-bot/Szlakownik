@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.48</title>
+<title>Szlakownik — wersja 0.49</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -206,7 +206,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.48 • rozpoznawanie sklejonych adresów</footer>
+<footer>Szlakownik 0.49 • długie trasy rowerowe</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -279,6 +279,7 @@ places.forEach(p=>L.marker([p.lat,p.lon]).bindPopup(`<b>${escapeHtml(p.name)}</b
 let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',routeLine=null,routeGeometry=[],routePickIndex=null,routeOptions=[],routeAlternativeLines=[],selectedRouteOptionIndex=0;
 let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
+let lastLongBicycleSegmentCount=0;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
 let navigationWakeLock=null,navigationWakeLockPending=false;
 let navigationBrowseMode=false,navigationProgrammaticMapChange=false;
@@ -786,6 +787,7 @@ async function calculateRoute(){
   if(resolved.length===2)payload.alternates=2;
   let data=null;
   lastLongPedestrianSegmentCount=0;
+  lastLongBicycleSegmentCount=0;
   if(costing==='pedestrian'){
    const walkPoints=buildPedestrianRoutingPoints(resolved,50000);
    if(walkPoints.length>2){
@@ -805,6 +807,41 @@ async function calculateRoute(){
        {lat:target.lat,lon:target.lng,type:'break',radius:target.synthetic?250:35}
       ],
       costing:'pedestrian',units:'kilometers',language:'pl-PL'
+     };
+     const segmentData=await requestValhallaTrip(segmentPayload,label);
+     const segmentGeometry=decodeTripGeometry(segmentData.trip);
+     if(segmentGeometry.length<2)throw new Error(label+': serwer zwrócił niepoprawną geometrię.');
+     mergedLegs.push(...segmentData.trip.legs);
+     totalLength+=Number(segmentData.trip.summary?.length)||0;
+     totalTime+=Number(segmentData.trip.summary?.time)||0;
+     previousRouteEnd=segmentGeometry[segmentGeometry.length-1];
+     if(i+1<segmentCount)await new Promise(resolve=>setTimeout(resolve,250));
+    }
+    data={trip:{legs:mergedLegs,summary:{length:totalLength,time:totalTime}}};
+   }else{
+    data=await requestValhallaTrip(payload);
+   }
+  }else if(costing==='bicycle'){
+   // Publiczny serwer Valhalla ma limit długości pojedynczego zapytania.
+   // Długie przejazdy rowerowe dzielimy na krótkie odcinki i łączymy w jedną trasę.
+   const bikePoints=buildPedestrianRoutingPoints(resolved,35000);
+   if(bikePoints.length>2){
+    const segmentCount=bikePoints.length-1;
+    if(segmentCount>24)throw new Error('Ta trasa rowerowa jest bardzo długa. Podziel ją na krótsze etapy, dodając punkty pośrednie.');
+    lastLongBicycleSegmentCount=segmentCount;
+    const mergedLegs=[];
+    let totalLength=0,totalTime=0,previousRouteEnd=null;
+    for(let i=0;i<segmentCount;i++){
+     const target=bikePoints[i+1];
+     const segmentStart=previousRouteEnd?{lat:previousRouteEnd[0],lng:previousRouteEnd[1],synthetic:true}:bikePoints[i];
+     const label='Odcinek rowerowy '+(i+1)+' z '+segmentCount;
+     setPlannerStatus('Długa trasa rowerowa — wyznaczam '+label+'.');
+     const segmentPayload={
+      locations:[
+       {lat:segmentStart.lat,lon:segmentStart.lng,type:'break',radius:segmentStart.synthetic?250:35},
+       {lat:target.lat,lon:target.lng,type:'break',radius:target.synthetic?250:35}
+      ],
+      costing:'bicycle',units:'kilometers',language:'pl-PL'
      };
      const segmentData=await requestValhallaTrip(segmentPayload,label);
      const segmentGeometry=decodeTripGeometry(segmentData.trip);
@@ -841,6 +878,8 @@ async function calculateRoute(){
    setPlannerStatus('Znaleziono '+routeOptions.length+' przebiegi. Wybierz wygodniejszy wariant na liście, a potem rozpocznij nawigację GPS.');
   }else if(lastLongPedestrianSegmentCount>1){
    setPlannerStatus('Długa trasa piesza została złożona z '+lastLongPedestrianSegmentCount+' odcinków. Linia na mapie i nawigacja GPS obejmują całą trasę. Warianty alternatywne nie są dostępne dla takiego podziału.');
+  }else if(lastLongBicycleSegmentCount>1){
+   setPlannerStatus('Długa trasa rowerowa została złożona z '+lastLongBicycleSegmentCount+' odcinków. Linia na mapie i nawigacja GPS obejmują całą trasę. Warianty alternatywne nie są dostępne dla takiego podziału.');
   }
  }catch(err){
   const message=err&&err.message?err.message:String(err||'Nieznany błąd');
@@ -934,9 +973,11 @@ function renderRouteAlternatives(){
  if(!panel)return;
  if(routeOptions.length<=1){
   panel.hidden=false;
-  panel.innerHTML=lastLongPedestrianSegmentCount>1
-   ?'<div class="muted">Długi marsz wyznaczono jako '+lastLongPedestrianSegmentCount+' połączonych odcinków. Trasa i nawigacja obejmują całość; alternatywy nie są dostępne dla takiego podziału.</div>'
-   :plannerPoints.length>2
+  panel.innerHTML=lastLongBicycleSegmentCount>1
+   ?'<div class="muted">Długi przejazd rowerowy wyznaczono jako '+lastLongBicycleSegmentCount+' połączonych odcinków. Trasa i nawigacja obejmują całość; alternatywy nie są dostępne dla takiego podziału.</div>'
+   :lastLongPedestrianSegmentCount>1
+    ?'<div class="muted">Długi marsz wyznaczono jako '+lastLongPedestrianSegmentCount+' połączonych odcinków. Trasa i nawigacja obejmują całość; alternatywy nie są dostępne dla takiego podziału.</div>'
+    :plannerPoints.length>2
     ?'<div class="muted">Warianty alternatywne są dostępne dla trasy A–B bez punktów pośrednich. Usuń punkty pośrednie, aby poprosić o alternatywy.</div>'
     :'<div class="muted">Silnik tras zwrócił jeden przebieg. Dla tej pary punktów nie udostępnił innego wariantu.</div>';
   return;
