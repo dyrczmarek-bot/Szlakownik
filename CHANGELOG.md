@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.59 — większy katalog i fotografie atrakcji
+- Dodano dynamiczne pobieranie nazwanych atrakcji z OpenStreetMap/Overpass w wybranym promieniu 10/25/50/100 km.
+- Zmiana promienia odświeża katalog; wyniki są sortowane od najbliższych, deduplikowane i buforowane lokalnie przez 12 godzin.
+- Zapytanie wysyła do Overpass zaokrąglone współrzędne punktu odniesienia (około 100 m), o czym informuje panel.
+- Dodano fotografie pilotażowych miejsc z konkretnych plików Wikimedia Commons oraz wyszukiwanie zdjęć z OSM/Commons dla nowych atrakcji.
+- Wyświetlane są wyłącznie zdjęcia, dla których Commons zwrócił rozpoznaną otwartą licencję; karta pokazuje autora, link do źródła i licencję.
+- Zamiast ikony kategorii karta pokazuje fotografię albo komunikat o braku fotografii z dozwoloną licencją.
+- Dodano atrybucję danych OpenStreetMap (ODbL). Routing i nawigacja bez zmian.
+
 ## 0.58 — poprawa panelu i przewijania atrakcji
 - Schowano promień, kategorię, wyszukiwarkę i przyciski lokalizacji pod rozwijanym przyciskiem „Filtry i wyszukiwanie”.
 - Powiększono kartę szczegółową; opis jest pełnoszerokościowy i przewijany niezależnie od reszty ekranu.

@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.58**.
+Aktualna wersja: **0.59**.
 
 ### Działające elementy prototypu
 
@@ -29,8 +29,9 @@ Aktualna wersja: **0.58**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
-- Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa obsługuje zdjęcie z atrybucją i przewijany opis.
+- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Katalog pobiera dodatkowe obiekty turystyczne z OpenStreetMap dla wybranego promienia; wyniki są buforowane lokalnie. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
+- Katalog atrakcji pobiera również nazwane obiekty turystyczne z OpenStreetMap/Overpass w wybranym promieniu. Dane są licencjonowane jako ODbL; atrybucja i link do warunków licencji są widoczne w panelu. Wyszukiwanie przekazuje publicznemu serwerowi Overpass zaokrąglony punkt odniesienia (około 100 m) i promień, a wynik jest buforowany lokalnie przez 12 godzin.
+- Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa pobiera fotografię z Wikimedia Commons, jeśli znajdzie dopasowany plik z dozwoloną licencją; autor i licencja są wyświetlane przy zdjęciu. Długi opis przewija się niezależnie.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
 
@@ -59,6 +60,17 @@ Aktualna wersja: **0.58**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.59
+
+- Rozszerzono katalog atrakcji o dynamiczne wyszukiwanie obiektów turystycznych w OpenStreetMap (Overpass) w aktualnym promieniu 10/25/50/100 km.
+- Zwiększenie promienia powoduje nowe zapytanie do katalogu OSM; wyniki są sortowane według odległości, deduplikowane względem atrakcji pilotażowych i zapisywane lokalnie na 12 godzin.
+- Zapytanie używa zaokrąglonych współrzędnych punktu odniesienia (około 100 m). Interfejs informuje o przekazaniu punktu i promienia do publicznego serwera Overpass.
+- Dla sześciu atrakcji pilotażowych wskazano konkretne pliki fotograficzne z Wikimedia Commons. Dla nowych obiektów system korzysta z tagu wikimedia_commons w OSM lub wyszukuje pasującą fotografię.
+- Zdjęcie jest wyświetlane tylko wtedy, gdy Commons zwraca dozwoloną otwartą licencję (m.in. CC BY, CC BY-SA, CC0, domena publiczna, GFDL). Autor i licencja są pokazywani przy fotografii.
+- W karcie atrakcji nie ma już ikony kategorii w miejscu fotografii; brak dopasowanej fotografii jest jasno oznaczany tekstem.
+- Dodano widoczną atrybucję OpenStreetMap (ODbL) i informację o ograniczeniach kompletności danych.
+- Nie zmieniano routingu, geokodowania ani nawigacji GPS.
 
 ### Informacje o wersji 0.58
 
