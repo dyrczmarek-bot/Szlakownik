@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.47</title>
+<title>Szlakownik — wersja 0.48</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -206,7 +206,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.47 • mapa i wyszukiwanie ogólnopolskie</footer>
+<footer>Szlakownik 0.48 • rozpoznawanie sklejonych adresów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1361,6 +1361,40 @@ function isVillageFeature(feature){
  const value=String(properties.osm_value||'').toLowerCase();
  return key==='place'&&['village','hamlet','isolated_dwelling'].includes(value);
 }
+function buildJoinedAddressCandidates(query){
+ const raw=String(query||'').trim();
+ if(!raw||/[\s,;]/.test(raw))return {candidates:[],shouldBlock:false,houseNumber:''};
+ const numberMatches=[...raw.matchAll(/\d+(?:\/\d+)?/g)];
+ if(numberMatches.length!==1)return {candidates:[],shouldBlock:false,houseNumber:''};
+ const match=numberMatches[0],houseNumber=match[0];
+ const left=raw.slice(0,match.index),right=raw.slice(match.index+houseNumber.length);
+ const candidates=[],seen=new Set();
+ const add=(city,street,orientation)=>{
+  city=String(city||'').trim().replace(/^[\s.,;:_-]+|[\s.,;:_-]+$/g,'');
+  street=String(street||'').trim().replace(/^[\s.,;:_-]+|[\s.,;:_-]+$/g,'');
+  const normalizedCity=normalizePlaceText(city),normalizedStreet=normalizePlaceText(street);
+  if(normalizedCity.length<3||normalizedStreet.length<3)return;
+  if(!/^[\p{L}\s.'’-]+$/u.test(city)||!/^[\p{L}\s.'’-]+$/u.test(street))return;
+  const key=normalizedCity+'|'+normalizedStreet+'|'+normalizeHouseNumber(houseNumber);
+  if(seen.has(key))return;
+  seen.add(key);candidates.push({city,street,houseNumber,orientation,key});
+ };
+ const addSuffix=(part,joinBefore,orientation)=>{
+  const maxCityLength=Math.min(18,part.length+joinBefore.length-3);
+  for(let length=3;length<=maxCityLength;length++)add(part.slice(-length),joinBefore+part.slice(0,-length),orientation);
+ };
+ const addPrefix=(part,joinAfter,orientation)=>{
+  const maxCityLength=Math.min(18,part.length+joinAfter.length-3);
+  for(let length=3;length<=maxCityLength;length++)add(part.slice(0,length),part.slice(length)+joinAfter,orientation);
+ };
+ // Typowe warianty: 2DługaRewal, Rewal2Długa, DługaRewal2, Długa2Rewal.
+ addSuffix(right,left,'street-city-after-number');
+ addPrefix(left,right,'city-street-before-number');
+ addSuffix(left,right,'street-city-before-number');
+ addPrefix(right,left,'city-street-after-number');
+ return {candidates,shouldBlock:candidates.length>0,houseNumber};
+}
+
 function structuredAddressCandidates(query){
  const raw=String(query||'').trim();
  if(!raw)return [];
@@ -1435,12 +1469,62 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  if(local){geocodeCache.set(cacheKey,local);return local;}
  let features=[],rankingAnchor=anchor;
  const addressCandidates=structuredAddressCandidates(query);
+ const joinedAddress=buildJoinedAddressCandidates(query);
+ const compactAddressProbe=joinedAddress.shouldBlock;
+ let usedJoinedLocality=false;
  const ruralAddress=parseRuralHouseAddress(query);
  let requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||(ruralAddress?{street:ruralAddress.village,houseNumber:ruralAddress.houseNumber}:splitStreetHouseNumber(query.split(',')[0].trim()));
  let usedVillageFallback=false;
- const hasCityCandidates=addressCandidates.some(candidate=>candidate.city);
+ let hasCityCandidates=addressCandidates.some(candidate=>candidate.city);
  let selectedAddressCandidate=null;
- for(const candidate of addressCandidates){
+ if(compactAddressProbe){
+  for(const candidate of joinedAddress.candidates){
+   let cityCenter=lookupLocalPlace(candidate.city);
+   if(!cityCenter){
+    const cityResults=await requestPhoton(candidate.city,null,6);
+    const exactCity=cityResults.find(feature=>isNamedLocalityFeature(feature,candidate.city));
+    if(!exactCity)continue;
+    const coordinates=exactCity.geometry.coordinates;
+    cityCenter=L.latLng(Number(coordinates[1]),Number(coordinates[0]));
+   }
+   const addressText=candidate.street+' '+candidate.houseNumber+', '+candidate.city;
+   let addressFeatures=await requestPhoton(addressText,cityCenter,16);
+   if(!addressFeatures.length)continue;
+   const localityFieldsPresent=addressFeatures.some(feature=>{
+    const properties=feature.properties||{};
+    return !!(properties.city||properties.locality);
+   });
+   if(localityFieldsPresent){
+    const wanted=normalizePlaceText(candidate.city);
+    addressFeatures=addressFeatures.filter(feature=>{
+     const properties=feature.properties||{};
+     return [properties.city,properties.locality].some(value=>normalizePlaceText(value||'')===wanted);
+    });
+   }
+   const wantedHouse=normalizeHouseNumber(candidate.houseNumber);
+   const exactHouseMatches=addressFeatures.filter(feature=>{
+    const properties=feature.properties||{};
+    return normalizeHouseNumber(properties.housenumber||properties.house_number)===wantedHouse;
+   });
+   const wantedStreet=normalizePlaceText(candidate.street);
+   const exactAddressMatches=exactHouseMatches.filter(feature=>{
+    const properties=feature.properties||{};
+    const returnedStreet=normalizePlaceText(properties.street||'');
+    const returnedName=normalizePlaceText(properties.name||'');
+    const expectedFull=normalizePlaceText(candidate.street+' '+candidate.houseNumber);
+    return returnedStreet?returnedStreet===wantedStreet:(returnedName===wantedStreet||returnedName===expectedFull);
+   });
+   if(!exactAddressMatches.length)continue;
+   features=exactAddressMatches;
+   rankingAnchor=cityCenter;
+   requestedHouse={street:candidate.street,houseNumber:candidate.houseNumber};
+   selectedAddressCandidate={street:candidate.street+' '+candidate.houseNumber,city:candidate.city};
+   hasCityCandidates=true;
+   usedJoinedLocality=true;
+   break;
+  }
+ }
+ for(const candidate of (features.length||compactAddressProbe?[]:addressCandidates)){
   let cityCenter=null;
   if(candidate.city){
    cityCenter=lookupLocalPlace(candidate.city);
@@ -1497,7 +1581,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
    break;
   }
  }
- if(!features.length&&!hasCityCandidates){
+ if(!features.length&&!hasCityCandidates&&!compactAddressProbe){
   // Numery zapisane przed nazwą ulicy normalizujemy przed zapytaniem do geokodera.
   const cleanedQuery=requestedHouse.houseNumber
    ?(requestedHouse.street+' '+requestedHouse.houseNumber)
@@ -1507,7 +1591,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   if(!features.length&&!/\b(polska|poland)\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
  }
  const requestedHouseNumber=requestedHouse.houseNumber;
-  let usedNamedLocality=false;
+  let usedNamedLocality=usedJoinedLocality;
   if(!requestedHouseNumber&&!query.includes(',')&&!/^\\s*(?:ulica|ul)\\.?\\s+/i.test(query)){
    let localityMatches=features.filter(feature=>isNamedLocalityFeature(feature,query));
    if(!localityMatches.length){
@@ -1532,7 +1616,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   });
   if(villageMatches.length){features=villageMatches;rankingAnchor=anchor;usedVillageFallback=true;}
  }
- if(!features.length)throw new Error(hasCityCandidates?'Nie znaleziono dokładnego adresu „'+query+'” w podanej miejscowości. Sprawdź nazwę ulicy i numer domu.':'Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz miejscowość albo wskaż punkt na mapie.');
+ if(!features.length)throw new Error(compactAddressProbe?'Nie udało się jednoznacznie rozpoznać sklejonego adresu „'+query+'”. Nie wybieram przypadkowego budynku. Spróbuj np. „2 Długa Rewal” albo „Rewal Długa 2”.':hasCityCandidates?'Nie znaleziono dokładnego adresu „'+query+'” w podanej miejscowości. Sprawdź nazwę ulicy i numer domu.':'Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz nazwę miejscowości albo wskaż punkt na mapie.');
  const searchTextForScoring=usedVillageFallback?ruralAddress.village:
   requestedHouseNumber
    ?[selectedAddressCandidate&&selectedAddressCandidate.city,requestedHouse.street,requestedHouseNumber].filter(Boolean).join(' ')
