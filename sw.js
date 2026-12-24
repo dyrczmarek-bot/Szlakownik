@@ -1,5 +1,5 @@
-/* Szlakownik PWA — wersja 0.51 */
-const APP_VERSION = '0.51';
+/* Szlakownik PWA — wersja 0.52 */
+const APP_VERSION = '0.52';
 const CACHE_NAME = `szlakownik-${APP_VERSION}`;
 const APP_SHELL = [
   './index.html',

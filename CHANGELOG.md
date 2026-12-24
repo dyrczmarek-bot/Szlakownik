@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.52 — urządzenia kontroli ruchu na wyznaczonej trasie
+- Po wyznaczeniu trasy samochodowej pobierane są oznaczone obiekty OSM w korytarzu trasy.
+- Dodano oznaczenia fotoradarów, punktów OPP i kamer RedLight.
+- Relacje OPP są rysowane jako odcinki; markery są dopasowywane do geometrii wybranego wariantu.
+- Dodano listę urządzeń posortowaną według odległości od początku trasy.
+- Dodano tymczasowy cache odpowiedzi Overpass i obsługę dwóch publicznych endpointów.
+- Zachowano oficjalny link do CANARD i wyraźne oznaczenie niekompletności danych społecznościowych.
+- Bez zmian w logice geokodowania, routingu pieszo/samochodem/rowerem i nawigacji GPS.
+
 ## 0.51 — warstwa utrudnień GDDKiA
 - Dodano przełączaną warstwę WMS Geoportalu na mapie.
 - Warstwy i format informacji o obiekcie są wykrywane z GetCapabilities.
