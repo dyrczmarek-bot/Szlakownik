@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.54**.
+Aktualna wersja: **0.54.1**.
 
 ### Działające elementy prototypu
 
@@ -56,6 +56,14 @@ Aktualna wersja: **0.54**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.54.1
+
+- Dodano widoczny komunikat pod przyciskiem „Utrudnienia GDDKiA”, niezależny od zwijanego panelu „Informacje drogowe”.
+- Przycisk zmienia napis na „Łączenie z Geoportalem…” w czasie pobierania i przywraca właściwy stan po sukcesie lub błędzie.
+- Błędy połączenia i timeout są pokazywane bezpośrednio pod przyciskiem.
+- Dodano stan dostępności ARIA przycisku (aria-busy).
+- Poprawka diagnostyczna interfejsu; bez zmian w logice WMS, GetFeatureInfo, routingu i nawigacji.
 
 ### Informacje o wersji 0.54
 

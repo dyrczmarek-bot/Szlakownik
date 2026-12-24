@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.54.1 — widoczne komunikaty warstwy GDDKiA
+- Dodano status warstwy bezpośrednio pod przyciskiem, również gdy zwijany panel „Informacje drogowe” jest zamknięty.
+- Podczas łączenia przycisk pokazuje stan ładowania; po błędzie wyświetlany jest czytelny komunikat i przycisk wraca do normalnego stanu.
+- Rozróżniono timeout od pozostałych błędów połączenia.
+- Zwiększono wersję Service Workera/cache.
+- Bez zmian w logice WMS, tras i nawigacji.
+
 ## 0.54 — remonty i utrudnienia GDDKiA na trasie
 - Dodano automatyczne próbkowanie geometrii wybranej trasy samochodowej przez GetFeatureInfo oficjalnej usługi WMS.
 - Wyniki prezentowane są na mapie i na liście wraz z kilometrażem od początku trasy.

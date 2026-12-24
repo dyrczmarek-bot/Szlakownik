@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.54</title>
+<title>Szlakownik — wersja 0.54.1</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -42,6 +42,8 @@ button,select{font:inherit}button{border:0;border-radius:20px;padding:10px 14px;
 .road-layer-status{padding:9px 10px;border:1px solid #dfe6dc;border-radius:9px;background:#f7faf6;color:#315b43;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .road-layer-status[data-state="loading"]{background:#fff7e4;border-color:#e8d7a9;color:#6b4c0b}
 .road-layer-status[data-state="error"]{background:#fff0ec;border-color:#edc4b8;color:#842f1e}
+#roadLayerButtonStatus{margin:8px 0 0}
+#roadLayerButtonStatus[hidden]{display:none!important}
 .road-layer-legend{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#58665c;line-height:1.35}
 .road-layer-swatch{flex:0 0 18px;height:7px;margin-top:4px;border-radius:2px;background:#d3a72e;border:1px solid #80651e}
 .route-enforcement-panel{margin-top:10px;padding:11px 12px;border:1px solid #dfe6dc;border-radius:12px;background:#f8faf7;color:#23372b;font-size:13px;line-height:1.4}
@@ -206,7 +208,8 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
     </div>
    </details>
   </div>
-  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false">🚧 Utrudnienia GDDKiA: wyłączone</button></div>
+  <div class="map-tools"><button class="primary" id="locate" type="button">◎ Pokaż moją lokalizację</button><button id="showPoland" type="button">▦ Cała Polska</button><button id="satellite" type="button">Widok satelitarny: wyłączony</button><button id="roadLayerToggle" type="button" aria-pressed="false" aria-busy="false">🚧 Utrudnienia GDDKiA: wyłączone</button></div>
+  <div id="roadLayerButtonStatus" class="road-layer-status" role="status" aria-live="polite" data-state="info" hidden></div>
   <div id="mapStatus" class="map-status" role="status">Widok ogólnopolski. Przybliż wybrany region lub pokaż swoją lokalizację.</div>
  </section>
  <section class="panel" id="homeRecommendations">
@@ -316,9 +319,20 @@ let roadDisruptionsLayer=null,roadLayerVisible=false,roadLayerReady=false,roadLa
 const streetLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
 
 function setRoadLayerStatus(message,state='info'){
- const panel=$('roadLayerPanelStatus'),button=$('roadLayerToggle');
+ const panel=$('roadLayerPanelStatus'),visibleStatus=$('roadLayerButtonStatus'),button=$('roadLayerToggle');
  if(panel){panel.textContent=message;panel.dataset.state=state;}
- if(button){button.setAttribute('aria-pressed',String(roadLayerVisible));button.textContent=roadLayerVisible?'🚧 Utrudnienia GDDKiA: włączone':'🚧 Utrudnienia GDDKiA: wyłączone';}
+ if(visibleStatus){
+  visibleStatus.textContent=message;
+  visibleStatus.dataset.state=state;
+  visibleStatus.hidden=false;
+ }
+ if(button){
+  button.setAttribute('aria-pressed',String(roadLayerVisible));
+  button.setAttribute('aria-busy',String(roadLayerLoading));
+  button.textContent=roadLayerLoading
+   ?'⏳ Łączenie z Geoportalem…'
+   :roadLayerVisible?'🚧 Utrudnienia GDDKiA: włączone':'🚧 Utrudnienia GDDKiA: wyłączone';
+ }
 }
 function directWmsChildText(node,name){
  const child=Array.from(node.children||[]).find(item=>String(item.localName||'').toLowerCase()===name.toLowerCase());
@@ -380,10 +394,16 @@ async function toggleRoadDisruptionsLayer(){
   setRoadLayerStatus('Warstwa aktywna: '+title+'. Dane są pobierane bezpośrednio z Geoportalu; zakres obejmuje sieć GDDKiA, nie wszystkie drogi lokalne.');
  }catch(error){
   roadLayerVisible=false;
-  const detail=error?.message||'Nieznany błąd połączenia.';
-  setRoadLayerStatus('Nie udało się uruchomić warstwy WMS. '+detail+' Możesz nadal otworzyć oficjalną mapę GDDKiA z odnośnika powyżej.','error');
+  const detail=error?.name==='AbortError'
+   ?'Przekroczono czas oczekiwania na odpowiedź Geoportalu.'
+   :error?.message||'Nieznany błąd połączenia.';
+  setRoadLayerStatus('Nie udało się uruchomić warstwy WMS. '+detail+' Sprawdź połączenie z Geoportalem lub otwórz oficjalną mapę GDDKiA.','error');
  }finally{
-  roadLayerLoading=false;$('roadLayerToggle').disabled=false;
+  roadLayerLoading=false;
+  const button=$('roadLayerToggle');
+  if(button)button.disabled=false;
+  if(button)button.setAttribute('aria-busy','false');
+  if(button)button.textContent=roadLayerVisible?'🚧 Utrudnienia GDDKiA: włączone':'🚧 Utrudnienia GDDKiA: wyłączone';
  }
 }
 function roadFeatureInfoText(raw,format){
@@ -2354,7 +2374,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   location.reload();
  });
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=054',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=0541',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
