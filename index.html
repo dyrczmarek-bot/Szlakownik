@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.27</title>
+<title>Szlakownik — wersja 0.28</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -124,8 +124,8 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="planner">
    <h2>Wyznacz trasę punkt–punkt</h2><p class="muted">Ustaw początek i cel, dodaj punkty pośrednie i wybierz sposób podróży.</p>
    <div id="plannerPoints"></div>
-   <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button" onclick="calculateRoute()">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
-   <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="auto">Samochodem</option><option value="pedestrian">Pieszo</option><option value="bicycle">Rowerem</option></select></div>
+   <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
+   <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="pedestrian" selected>Pieszo</option><option value="auto">Samochodem</option><option value="bicycle">Rowerem</option></select></div>
    <div id="routeStatus" role="status">Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div class="route-actions"><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button><button id="voiceToggle" type="button">🔊 Włącz głos</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
   </div>
  </section>
@@ -146,7 +146,51 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.27 • biblioteka tras GPX i własnych • pogoda wymaga internetu</footer>
+<footer>Szlakownik 0.28 • pieszy tryb domyślny • diagnostyka planowania tras</footer>
+<script>
+(function(){
+  var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
+  function showStatus(message){
+    var status = document.getElementById("routeStatus");
+    if(status) status.textContent = message;
+  }
+  window.addEventListener("error", function(event){
+    var message = event.message || "Nieznany błąd JavaScript";
+    if(event.lineno) message += " (linia " + event.lineno + ")";
+    diagnosticState.lastError = message;
+    showStatus("Diagnostyka 0.28 — błąd JavaScript: " + message);
+  });
+  window.addEventListener("unhandledrejection", function(event){
+    var reason = event.reason;
+    var message = reason && reason.message ? reason.message : String(reason || "Nieznany błąd asynchroniczny");
+    diagnosticState.lastError = message;
+    showStatus("Diagnostyka 0.28 — błąd operacji: " + message);
+  });
+  document.addEventListener("click", function(event){
+    var target = event.target;
+    var button = target && target.closest ? target.closest("#calculateRoute") : null;
+    if(!button) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    diagnosticState.clicks++;
+    showStatus("Diagnostyka 0.28 — kliknięcie odebrane. Sprawdzam uruchomienie planera…");
+    if(typeof window.calculateRoute === "function"){
+      try{
+        window.calculateRoute();
+      }catch(error){
+        var message = error && error.message ? error.message : String(error);
+        diagnosticState.lastError = message;
+        showStatus("Diagnostyka 0.28 — funkcja planowania zgłosiła błąd: " + message);
+        button.disabled = false;
+        button.textContent = "Wyznacz trasę";
+      }
+    }else{
+      var detail = diagnosticState.lastError ? " Ostatni błąd: " + diagnosticState.lastError : "";
+      showStatus("Diagnostyka 0.28 — kliknięcie działa, ale główny skrypt nie udostępnił funkcji wyznaczania trasy." + detail);
+    }
+  }, true);
+})();
+</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
@@ -592,6 +636,7 @@ async function calculateRoute(){
  }catch(err){setPlannerStatus(err.message||'Nie udało się wyznaczyć trasy.');}
  finally{if(btn){btn.disabled=false;btn.textContent='Wyznacz trasę';}}
 }
+window.calculateRoute=calculateRoute;
 function buildRouteDistances(){
  routeCumulativeMeters=[0];
  for(let i=1;i<routeGeometry.length;i++){
