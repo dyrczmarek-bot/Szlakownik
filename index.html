@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.35</title>
+<title>Szlakownik — wersja 0.36</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.35 • adresy wiejskie i orientacyjny punkt miejscowości</footer>
+<footer>Szlakownik 0.36 • wyszukiwanie odległych miejscowości</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1056,6 +1056,15 @@ function parseRuralHouseAddress(query){
  }
  return parseNumberedPart(raw);
 }
+function isNamedLocalityFeature(feature,query){
+ const properties=feature&&feature.properties||{};
+ const key=String(properties.osm_key||'').toLowerCase();
+ const value=String(properties.osm_value||'').toLowerCase();
+ const placeTypes=['city','town','village','hamlet','isolated_dwelling'];
+ if(key!=='place'||!placeTypes.includes(value))return false;
+ if(String(properties.countrycode||'').toUpperCase()!=='PL')return false;
+ return normalizePlaceText(properties.name||'')===normalizePlaceText(query);
+}
 function isVillageFeature(feature){
  const properties=feature&&feature.properties||{};
  const key=String(properties.osm_key||'').toLowerCase();
@@ -1143,6 +1152,20 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   if(!features.length&&!/\\b(polska|poland)\\b/i.test(cleanedQuery))features=await requestPhoton(cleanedQuery+', Polska',anchor,15);
  }
  const requestedHouseNumber=requestedHouse.houseNumber;
+  let usedNamedLocality=false;
+  if(!requestedHouseNumber&&!query.includes(',')&&!/^\\s*(?:ulica|ul)\\.?\\s+/i.test(query)){
+   let localityMatches=features.filter(feature=>isNamedLocalityFeature(feature,query));
+   if(!localityMatches.length){
+    const globalResults=await requestPhoton(query,null,6);
+    localityMatches=globalResults.filter(feature=>isNamedLocalityFeature(feature,query));
+   }
+   if(localityMatches.length){
+    features=localityMatches;
+    const coordinates=features[0].geometry.coordinates;
+    rankingAnchor=L.latLng(Number(coordinates[1]),Number(coordinates[0]));
+    usedNamedLocality=true;
+   }
+  }
  const exactHouseExists=()=>features.some(feature=>normalizeHouseNumber((feature.properties||{}).housenumber||(feature.properties||{}).house_number)===requestedHouseNumber);
  if(requestedHouseNumber&&ruralAddress&&(!features.length||!exactHouseExists())){
   const villageResults=await requestPhoton(ruralAddress.village,anchor,12);
@@ -1193,7 +1216,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  features.sort((a,b)=>score(b).value-score(a).value);
  const best=score(features[0]);
  if(qTokens.length&&best.matched===0)throw new Error('Nie znaleziono dokładnego dopasowania dla „'+query+'”. Dopisz miejscowość albo wskaż punkt na mapie.');
- if(!hasExplicitSearchLocality(query)&&best.distance>25000){
+ if(!hasExplicitSearchLocality(query)&&!usedNamedLocality&&best.distance>25000){
   throw new Error('Nie znaleziono „'+query+'” w promieniu 25 km od punktu odniesienia. Dopisz nazwę miejscowości, jeśli szukasz dalej.');
  }
  const [lon,lat]=features[0].geometry.coordinates;
