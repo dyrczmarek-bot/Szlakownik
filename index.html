@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.30</title>
+<title>Szlakownik — wersja 0.31</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -122,7 +122,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
  </section>
  <section class="panel" id="routePlanner" hidden>
   <div class="planner">
-   <h2>Wyznacz trasę punkt–punkt</h2><div id="plannerDiagnostic" class="planner-diagnostic" role="status" aria-live="polite" data-state="info">Gotowy do planowania. Domyślny sposób podróży: pieszo.</div><p class="muted">Ustaw początek i cel, dodaj punkty pośrednie i wybierz sposób podróży.</p>
+   <h2>Wyznacz trasę punkt–punkt</h2><p class="muted">Dla dokładnego adresu wpisz także numer domu. Po znalezieniu punktu możesz przeciągnąć pinezkę A lub B na mapie, aby ustawić ją dokładnie przy wejściu albo dojściu do drogi.</p><div id="plannerDiagnostic class="planner-diagnostic" role="status" aria-live="polite" data-state="info">Gotowy do planowania. Domyślny sposób podróży: pieszo.</div><p class="muted">Ustaw początek i cel, dodaj punkty pośrednie i wybierz sposób podróży.</p>
    <div id="plannerPoints"></div>
    <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
    <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="pedestrian" selected>Pieszo</option><option value="auto">Samochodem</option><option value="bicycle">Rowerem</option></select></div>
@@ -146,7 +146,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.30 • pieszy tryb domyślny • poprawka wyszukiwania adresów</footer>
+<footer>Szlakownik 0.31 • dokładniejsze adresy i ręczne ustawianie punktów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -578,14 +578,20 @@ function refreshPlannerPins(){
  plannerPoints.forEach((p,i)=>{
   if(p.latlng){
    const letter=p.type==='start'?'A':p.type==='end'?'B':String(i);
-   L.marker(p.latlng,{icon:plannerIcon(letter),zIndexOffset:1000}).bindPopup(`<b>${letter}</b> • ${escapeHtml(p.value)}`).addTo(plannerPins);
+   const marker=L.marker(p.latlng,{icon:plannerIcon(letter),zIndexOffset:1000,draggable:true,title:'Przeciągnij punkt '+letter+' w dokładne miejsce'}).bindPopup(`<b>${letter}</b> • ${escapeHtml(p.value)}<br><small>Możesz przeciągnąć tę pinezkę w dokładniejsze miejsce.</small>`);
+   marker.on('dragend',()=>{
+    p.latlng=marker.getLatLng();
+    const moved=p.latlng;
+    setPlannerStatus('Punkt '+letter+' przesunięty ręcznie. Współrzędne: '+moved.lat.toFixed(6)+', '+moved.lng.toFixed(6)+'. Naciśnij „Wyznacz trasę”, aby przeliczyć przebieg.');
+   });
+   marker.addTo(plannerPins);
   }
  });
 }
 function fitPlannerPins(){
  const points=plannerPoints.filter(p=>p.latlng).map(p=>p.latlng);
  if(points.length===1)map.setView(points[0],14);
- else if(points.length>1)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:15});
+ else if(points.length>1)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:18});
 }
 // Obsługa kliknięcia jest przypięta bezpośrednio w HTML, niezależnie od dalszej inicjalizacji.
 $('travelMode').addEventListener('change',()=>{
@@ -622,7 +628,7 @@ async function calculateRoute(){
   stage='wyznaczanie przebiegu przez serwer tras';window.__szlakownikLastRouteStage=stage;
   const costing=$('travelMode').value;
   setPlannerStatus('Punkty odnalezione. Wysyłam trasę do serwera ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
-  const payload={locations:resolved.map((p,i)=>({lat:p.lat,lon:p.lng,type:(i>0&&i<resolved.length-1)?'through':'break'})),costing,units:'kilometers',language:'pl-PL'};
+  const payload={locations:resolved.map((p,i)=>({lat:p.lat,lon:p.lng,type:(i>0&&i<resolved.length-1)?'through':'break',radius:35})),costing,units:'kilometers',language:'pl-PL'};
   const controller=new AbortController(),routeTimeout=setTimeout(()=>controller.abort(),30000);let response;
   try{
    response=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-Client-Id':'Szlakownik-prototype-0.11'},body:JSON.stringify(payload),signal:controller.signal});
@@ -645,11 +651,17 @@ async function calculateRoute(){
   for(const leg of data.trip.legs){for(const m of (leg.maneuvers||[])){if(m.instruction)routeGuidance.push({index:shapeOffset+Number(m.begin_shape_index||0),instruction:String(m.instruction)});}shapeOffset+=decodePolyline(leg.shape,6).length-1;}
   nextGuidanceIndex=0;stage='wyświetlanie trasy na mapie';window.__szlakownikLastRouteStage=stage;
   stopNavigation(false);routeSource='planner';if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#c08b25',weight:6,opacity:.95}).addTo(map);
-  buildRouteDistances();updateNavigationControls();map.fitBounds(routeLine.getBounds(),{padding:[24,24]});
+  buildRouteDistances();updateNavigationControls();map.fitBounds(routeLine.getBounds(),{padding:[24,24],maxZoom:17});
+  const snapStart=Math.round(L.latLng(resolved[0].lat,resolved[0].lng).distanceTo(L.latLng(coords[0][0],coords[0][1])));
+  const lastResolved=resolved[resolved.length-1],lastCoord=coords[coords.length-1];
+  const snapEnd=Math.round(L.latLng(lastResolved.lat,lastResolved.lng).distanceTo(L.latLng(lastCoord[0],lastCoord[1])));
+  const snapWarnings=[];
+  if(snapStart>35)snapWarnings.push('Punkt A został dopasowany do sieci dróg/ścieżek w odległości około '+snapStart+' m od wpisanego miejsca');
+  if(snapEnd>35)snapWarnings.push('Punkt B został dopasowany do sieci dróg/ścieżek w odległości około '+snapEnd+' m od wpisanego miejsca');
   const km=Number(data.trip.summary.length||0).toFixed(1),mins=Math.max(1,Math.round(Number(data.trip.summary.time||0)/60));
   $('routeMetrics').textContent=`${km} km • około ${formatDuration(mins)} • ${costing==='auto'?'samochodem':costing==='pedestrian'?'pieszo':'rowerem'}`;
   $('routeSteps').innerHTML=routeGuidance.map(m=>m.instruction).filter(Boolean).slice(0,12).map(m=>`<li>${escapeHtml(m)}</li>`).join('');
-  window.__szlakownikLastRouteStage='zakończono';setPlannerStatus('Trasa została wyznaczona. Możesz rozpocząć nawigację GPS.');
+  window.__szlakownikLastRouteStage='zakończono';setPlannerStatus(snapWarnings.length?'Trasa została wyznaczona, ale '+snapWarnings.join('; ')+'. Przeciągnij odpowiednią pinezkę bliżej wejścia lub dojścia do ścieżki i wyznacz trasę ponownie.':'Trasa została wyznaczona. Możesz rozpocząć nawigację GPS.');
  }catch(err){
   const message=err&&err.message?err.message:String(err||'Nieznany błąd');
   window.__szlakownikLastRouteStage=stage;window.__szlakownikLastRouteError=message;
@@ -812,7 +824,7 @@ async function requestPhoton(query,center,zoom=6){
  lastGeocodeAt=Date.now();
  // Publiczny Photon: używamy podstawowych, udokumentowanych parametrów.
  // Dopasowanie do Świdnicy i okolicy odbywa się później po współrzędnych i nazwie.
- const params=new URLSearchParams({q:String(query||'').trim(),limit:'15'});
+ const params=new URLSearchParams({q:String(query||'').trim(),limit:'50'});
  const url='https://photon.komoot.io/api/?'+params.toString();
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),12000);
@@ -832,6 +844,15 @@ async function requestPhoton(query,center,zoom=6){
  try{data=raw?JSON.parse(raw):null;}catch(_){throw new Error('Wyszukiwarka Photon zwróciła nieczytelną odpowiedź.');}
  if(!data||!Array.isArray(data.features))throw new Error('Wyszukiwarka Photon nie zwróciła listy wyników.');
  return data.features.filter(f=>Array.isArray(f.geometry?.coordinates)&&f.geometry.coordinates.length>=2);
+}
+function splitStreetHouseNumber(value){
+ const street=String(value||'').trim();
+ const match=street.match(/^(.*?)[\s,]+(\d+[a-z]?(?:\s*\/\s*\d+[a-z]?)?(?:-\d+[a-z]?)?)$/i);
+ if(!match)return {street,houseNumber:''};
+ return {street:match[1].trim(),houseNumber:match[2].replace(/\s+/g,'').toLowerCase()};
+}
+function normalizeHouseNumber(value){
+ return String(value||'').toLowerCase().replace(/\s+/g,'').trim();
 }
 function structuredAddressCandidates(query){
  const raw=String(query||'').trim();
@@ -869,6 +890,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  const center=biasCenter||map.getCenter();
  let features=[];
  const addressCandidates=structuredAddressCandidates(query);
+ const requestedHouse=addressCandidates.map(candidate=>({candidate,parts:splitStreetHouseNumber(candidate.street)})).find(item=>item.parts.houseNumber)||null;
  for(const candidate of addressCandidates){
   // Dla adresu najpierw ustalamy środek miejscowości, a następnie szukamy ulicy
   // z dużym przybliżeniem mapy. Nie używamy wyłączonego endpointu /structured.
@@ -901,12 +923,20 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   let value=matched*35;
   if(qTokens.length&&matched===qTokens.length)value+=50;
   for(const candidate of addressCandidates){
-   const city=field(candidate.city),street=field(candidate.street);
+   const parts=splitStreetHouseNumber(candidate.street);
+   const city=field(candidate.city),street=field(parts.street);
    const cityText=[p.city,p.locality,p.district,p.county].map(field).join(' ');
    const roadText=[p.street,p.name].map(field).join(' ');
-   if(city&&cityText.includes(city))value+=60;
-   const streetTokens=street.split(' ').filter(t=>t&&!['ul','ulica'].includes(t));
-   if(streetTokens.length&&streetTokens.every(t=>roadText.includes(t)))value+=60;
+   if(city&&cityText.includes(city))value+=90;
+   if(street&&roadText.includes(street))value+=130;
+   const streetTokens=street.split(' ').filter(Boolean);
+   if(streetTokens.length&&streetTokens.every(t=>roadText.includes(t)))value+=40;
+  }
+  if(requestedHouse){
+   const actualHouse=normalizeHouseNumber(p.housenumber||p.house_number);
+   if(actualHouse===requestedHouse.parts.houseNumber)value+=500;
+   else if(actualHouse)value-=500;
+   else value-=100;
   }
   if(String(p.countrycode||'').toUpperCase()==='PL')value+=15;
   const coordinates=f.geometry.coordinates;
@@ -914,6 +944,13 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   value-=Math.min(20,distance/50000);
   return {value,matched};
  };
+ if(requestedHouse){
+  const exactHouseMatches=features.filter(f=>normalizeHouseNumber((f.properties||{}).housenumber||(f.properties||{}).house_number)===requestedHouse.parts.houseNumber);
+  if(!exactHouseMatches.length){
+   throw new Error('Wyniki mapy nie potwierdziły numeru domu „'+requestedHouse.parts.houseNumber+'” przy ulicy '+requestedHouse.parts.street+'. Nie wybieram sąsiedniego punktu. Użyj przycisku „Mapa” i wskaż dokładne wejście lub dojście do ulicy.');
+  }
+  features=exactHouseMatches;
+ }
  features.sort((a,b)=>score(b).value-score(a).value);
  const best=score(features[0]);
  if(qTokens.length&&best.matched===0)throw new Error('Nie znaleziono dokładnego dopasowania dla „'+query+'”. Dopisz miejscowość lub wskaż punkt na mapie.');
