@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.60**.
+Aktualna wersja: **0.61**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,16 @@ Aktualna wersja: **0.60**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.61
+
+- Zapytania OSM są budowane zależnie od wybranej kategorii; zmiana kategorii pobiera z serwera tylko odpowiedni zestaw tagów, a nie filtruje wyłącznie wcześniejszy katalog.
+- Zmniejszono deklarowany czas wykonania zapytania Overpass z 50 do 20 sekund, limit pamięci zapytania ustawiono na 64 MiB i ograniczono wynik do 700 obiektów na zapytanie.
+- Jedno wyszukiwanie wykonuje maksymalnie dwie próby na różnych instancjach Overpass. Kolejne próby rotują serwery zamiast wysyłać trzy zapytania przy każdym kliknięciu.
+- Dodano przycisk ręcznego ponowienia z 20-sekundową przerwą po przeciążeniu.
+- Komunikaty błędów są skrócone do kodu i przyczyny (np. 502 — serwer przeciążony); nie pokazują surowej odpowiedzi HTML/Markdown z serwera.
+- Cache jest rozdzielony według promienia i kategorii; wymuszone ponowienie omija cache.
+- Nie zmieniano logiki zdjęć, mapy, geokodowania, routingu ani nawigacji GPS.
 
 ### Informacje o wersji 0.60
 
