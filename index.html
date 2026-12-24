@@ -243,7 +243,7 @@ function loadGpxFile(){
     userRoutes=previous;
     throw new Error('Ślad pokazano na mapie, ale telefon nie potwierdził zapisu. Spróbuj ponownie; szczegóły: '+(error?.message||'brak miejsca w pamięci aplikacji'));
    }
-   $('gpxStatus').textContent='Zapisano trasę „'+name+'” w Moich trasach ('+count+' punktów). Użyj przycisku poniżej, aby ją otworzyć.';
+   const savedMessage='Zapisano trasę „'+name+'” w bibliotece ('+count+' punktów).';if($('routeLibrarySearch')){renderOwn();$('gpxStatus').textContent=savedMessage;}else $('gpxStatus').textContent=savedMessage;
   }catch(error){$('gpxStatus').textContent=error.message||'Nie udało się odczytać pliku GPX.';}
  };
  reader.onerror=()=>$('gpxStatus').textContent='Nie udało się odczytać pliku z urządzenia.';
