@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.41</title>
+<title>Szlakownik — wersja 0.42</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -55,6 +55,18 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
 #navigationOverlay[hidden]{display:none!important}
 #navigationOverlayStatus{pointer-events:auto;flex:1;min-width:0;background:#102d22ed;color:white;border:1px solid #ffffff50;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.35;box-shadow:0 3px 14px #0005}
 #exitFullscreenNavigation{pointer-events:auto;background:#fff;color:#173b2b;border:2px solid #173b2b;border-radius:12px;padding:11px 13px;box-shadow:0 3px 14px #0005}
+.navigation-maneuver-card{position:absolute;z-index:1180;left:14px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;width:min(360px,calc(100vw - 28px));box-sizing:border-box;padding:12px 14px;background:#102d22ed;color:#fff;border:1px solid #ffffff70;border-left:5px solid #c99a32;border-radius:16px;box-shadow:0 4px 18px #0006;pointer-events:none}
+.navigation-maneuver-card[hidden]{display:none!important}
+.navigation-maneuver-symbol{width:66px;height:66px;flex:0 0 66px;display:grid;place-items:center;border-radius:13px;background:#ffffff18;color:#fff}
+.navigation-maneuver-arrow{font-size:54px;font-weight:900;line-height:1;text-shadow:0 2px 3px #0008}
+.navigation-maneuver-symbol svg{width:62px;height:62px;display:block}
+.navigation-maneuver-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.navigation-maneuver-label{font-size:10px;font-weight:800;letter-spacing:1px;color:#e5c779}
+#navigationManeuverDistance{font-size:22px;line-height:1.15;font-weight:900}
+#navigationManeuverText{font-size:15px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}
+#navigationManeuverStreet{font-size:12px;line-height:1.2;color:#e0e9e3}
+@media(min-width:700px){.navigation-maneuver-card{width:370px;left:22px;bottom:22px}}
+
 .navigation-recenter{position:absolute;z-index:1200;right:16px;bottom:max(24px,env(safe-area-inset-bottom));padding:13px 18px;border:2px solid #173b2b;border-radius:28px;background:#fff;color:#173b2b;font-size:16px;font-weight:800;box-shadow:0 3px 14px #0006}
 .navigation-recenter[hidden]{display:none!important}
 
@@ -106,6 +118,15 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <h2 id="heading">Mapa okolicy</h2><p class="muted map-intro" id="intro">Odkrywaj miejsca, poznawaj historie i planuj wycieczki.</p>
   <div id="map" aria-label="Mapa Szlakownika"></div>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
+  <div id="navigationManeuverCard" class="navigation-maneuver-card" role="status" aria-live="polite" hidden>
+   <div id="navigationManeuverSymbol" class="navigation-maneuver-symbol" aria-hidden="true"></div>
+   <div class="navigation-maneuver-copy">
+    <span class="navigation-maneuver-label">NASTĘPNY MANEWR</span>
+    <strong id="navigationManeuverDistance">Za 100 m</strong>
+    <span id="navigationManeuverText">Skręć w prawo</span>
+    <small id="navigationManeuverStreet"></small>
+   </div>
+  </div>
   <button id="navigationRecenter" class="navigation-recenter" type="button" hidden>◎ Wyśrodkuj</button>
   <div id="weatherWidget" class="weather-widget">
    <button id="weatherToggle" class="weather-toggle" type="button" aria-expanded="false" aria-controls="weatherPanel">🌦 Pogoda</button>
@@ -150,7 +171,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.41 • swobodne przeglądanie mapy podczas nawigacji</footer>
+<footer>Szlakownik 0.42 • wizualne podpowiedzi manewrów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -830,7 +851,7 @@ function buildGuidanceForTrip(trip){
    const turnText=String(maneuver.verbal_pre_transition_instruction||instruction).trim();
    if(!instruction&&!alertText&&!turnText)continue;
    const index=Math.max(0,Math.min(routeCumulativeMeters.length-1,shapeOffset+Number(maneuver.begin_shape_index||0)));
-   guidance.push({index,distanceMeters:routeCumulativeMeters[index]||0,instruction,alertText,turnText,advanceAnnounced:false,turnAnnounced:false});
+   guidance.push({index,distanceMeters:routeCumulativeMeters[index]||0,instruction,alertText,turnText,type,roundaboutExitCount:Number(maneuver.roundabout_exit_count)||0,streetNames:Array.isArray(maneuver.street_names)?maneuver.street_names:[],advanceAnnounced:false,turnAnnounced:false});
   }
   shapeOffset+=Math.max(0,legPoints.length-1);
  }
@@ -968,6 +989,64 @@ $('navigationRecenter').addEventListener('click',()=>{
  map.setView(lastNavigationLatLng,map.getZoom(),{animate:true,duration:.35});
  setTimeout(()=>{navigationProgrammaticMapChange=false;},450);
 });
+function getRoundaboutExitCount(step){
+ const explicit=Number(step&&step.roundaboutExitCount)||0;
+ if(explicit>0)return explicit;
+ const match=String(step&&step.instruction||'').match(/(?:zjazd|wyjazd|zjazdem)\s*(?:nr\.?\s*)?(\d+)/i);
+ return match?Number(match[1])||0:0;
+}
+function maneuverArrowForType(type){
+ const arrows={
+  2:'↗',3:'↖',7:'↑',8:'↑',9:'↗',10:'➡',11:'↘',12:'↶',13:'↷',
+  14:'↙',15:'⬅',16:'↖',17:'↑',18:'↗',19:'↖',20:'↗',21:'↖',
+  22:'↑',23:'↗',24:'↖',25:'⇢',37:'↗',38:'↖',39:'↑',40:'↑',41:'↑'
+ };
+ return arrows[Number(type)]||'↑';
+}
+function maneuverSymbolMarkup(step){
+ const count=getRoundaboutExitCount(step);
+ if(Number(step.type)===26||Number(step.type)===27||count>0){
+  return '<svg viewBox="0 0 72 72" role="img" aria-label="Rondo, zjazd '+(count||'?')+'">'+
+   '<circle cx="36" cy="36" r="20" fill="none" stroke="#fff" stroke-width="5"/>'+
+   '<path d="M17 25 A23 23 0 0 1 47 14" fill="none" stroke="#e5c779" stroke-width="5" stroke-linecap="round"/>'+
+   '<path d="M43 7 L52 13 L43 18" fill="none" stroke="#e5c779" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'+
+   '<path d="M36 56 L36 69" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'+
+   '<text x="36" y="42" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">'+(count||'?')+'</text>'+
+   '</svg>';
+ }
+ return '<span class="navigation-maneuver-arrow">'+maneuverArrowForType(step.type)+'</span>';
+}
+function formatManeuverDistance(meters){
+ const value=Math.max(0,Number(meters)||0);
+ if(value<=20)return 'Teraz';
+ if(value<1000)return 'Za '+Math.round(value/10)*10+' m';
+ return 'Za '+(value/1000).toFixed(value<10000?1:0)+' km';
+}
+function updateNavigationManeuver(progressMeters,offRoute=false){
+ const card=$('navigationManeuverCard');
+ if(!navigationActive||!routeGuidance.length){card.hidden=true;return;}
+ if(offRoute){
+  $('navigationManeuverSymbol').innerHTML='<span class="navigation-maneuver-arrow">!</span>';
+  $('navigationManeuverDistance').textContent='Poza trasą';
+  $('navigationManeuverText').textContent='Wróć do wyznaczonego przebiegu';
+  $('navigationManeuverStreet').textContent='Sprawdź pozycję GPS na mapie';
+  card.hidden=false;
+  return;
+ }
+ const next=routeGuidance.find(step=>step.distanceMeters>=progressMeters-12);
+ if(!next){card.hidden=true;return;}
+ const remaining=Math.max(0,next.distanceMeters-progressMeters);
+ const exitCount=getRoundaboutExitCount(next);
+ const isRoundabout=Number(next.type)===26||Number(next.type)===27||exitCount>0;
+ $('navigationManeuverSymbol').innerHTML=maneuverSymbolMarkup(next);
+ $('navigationManeuverDistance').textContent=formatManeuverDistance(remaining);
+ $('navigationManeuverText').textContent=isRoundabout&&exitCount
+  ?'Na rondzie '+exitCount+'. zjazd'
+  :next.instruction||next.turnText||'Kontynuuj trasę';
+ const street=Array.isArray(next.streetNames)?next.streetNames.filter(Boolean).join(', '):'';
+ $('navigationManeuverStreet').textContent=street;
+ card.hidden=false;
+}
 function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
@@ -979,7 +1058,7 @@ function startNavigation(){
 }
 function stopNavigation(showMessage=true){
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
- navigationWatchId=null;navigationActive=false;navigationBrowseMode=false;$('navigationRecenter').hidden=true;document.body.classList.remove('navigation-fullscreen');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),120);if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
+ navigationWatchId=null;navigationActive=false;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;document.body.classList.remove('navigation-fullscreen');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),120);if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
  if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
 }
 function setNavigationStatus(message){
@@ -1042,6 +1121,7 @@ function onNavigationPosition(position){
  const remaining=Math.max(0,total-progressMeters);
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
  setNavigationStatus(`${offRoute?'Uwaga: jesteś około '+Math.round(best)+' m poza przebiegiem trasy. ':'Na trasie. '}Do końca około ${remainingText}. Dokładność GPS: ±${accuracy} m.`);
+ updateNavigationManeuver(progressMeters,offRoute);
  if(offRoute&&offRouteStreak>=2&&Date.now()-lastOffRouteAnnouncement>25000&&voiceEnabled){speakNavigation('Uwaga. Oddalasz się od wyznaczonej trasy. Sprawdź mapę i kierunek marszu.');lastOffRouteAnnouncement=Date.now();}
  if(!offRoute&&routeSource==='planner'&&voiceEnabled){
   for(const step of routeGuidance){
