@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.73 — krótsze trasy piesze i synchronizacja nawigacji GPS
+- Dla tras pieszych dodano jawne `costing_options.pedestrian.shortest=true`; ranking alternatyw pieszych preferuje najkrótszy przebieg zamiast kompromisu czasu i długości. Trasy samochodowe i rowerowe zachowują dotychczasowe kryteria.
+- Ta sama opcja najkrótszej odległości jest stosowana w każdym odcinku długiej trasy pieszej.
+- Dopasowanie GPS ograniczono do lokalnego okna postępu trasy i oczekiwanego ruchu. Powtórzone/starsze odczyty są ignorowane, a bliskie równoległe fragmenty nie powinny przestawiać postępu na dalszy odcinek.
+- Zwiększono wyprzedzenie zapowiedzi głosowych w zależności od prędkości i dokładności GPS; zwykła zapowiedź nie anuluje poprzedniej, a komenda „Teraz” może ją zastąpić.
+- Manewry, które zostały już minięte, są pomijane, zamiast odczytywać spóźnioną instrukcję.
+- Bez zmian w wyszukiwaniu adresów, routingu samochodowym i rowerowym oraz katalogu atrakcji.
+
 ## 0.72 — audyt i weryfikacja ostatnich 11 lokalizacji
 - Zweryfikowano pozostałe 11 współrzędnych atrakcji na podstawie źródeł publikujących jawne GPS lub geometrię konkretnych obiektów.
 - Wszystkie 80 rekordów katalogu ma teraz status `verified-source`; liczba wpisów `approximate` wynosi 0.
