@@ -3060,6 +3060,33 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  let hasCityCandidates=addressCandidates.some(candidate=>candidate.city);
  let selectedAddressCandidate=null;
  if(compactAddressProbe){
+  // Najpierw potraktuj końcowy numer jako numer domu i szukaj ulicy przy GPS/mapie.
+  // Dopiero gdy lokalne wyszukiwanie nie potwierdzi dokładnego domu, próbuj dzielić ciąg na miejscowość i ulicę.
+  const compactLocalParts=splitStreetHouseNumber(query);
+  if(compactLocalParts.houseNumber&&compactLocalParts.street){
+   const compactLocalQuery=compactLocalParts.street+' '+compactLocalParts.houseNumber;
+   const localFeatures=await requestPhoton(compactLocalQuery,anchor,15);
+   const wantedHouse=normalizeHouseNumber(compactLocalParts.houseNumber);
+   const exactHouse=localFeatures.filter(feature=>{
+    const properties=feature.properties||{};
+    return normalizeHouseNumber(properties.housenumber||properties.house_number)===wantedHouse;
+   });
+   const wantedStreet=normalizePlaceText(compactLocalParts.street);
+   const exactStreet=exactHouse.filter(feature=>{
+    const properties=feature.properties||{};
+    const street=normalizePlaceText(properties.street||'');
+    const name=normalizePlaceText(properties.name||'');
+    if(street)return street===wantedStreet;
+    return !name||name===wantedStreet||name===normalizePlaceText(compactLocalQuery);
+   });
+   if(exactStreet.length){
+    features=exactStreet;rankingAnchor=anchor;
+    requestedHouse=compactLocalParts;
+    selectedAddressCandidate={street:compactLocalQuery,city:''};
+   }
+  }
+ }
+ if(compactAddressProbe&&!features.length){
   for(const candidate of joinedAddress.candidates){
    let cityCenter=lookupLocalPlace(candidate.city);
    if(!cityCenter){
