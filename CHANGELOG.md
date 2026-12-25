@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.63 — poprawa rozpoznawania adresów
+- Obsługa numeru przed nazwą ulicy, numeru doklejonego na końcu oraz prefiksu „ul.”.
+- Nieudane rozpoznanie sklejonej miejscowości nie blokuje lokalnego wyszukiwania w pobliżu GPS/mapy.
+- Po nieudanej próbie rozdzielenia ciągu na miejscowość i ulicę parser przechodzi do zapytań dla strukturalnych kandydatów.
+- Weryfikacja dokładnego numeru domu i nazwy ulicy, jeśli Photon zwróci to pole.
+- Testy parsera obejmują sześć wariantów ulicy i numeru oraz pięć kolejności adresu z miejscowością.
+- Bez zmian w logice nawigacji i obliczaniu tras.
+
 ## 0.62 — naprawa nawigacji GPS i komunikatów
 - Naprawiono powielony selektor CSS pełnego ekranu; panel mapy jest jawnie przełączany w tryb fixed viewport i zajmuje cały ekran.
 - Pomiar pozycji względem trasy korzysta z projekcji na segmenty i interpoluje postęp w metrach, zamiast mierzyć do punktów geometrii.
