@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.69 — cały katalog Polski i poprawa lokalizacji Panoramy
+- Dodano opcję zasięgu „Cała Polska — wszystkie atrakcje”, która pomija filtr odległości, ale zachowuje filtrowanie kategorii i wyszukiwanie.
+- Katalog krajowy działa także bez GPS; lista pokazuje miejscowość i województwo, jest sortowana regionalnie, a wybór pozycji centruje mapę.
+- W trybie całego kraju na mapie wyświetlana jest tylko pinezka wybranej atrakcji, żeby zachować czytelność.
+- Poprawiono współrzędne Panoramy Racławickiej zgodnie z oficjalnymi współrzędnymi MNWr: 51°06′38.3″ N, 17°02′40.9″ E; rekord zmieniono na `verified-source`.
+- Karkonoski Park Narodowy zachowuje reprezentacyjny punkt w okolicy Karpacza; nie jest to próba oznaczenia granic całego parku jedną pinezką.
+- W katalogu jest teraz 8 rekordów ze współrzędnymi ze źródeł jawnych i 72 lokalizacje orientacyjne.
+- Bez zmian w geokodowaniu, routingu i nawigacji.
+
 ## 0.68 — ogólnopolski katalog atrakcji
 - Dodano statyczny plik `data/attractions-poland.json` zawierający 80 wybranych atrakcji, po 5 z każdego województwa.
 - Katalog jest pobierany z tego samego hosta co aplikacja i dołączony do Service Workera; panel nie wykonuje już zapytań do publicznych serwerów Overpass.
