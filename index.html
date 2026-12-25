@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.68</title>
+<title>Szlakownik — wersja 0.69</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -373,23 +373,23 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   </div>
  </section>
   <section class="panel attractions-panel" id="nearbyAttractionsPanel" hidden>
-    <div class="attractions-panel-head"><h2>Atrakcje w pobliżu</h2><button id="closeNearbyAttractions" type="button">Zamknij</button></div>
+    <div class="attractions-panel-head"><h2 id="nearbyAttractionsHeading">Atrakcje w pobliżu</h2><button id="closeNearbyAttractions" type="button">Zamknij</button></div>
     <div class="attractions-top-actions">
      <button id="toggleAttractionFilters" type="button" aria-expanded="false" aria-controls="attractionFilterPanel">⚙ Filtry i wyszukiwanie</button>
      <button id="addCommunityAttraction" class="gold" type="button">＋ Dodaj miejsce</button>
     </div>
     <div id="attractionFilterPanel" class="attraction-filter-panel" hidden>
      <div class="attractions-filters">
-      <label>Promień<select id="attractionRadius"><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select></label>
+      <label>Zasięg katalogu<select id="attractionRadius"><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option><option value="all">Cała Polska — wszystkie atrakcje</option></select></label>
       <label>Kategoria<select id="attractionCategory"><option value="all">Wszystkie</option><option value="historic">Zamki i zabytki</option><option value="underground">Podziemia</option><option value="museum">Muzea</option><option value="viewpoint">Punkty widokowe</option><option value="nature">Przyroda</option><option value="family">Dla rodzin</option><option value="other">Inne</option></select></label>
       <label class="attraction-search-label">Szukaj<input id="attractionSearch" type="search" placeholder="Nazwa lub opis atrakcji…"></label>
      </div>
      <div class="row attractions-actions"><button id="attractionUseGps" type="button">◎ Moja lokalizacja</button><button id="attractionUseMapCenter" type="button">⌖ Środek mapy</button></div>
     </div>
-    <div class="attractions-status-row"><div id="attractionsStatus" class="map-status" role="status" aria-live="polite">Ustal lokalizację GPS, aby zobaczyć atrakcje w promieniu 50 km.</div><button id="retryCatalogLoad" type="button" hidden>↻ Spróbuj ponownie</button></div>
+    <div class="attractions-status-row"><div id="attractionsStatus" class="map-status" role="status" aria-live="polite">Wybierz lokalizację dla widoku lokalnego albo ustaw „Cała Polska” w filtrach.</div><button id="retryCatalogLoad" type="button" hidden>↻ Spróbuj ponownie</button></div>
     <div id="nearbyAttractionsList" class="nearby-attractions-list" aria-label="Wybierz atrakcję"></div>
     <div id="nearbyAttractionsDetail" class="attraction-detail" aria-live="polite"><p class="muted">Wybierz ikonę na mapie lub miejsce z listy.</p></div>
-    <p class="attractions-community-note">Katalog startowy Szlakownika zawiera 80 wybranych atrakcji — po 5 z każdego województwa — oraz dotychczasowe miejsca pilotażowe z Gór Sowich. Dane są częścią projektu i są buforowane przez aplikację; w tym panelu nie odpytujemy publicznych serwerów Overpass. Współrzędne części nowych pozycji są orientacyjne i będą sprawdzane podczas testów mapy. Fotografie są pobierane z Wikimedia Commons, a autor i licencja są podawani przy zdjęciu. Propozycje społeczności pozostają niezweryfikowane i zapisane lokalnie; nie są jeszcze wspólnie synchronizowane między urządzeniami.</p>
+    <p class="attractions-community-note">Katalog startowy Szlakownika zawiera 80 wybranych atrakcji — po 5 z każdego województwa — oraz dotychczasowe miejsca pilotażowe z Gór Sowich. Wybierz promień od lokalizacji GPS albo „Cała Polska”, aby przeglądać katalog niezależnie od miejsca pobytu. W całym kraju mapa pokazuje pinezkę tylko wybranej pozycji, żeby nie zasłaniać mapy dziesiątkami znaczników. Dane są częścią projektu i nie wymagają zapytań do Overpass. Fotografie pochodzą z Wikimedia Commons, z podaniem autora i licencji. Propozycje społeczności pozostają niezweryfikowane i zapisane lokalnie, bez wspólnej synchronizacji.</p>
    </section>
   <div id="navigationOverlay" hidden><div id="navigationOverlayStatus" role="status">Uruchamianie nawigacji GPS…</div><button id="exitFullscreenNavigation" type="button">Zakończ nawigację</button></div>
   <div id="navigationWakeIndicator" class="navigation-wake-indicator" role="status" hidden></div>
@@ -503,7 +503,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.68 • ogólnopolski katalog atrakcji</footer>
+<footer>Szlakownik 0.69 • katalog całej Polski i poprawiona Panorama Racławicka</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1170,7 +1170,11 @@ function setCatalogRetryVisible(visible,cooldownMs=0){
  }else{button.disabled=false;button.textContent='↻ Spróbuj ponownie';}
 }
 async function loadPolandAttractionsCatalog(){
- if(!attractionOrigin)return;
+ const allPoland=$('attractionRadius').value==='all';
+ if(!attractionOrigin&&!allPoland){
+  setAttractionsStatus('Ustal lokalizację GPS albo wybierz „Cała Polska” w filtrach.','warning');
+  renderNearbyAttractions();return;
+ }
  setCatalogRetryVisible(false);
  if(!coreAttractions.length){
   setAttractionsStatus('Wczytuję ogólnopolski katalog atrakcji…');
@@ -1206,8 +1210,12 @@ async function loadPolandAttractionsCatalog(){
  }
  renderNearbyAttractions();
  const radius=Math.max(1,Math.min(100,Number($('attractionRadius').value)||50));
- const nearbyCount=getAllAttractions().filter(item=>attractionDistanceKm(attractionOrigin,{lat:item.lat,lng:item.lon})<=radius).length;
- setAttractionsStatus('W promieniu '+radius+' km: '+nearbyCount+' miejsc. Katalog ogólnopolski: '+coreAttractions.length+' atrakcji z 16 województw, zapisanych w aplikacji.','success');
+ if(allPoland){
+  setAttractionsStatus('Cała Polska: '+getAllAttractions().length+' miejsc. Katalog krajowy: '+coreAttractions.length+', pilotaż: '+places.length+', propozycje lokalne: '+communityAttractions.length+'.','success');
+ }else{
+  const nearbyCount=getAllAttractions().filter(item=>attractionOrigin&&attractionDistanceKm(attractionOrigin,{lat:item.lat,lng:item.lon})<=radius).length;
+  setAttractionsStatus('W promieniu '+radius+' km: '+nearbyCount+' miejsc. Katalog ogólnopolski: '+coreAttractions.length+' atrakcji z 16 województw, zapisanych w aplikacji.','success');
+ }
  setCatalogRetryVisible(false);
 }
 function loadAttractionPhotoCache(){
@@ -1354,23 +1362,33 @@ function addNearbyAttractionMarker(place){
 function renderNearbyAttractions(){
  const list=$('nearbyAttractionsList'),detail=$('nearbyAttractionsDetail'),panel=$('nearbyAttractionsPanel');
  if(!list||!detail||!panel)return;
- if(!attractionOrigin){
-  clearNearbyAttractionMarkers();list.innerHTML='<span class="muted">Najpierw ustal lokalizację GPS albo użyj środka mapy.</span>';
-  detail.innerHTML='<p class="muted">Po ustaleniu lokalizacji wybierz atrakcję, aby zobaczyć zdjęcie i opis.</p>';
-  setAttractionsStatus('Nie ustalono lokalizacji. Włącz GPS lub wybierz środek mapy.','warning');return;
+ const allPoland=$('attractionRadius').value==='all';
+ const heading=$('nearbyAttractionsHeading');
+ if(heading)heading.textContent=allPoland?'Katalog atrakcji Polski':'Atrakcje w pobliżu';
+ if(!attractionOrigin&&!allPoland){
+  clearNearbyAttractionMarkers();list.innerHTML='<span class="muted">Najpierw ustal lokalizację GPS albo wybierz „Cała Polska” w filtrach.</span>';
+  detail.innerHTML='<p class="muted">Możesz przeglądać katalog całego kraju bez GPS albo ustawić lokalizację dla wyszukiwania w promieniu.</p>';
+  setAttractionsStatus('Nie ustalono lokalizacji. Włącz GPS, użyj środka mapy albo wybierz „Cała Polska”.','warning');return;
  }
- const radius=Math.max(1,Math.min(100,Number($('attractionRadius').value)||50));
+ const radiusValue=$('attractionRadius').value;
+ const radius=allPoland?Infinity:Math.max(1,Math.min(100,Number(radiusValue)||50));
  const category=$('attractionCategory').value||'all',query=$('attractionSearch').value.trim().toLocaleLowerCase('pl');
- const nearby=getAllAttractions().map(place=>({...place,distanceKm:attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})}))
-  .filter(place=>place.distanceKm<=radius).filter(place=>category==='all'||place.category===category)
-  .filter(place=>!query||(place.name+' '+(place.description||'')+' '+(place.type||'')+' '+(place.city||'')).toLocaleLowerCase('pl').includes(query))
-  .sort((a,b)=>a.distanceKm-b.distanceKm);
+ const nearby=getAllAttractions().map(place=>({...place,distanceKm:attractionOrigin?attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon}):null}))
+  .filter(place=>allPoland||(Number.isFinite(place.distanceKm)&&place.distanceKm<=radius))
+  .filter(place=>category==='all'||place.category===category)
+  .filter(place=>!query||(place.name+' '+(place.description||'')+' '+(place.type||'')+' '+(place.city||'')+' '+(place.region||'')).toLocaleLowerCase('pl').includes(query))
+  .sort((a,b)=>allPoland
+   ?String(a.region||'').localeCompare(String(b.region||''),'pl')||String(a.city||'').localeCompare(String(b.city||''),'pl')||a.name.localeCompare(b.name,'pl')
+   :a.distanceKm-b.distanceKm);
  if(!nearby.some(place=>place.id===selectedAttractionId))selectedAttractionId=nearby[0]?.id||null;
  if(!nearby.length){
   list.innerHTML='<span class="muted">Brak miejsc w wybranym zakresie.</span>';
-  detail.innerHTML='<p class="muted">Zmień promień lub kategorię, aby znaleźć inne atrakcje.</p>';
+  detail.innerHTML='<p class="muted">Zmień zasięg, kategorię lub wyszukiwaną nazwę.</p>';
  }else{
-  list.innerHTML=nearby.map(place=>'<button type="button" class="attraction-choice'+(place.id===selectedAttractionId?' active':'')+'" data-select-attraction="'+escapeHtml(place.id)+'" aria-pressed="'+(place.id===selectedAttractionId?'true':'false')+'">'+escapeHtml(place.name)+' · '+attractionDistanceLabel(place.distanceKm)+'</button>').join('');
+  list.innerHTML=nearby.map(place=>{
+   const meta=allPoland?[place.city,place.region].filter(Boolean).join(' · '):(Number.isFinite(place.distanceKm)?attractionDistanceLabel(place.distanceKm):'');
+   return '<button type="button" class="attraction-choice'+(place.id===selectedAttractionId?' active':'')+'" data-select-attraction="'+escapeHtml(place.id)+'" aria-pressed="'+(place.id===selectedAttractionId?'true':'false')+'">'+escapeHtml(place.name)+(meta?' · '+escapeHtml(meta):'')+'</button>';
+  }).join('');
   const place=nearby.find(item=>item.id===selectedAttractionId)||nearby[0];
   const info=ATTRACTION_CATEGORIES[place.category]||ATTRACTION_CATEGORIES.other;
   const pending=place.userSubmitted?'<span class="pill attraction-pending">Niezweryfikowana propozycja</span>':'';
@@ -1385,14 +1403,25 @@ function renderNearbyAttractions(){
    sourceLink='<a href="'+escapeHtml(place.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(place.source||'Źródło informacji')+' ↗</a>';
   }
   const communityActions=place.userSubmitted?'<button type="button" data-share-attraction="'+escapeHtml(place.id)+'">Udostępnij link</button><button type="button" data-delete-attraction="'+escapeHtml(place.id)+'">Usuń u mnie</button>':'';
-  detail.innerHTML='<div class="attraction-detail-top">'+photo+'<div class="attraction-detail-copy"><h3>'+escapeHtml(place.name)+'</h3><span class="attraction-detail-meta">'+escapeHtml(place.type||info.label)+(place.city?' · '+escapeHtml(place.city):'')+' · '+attractionDistanceLabel(place.distanceKm)+'</span>'+pending+'</div></div><div class="attraction-detail-description" tabindex="0" aria-label="Opis atrakcji">'+escapeHtml(place.description||'Brak opisu.')+'</div>'+photoCredit+'<div class="attraction-detail-links">'+sourceLink+'</div><div class="attraction-detail-actions">'+communityActions+'</div>';
+  const metaParts=[place.type||info.label,place.city,allPoland?place.region:'',Number.isFinite(place.distanceKm)?attractionDistanceLabel(place.distanceKm):''];
+  const metaText=metaParts.filter(Boolean).join(' · ');
+  detail.innerHTML='<div class="attraction-detail-top">'+photo+'<div class="attraction-detail-copy"><h3>'+escapeHtml(place.name)+'</h3><span class="attraction-detail-meta">'+escapeHtml(metaText)+'</span>'+pending+'</div></div><div class="attraction-detail-description" tabindex="0" aria-label="Opis atrakcji">'+escapeHtml(place.description||'Brak opisu.')+'</div>'+photoCredit+'<div class="attraction-detail-links">'+sourceLink+'</div><div class="attraction-detail-actions">'+communityActions+'</div>';
   loadAttractionPhoto(place);
  }
- const coreInRadius=coreAttractions.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
- const pilotInRadius=places.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
- const communityInRadius=communityAttractions.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
- setAttractionsStatus('W promieniu '+radius+' km: '+nearby.length+' miejsc. W tym: '+coreInRadius+' z katalogu ogólnopolskiego, '+pilotInRadius+' pilotażowych i '+communityInRadius+' propozycji lokalnych. Odległość liczona w linii prostej.','success');
- clearNearbyAttractionMarkers();if(!panel.hidden&&!navigationActive&&nearby.length){attractionLayer.addTo(map);nearby.forEach(addNearbyAttractionMarker);}
+ const coreInScope=allPoland?coreAttractions.length:coreAttractions.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
+ const pilotInScope=allPoland?places.length:places.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
+ const communityInScope=allPoland?communityAttractions.length:communityAttractions.filter(place=>attractionDistanceKm(attractionOrigin,{lat:place.lat,lng:place.lon})<=radius).length;
+ if(allPoland){
+  setAttractionsStatus('Cała Polska: '+nearby.length+' miejsc. Katalog krajowy: '+coreInScope+', pilotaż: '+pilotInScope+', propozycje lokalne: '+communityInScope+'. Wybierz pozycję z listy, aby pokazać ją na mapie.','success');
+ }else{
+  setAttractionsStatus('W promieniu '+radius+' km: '+nearby.length+' miejsc. W tym: '+coreInScope+' z katalogu ogólnopolskiego, '+pilotInScope+' pilotażowych i '+communityInScope+' propozycji lokalnych. Odległość liczona w linii prostej.','success');
+ }
+ clearNearbyAttractionMarkers();
+ if(!panel.hidden&&!navigationActive&&nearby.length){
+  attractionLayer.addTo(map);
+  const markersToShow=allPoland?nearby.filter(place=>place.id===selectedAttractionId):nearby;
+  markersToShow.forEach(addNearbyAttractionMarker);
+ }
 }
 function selectNearbyAttraction(id,centerMap=true){
  const place=getAllAttractions().find(item=>item.id===id);if(!place)return;
@@ -1411,7 +1440,7 @@ function toggleAttractionFilters(){
 }
 function openNearbyAttractions(){
  const panel=$('nearbyAttractionsPanel');
- if(panel.hidden){setAttractionViewportHeight();panel.hidden=false;$('mapPanel').classList.add('attractions-mode');document.body.classList.add('attractions-open');$('openNearbyAttractions').setAttribute('aria-expanded','true');renderNearbyAttractions();requestNearbyAttractionGps();setTimeout(()=>map.invalidateSize({pan:false}),160);}
+ if(panel.hidden){setAttractionViewportHeight();panel.hidden=false;$('mapPanel').classList.add('attractions-mode');document.body.classList.add('attractions-open');$('openNearbyAttractions').setAttribute('aria-expanded','true');renderNearbyAttractions();requestNearbyAttractionGps($('attractionRadius').value!=='all');setTimeout(()=>map.invalidateSize({pan:false}),160);}
  else closeNearbyAttractions();
 }
 function closeNearbyAttractions(){
@@ -1422,15 +1451,19 @@ function closeNearbyAttractions(){
  if(filterButton){filterButton.setAttribute('aria-expanded','false');filterButton.textContent='⚙ Filtry i wyszukiwanie';}
  $('mapPanel').classList.remove('attractions-mode');document.body.classList.remove('attractions-open');clearNearbyAttractionMarkers();setTimeout(()=>map.invalidateSize({pan:false}),160);
 }
-function requestNearbyAttractionGps(){
+function requestNearbyAttractionGps(centerMap=true){
  if(!navigator.geolocation){setAttractionsStatus('Ta przeglądarka nie udostępnia GPS. Możesz użyć środka mapy jako punktu odniesienia.','warning');return;}
  setAttractionsStatus('Ustalam lokalizację GPS…');
  navigator.geolocation.getCurrentPosition(position=>{
   attractionOrigin={lat:position.coords.latitude,lng:position.coords.longitude,label:'Twoja lokalizacja GPS'};
-  if(!navigationActive)map.setView([attractionOrigin.lat,attractionOrigin.lng],Math.max(map.getZoom(),12));
+  if(!navigationActive&&centerMap)map.setView([attractionOrigin.lat,attractionOrigin.lng],Math.max(map.getZoom(),12));
   loadPolandAttractionsCatalog();
  },error=>{
   const messages={1:'Brak zgody na GPS.',2:'Nie udało się ustalić GPS.',3:'Upłynął czas oczekiwania na GPS.'};
+  if($('attractionRadius').value==='all'){
+   setAttractionsStatus('Nie udało się ustalić GPS, ale możesz przeglądać cały katalog Polski.','warning');
+   loadPolandAttractionsCatalog();return;
+  }
   setAttractionsStatus((messages[error.code]||'Nie udało się ustalić GPS.')+' Użyj środka mapy albo zezwól na lokalizację.','warning');
   if(attractionOrigin)renderNearbyAttractions();
  },{enableHighAccuracy:true,maximumAge:60000,timeout:15000});
@@ -1588,7 +1621,7 @@ $('attractionRadius').addEventListener('change',loadPolandAttractionsCatalog);
 $('retryCatalogLoad').addEventListener('click',loadPolandAttractionsCatalog);
 $('attractionCategory').addEventListener('change',loadPolandAttractionsCatalog);
 $('attractionSearch').addEventListener('input',renderNearbyAttractions);
-$('attractionUseGps').addEventListener('click',requestNearbyAttractionGps);
+$('attractionUseGps').addEventListener('click',()=>requestNearbyAttractionGps(true));
 $('attractionUseMapCenter').addEventListener('click',useAttractionMapCenter);
 $('addCommunityAttraction').addEventListener('click',openCommunityAttractionDialog);
 $('communityAttractionUseGps').addEventListener('click',requestCommunityAttractionGps);
@@ -3383,7 +3416,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=068',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=069',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
