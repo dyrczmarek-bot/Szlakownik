@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.81 — poprawa widoczności przycisku zdjęcia
+- Na podstawie zrzutu ekranu z Androida ustalono, że przycisk aparatu nakładał się na kartę następnego manewru i był niemal niewidoczny przez niski kontrast.
+- Przeniesiono przycisk na prawą krawędź, do środkowej części ekranu, z dala od górnych komunikatów, karty manewru i przycisku „Wyśrodkuj”.
+- Zwiększono przycisk do 60 px, dodano białe tło, ciemne obramowanie, wyraźny symbol i wysoki poziom warstwy.
+- Dodano jawny selektor `.navigation-photo-button[hidden]`, żeby ukrywanie działało mimo bazowego stylu `display:grid`.
+- Bez zmian w logice nawigacji, routingu, GPS ani zapisu zdjęć. Wymaga ponownego testu na Androidzie.
+
 ## 0.80 — prototyp zdjęć z pieszej nawigacji
 - Dodano mały przycisk aparatu w pełnoekranowej nawigacji; jest widoczny wyłącznie dla aktywnej trasy pieszej z planera, po uzyskaniu pozycji GPS. Nie zmieniono routingu ani logiki nawigacji.
 - Panel aparatu pozwala wybrać zwykłe zdjęcie; pozycja „Panorama sferyczna 360°” jest pokazana jako „w przygotowaniu”, bez uruchamiania niegotowego modułu.

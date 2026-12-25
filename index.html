@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.80</title>
+<title>Szlakownik — wersja 0.81</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -463,6 +463,42 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
  .navigation-photo-button{width:48px;height:48px;right:12px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 68px)}
 }
 
+
+
+/* Poprawka 0.81: przycisk zdjęcia ma własną, czytelną pozycję i jawne reguły widoczności. */
+.navigation-photo-button[hidden]{display:none!important}
+#mapPanel.navigation-active-panel>#navigationPhotoButton:not([hidden]){
+ position:absolute!important;
+ z-index:6220!important;
+ top:50%!important;
+ right:max(12px,calc(env(safe-area-inset-right) + 10px))!important;
+ bottom:auto!important;
+ left:auto!important;
+ transform:translateY(-50%)!important;
+ display:grid!important;
+ place-items:center!important;
+ width:60px!important;
+ height:60px!important;
+ min-width:60px!important;
+ min-height:60px!important;
+ padding:0!important;
+ border:3px solid #123b2d!important;
+ border-radius:50%!important;
+ background:#fff!important;
+ color:#123b2d!important;
+ opacity:1!important;
+ box-shadow:0 4px 16px #0009!important;
+ pointer-events:auto!important;
+ touch-action:manipulation;
+}
+#mapPanel.navigation-active-panel>#navigationPhotoButton:not([hidden]) svg{
+ width:29px!important;height:29px!important;display:block!important;
+ stroke:currentColor!important;opacity:1!important;
+}
+#mapPanel.navigation-active-panel>#navigationPhotoButton:not([hidden]):active{
+ transform:translateY(-50%) scale(.96)!important;
+}
+
 </style>
 </head>
 <body>
@@ -691,7 +727,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.80 • prototyp zdjęć z pieszej nawigacji</footer>
+<footer>Szlakownik 0.81 • poprawa widoczności przycisku zdjęcia</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -4075,7 +4111,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=080',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=081',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });

@@ -16,7 +16,12 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.80**.
+Aktualna wersja: **0.81**.
+
+### Informacje o wersji 0.81
+
+- Poprawiono przycisk aparatu w pieszej nawigacji: jest umieszczony po prawej stronie, w środkowej części ekranu, poza kartą manewru i przyciskiem „Wyśrodkuj”.
+- Wzmocniono kontrast, obramowanie, rozmiar i warstwę przycisku. Dodano jawne ukrywanie przez `[hidden]`, aby styl przycisku nie ujawniał go poza warunkami aktywnej pieszej nawigacji.
 
 ### Informacje o wersji 0.80
 
