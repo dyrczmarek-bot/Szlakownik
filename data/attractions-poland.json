@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogId": "szlakownik-poland-core",
-  "catalogVersion": "0.69.0",
+  "catalogVersion": "0.70.0",
   "name": "Szlakownik — katalog podstawowych atrakcji Polski",
   "generatedAt": "2026-12-25",
   "coverage": "Poland",
@@ -9,7 +9,7 @@
   "regionCount": 16,
   "entriesPerRegion": 5,
   "description": "Redakcyjny zestaw startowy najważniejszych atrakcji. Nie jest pełną bazą wszystkich atrakcji ani oficjalnym rejestrem.",
-  "coordinateNote": "Współrzędne oznaczone jako approximate są pozycjami orientacyjnymi do kontroli na mapie. Współrzędne verified-source pochodzą ze źródeł publikujących jawne wartości; także one są punktem obiektu, nie zawsze dokładną pozycją wejścia.",
+  "coordinateNote": "Współrzędne verified-source są oparte na jawnych wartościach GPS lub współrzędnych obiektu podanych przez wskazane źródło; coordinatePoint wyjaśnia, czy pinezka oznacza wejście, obiekt, plac czy punkt reprezentacyjny. Współrzędne approximate są nadal orientacyjne i wymagają osobnego sprawdzenia.",
   "licenseNote": "Opisy są krótkimi tekstami redakcyjnymi Szlakownika. Nazwy i lokalizacje odnoszą się do rzeczywistych obiektów; link źródłowy wskazuje operatora obiektu lub regionalny portal turystyczny. Zdjęcia pobierane są osobno z Wikimedia Commons po kontroli licencji.",
   "regions": [
     "Dolnośląskie",
@@ -34,8 +34,8 @@
       "id": "dolnoslaskie-wroclaw-rynek",
       "name": "Rynek we Wrocławiu",
       "category": "historic",
-      "lat": 51.1093,
-      "lon": 17.0326,
+      "lat": 51.10959369574081,
+      "lon": 17.03200190911588,
       "type": "Zabytki",
       "city": "Wrocław",
       "region": "Dolnośląskie",
@@ -44,14 +44,17 @@
       "source": "Visit Wrocław",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rynek — punkt reprezentacyjny placu",
+      "coordinateSource": "Dolny Śląsk Travel — współrzędne GPS opublikowane dla Rynku we Wrocławiu",
+      "coordinateSourceUrl": "https://dolnyslask.travel/en/obiekt/rynek-we-wroclawiu"
     },
     {
       "id": "dolnoslaskie-szczeliniec-wielki",
       "name": "Szczeliniec Wielki",
       "category": "viewpoint",
-      "lat": 50.4844,
-      "lon": 16.3409,
+      "lat": 50.484768,
+      "lon": 16.34102025711377,
       "type": "Góry i punkty widokowe",
       "city": "Karłów",
       "region": "Dolnośląskie",
@@ -60,14 +63,17 @@
       "source": "Park Narodowy Gór Stołowych",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Punkt turystyczny na Szczelińcu Wielkim",
+      "coordinateSource": "Dolny Śląsk Travel — GPS X/Y dla Szczelińca Wielkiego",
+      "coordinateSourceUrl": "https://dolnyslask.travel/en/obiekt/szczeliniec-wielki"
     },
     {
       "id": "dolnoslaskie-bledne-skaly",
       "name": "Błędne Skały",
       "category": "nature",
-      "lat": 50.4801,
-      "lon": 16.292,
+      "lat": 50.480419,
+      "lon": 16.287206,
       "type": "Przyroda",
       "city": "Kudowa-Zdrój",
       "region": "Dolnośląskie",
@@ -76,7 +82,10 @@
       "source": "Park Narodowy Gór Stołowych",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Punkt wejściowo-dojazdowy Błędnych Skał",
+      "coordinateSource": "Dolny Śląsk Travel — GPS X/Y dla rezerwatu Błędne Skały",
+      "coordinateSourceUrl": "https://dolnyslask.travel/obiekt/le-rocce-errate"
     },
     {
       "id": "dolnoslaskie-panorama-raclawicka",
@@ -93,7 +102,9 @@
       "isCore": true,
       "priority": 1,
       "coordinateQuality": "verified-source",
-      "coordinateSource": "Muzeum Narodowe we Wrocławiu — oficjalne współrzędne geograficzne oddziału Panorama Racławicka (N 51°06′38.3″, E 17°02′40.9″)."
+      "coordinateSource": "Muzeum Narodowe we Wrocławiu — oficjalne współrzędne geograficzne oddziału Panorama Racławicka (N 51°06′38.3″, E 17°02′40.9″).",
+      "coordinatePoint": "Rotunda Panoramy Racławickiej",
+      "coordinateSourceUrl": "https://mnwr.pl/panorama-raclawicka/"
     },
     {
       "id": "dolnoslaskie-karkonoski-park",
@@ -125,14 +136,17 @@
       "source": "Kujawsko-Pomorskie Konstelacje dobrych miejsc",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rynek Staromiejski — punkt reprezentacyjny placu",
+      "coordinateSource": "Kujawsko-Pomorskie Konstelacje dobrych miejsc — punkt rynku w Toruniu",
+      "coordinateSourceUrl": "https://kujawsko-pomorskie.travel/odkrywaj-i-zwiedzaj/"
     },
     {
       "id": "kujawsko-biskupin",
       "name": "Muzeum Archeologiczne w Biskupinie",
       "category": "museum",
-      "lat": 52.7886,
-      "lon": 17.7381,
+      "lat": 52.784444,
+      "lon": 17.743333,
       "type": "Muzea i historia",
       "city": "Biskupin",
       "region": "Kujawsko-Pomorskie",
@@ -141,14 +155,17 @@
       "source": "Muzeum Archeologiczne w Biskupinie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rezerwat archeologiczny i kasy muzeum",
+      "coordinateSource": "Muzeum Archeologiczne w Biskupinie — oficjalne współrzędne WGS84",
+      "coordinateSourceUrl": "https://biskupin.pl/zwiedzanie/"
     },
     {
       "id": "kujawsko-ciechocinek-teznie",
       "name": "Tężnie solankowe w Ciechocinku",
       "category": "nature",
-      "lat": 52.8803,
-      "lon": 18.7922,
+      "lat": 52.890328,
+      "lon": 18.778749,
       "type": "Uzdrowiska i rekreacja",
       "city": "Ciechocinek",
       "region": "Kujawsko-Pomorskie",
@@ -157,14 +174,17 @@
       "source": "Kujawsko-Pomorskie Konstelacje dobrych miejsc",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zespół tężni solankowych",
+      "coordinateSource": "Znaczki Turystyczne — współrzędne GPS Tężni Solankowej w Ciechocinku",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/teznia-solankowa-w-ciechocinku-c897"
     },
     {
       "id": "kujawsko-kruszwica-mysia-wieza",
       "name": "Mysia Wieża w Kruszwicy",
       "category": "historic",
-      "lat": 52.6755,
-      "lon": 18.3295,
+      "lat": 52.6721084175518,
+      "lon": 18.3273732008163,
       "type": "Zabytki",
       "city": "Kruszwica",
       "region": "Kujawsko-Pomorskie",
@@ -173,14 +193,17 @@
       "source": "Kujawsko-Pomorskie Konstelacje dobrych miejsc",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Mysia Wieża — punkt obiektu",
+      "coordinateSource": "Państwowy Rejestr Nazw Geograficznych (Geoportal) — współrzędne WGS84",
+      "coordinateSourceUrl": "https://pzgik.geoportal.gov.pl/prng/ObiektFizjograficzny/PL.PZGiK.204.PRNG.00000000-0000-0000-0000-000000226885-346079"
     },
     {
       "id": "kujawsko-bydgoszcz-wyspa-mlynska",
       "name": "Wyspa Młyńska",
       "category": "historic",
-      "lat": 53.122,
-      "lon": 17.999,
+      "lat": 53.12263,
+      "lon": 17.99692,
       "type": "Zabytki i spacer",
       "city": "Bydgoszcz",
       "region": "Kujawsko-Pomorskie",
@@ -189,14 +212,17 @@
       "source": "Bydgoskie Centrum Informacji",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Środkowa część Wyspy Młyńskiej",
+      "coordinateSource": "Mapcarta / OpenStreetMap — geometria wyspy",
+      "coordinateSourceUrl": "https://mapcarta.com/W194791923"
     },
     {
       "id": "lubelskie-lublin-zamek",
       "name": "Zamek Lubelski i Kaplica Trójcy Świętej",
       "category": "historic",
-      "lat": 51.249,
-      "lon": 22.569,
+      "lat": 51.250594,
+      "lon": 22.571507,
       "type": "Zabytki",
       "city": "Lublin",
       "region": "Lubelskie",
@@ -205,14 +231,17 @@
       "source": "Muzeum Narodowe w Lublinie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Kaplica Trójcy Świętej na Zamku Lubelskim",
+      "coordinateSource": "Urząd Miasta Lublin — broszura turystyczna z jawnymi współrzędnymi GPS",
+      "coordinateSourceUrl": "https://lublin.eu/gfx/lublin/userfiles/_public/turystyka/materialy_do_pobrania/broszura_zawierajaca_szlaki_turystyczne_lublina_-_publikacja__do_pobrania_w_formacie_pdf.pdf#page=37"
     },
     {
       "id": "lubelskie-zamosc-rynek",
       "name": "Rynek Wielki w Zamościu",
       "category": "historic",
-      "lat": 50.717602,
-      "lon": 23.252577,
+      "lat": 50.716944,
+      "lon": 23.252222,
       "type": "Zabytki",
       "city": "Zamość",
       "region": "Lubelskie",
@@ -221,7 +250,10 @@
       "source": "lubelskie.travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rynek Wielki — punkt reprezentacyjny placu",
+      "coordinateSource": "Przewodnik po Zamościu — współrzędne Rynku Wielkiego",
+      "coordinateSourceUrl": "https://nowemiasto-zamosc.pl/przewodnik/rynek-wielki-zamosc"
     },
     {
       "id": "lubelskie-kazimierz-rynek",
@@ -243,8 +275,8 @@
       "id": "lubelskie-kozlowa-palac",
       "name": "Muzeum Zamoyskich w Kozłówce",
       "category": "museum",
-      "lat": 51.4504,
-      "lon": 22.4664,
+      "lat": 51.4598,
+      "lon": 22.48827,
       "type": "Muzea i pałace",
       "city": "Kozłówka",
       "region": "Lubelskie",
@@ -253,14 +285,17 @@
       "source": "Muzeum Zamoyskich w Kozłówce",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Zamoyskich — pałac",
+      "coordinateSource": "NaWycieczke — współrzędne GPS obiektu",
+      "coordinateSourceUrl": "https://www.nawycieczke.pl/pl/atrakcja/muzeum-zamoyskich-w-kozlowce"
     },
     {
       "id": "lubelskie-zwierzyniec-kosciol",
       "name": "Kościół na wodzie w Zwierzyńcu",
       "category": "historic",
-      "lat": 50.614,
-      "lon": 22.975,
+      "lat": 50.60902,
+      "lon": 22.96774,
       "type": "Zabytki",
       "city": "Zwierzyniec",
       "region": "Lubelskie",
@@ -269,14 +304,17 @@
       "source": "lubelskie.travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Kościół św. Jana Nepomucena na wodzie",
+      "coordinateSource": "NaWycieczke — współrzędne GPS kościoła",
+      "coordinateSourceUrl": "https://www.nawycieczke.pl/pl/atrakcja/kosciol-na-wodzie-w-zwierzyncu"
     },
     {
       "id": "lubuskie-park-muzakowski",
       "name": "Park Mużakowski",
       "category": "nature",
-      "lat": 51.5462,
-      "lon": 14.7208,
+      "lat": 51.549435,
+      "lon": 14.735219,
       "type": "Parki i przyroda",
       "city": "Łęknica",
       "region": "Lubuskie",
@@ -285,7 +323,10 @@
       "source": "Park Mużakowski",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Park Mużakowski — polski punkt wejściowy / informacyjny",
+      "coordinateSource": "Znaczki Turystyczne — GPS dla Parku Mużakowskiego w Łęknicy",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/park-muzakowski-leknica-c78"
     },
     {
       "id": "lubuskie-mru-pniewo",
@@ -301,14 +342,17 @@
       "source": "Muzeum Fortyfikacji i Nietoperzy w Pniewie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Fortyfikacji i Nietoperzy — wejście / kasa w Pniewie",
+      "coordinateSource": "Muzeum Fortyfikacji i Nietoperzy w Pniewie — punkt lokalizacji muzeum",
+      "coordinateSourceUrl": "https://bunkry.pl/"
     },
     {
       "id": "lubuskie-lagow-zamek",
       "name": "Zamek Joannitów w Łagowie",
       "category": "historic",
-      "lat": 52.334,
-      "lon": 15.299,
+      "lat": 52.33462,
+      "lon": 15.292958,
       "type": "Zabytki",
       "city": "Łagów",
       "region": "Lubuskie",
@@ -317,14 +361,17 @@
       "source": "Lubuska Regionalna Organizacja Turystyczna",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Joannitów w Łagowie",
+      "coordinateSource": "Znaczki Turystyczne — GPS dla Zamku Joannitów",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/zamek-joannitow-w-lagowie-c338"
     },
     {
       "id": "lubuskie-zielona-gora-palmiarnia",
       "name": "Palmiarnia w Zielonej Górze",
       "category": "family",
-      "lat": 51.939,
-      "lon": 15.505,
+      "lat": 51.938079,
+      "lon": 15.513687,
       "type": "Dla rodzin",
       "city": "Zielona Góra",
       "region": "Lubuskie",
@@ -333,7 +380,10 @@
       "source": "Visit Zielona Góra",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Palmiarnia — budynek wejściowy",
+      "coordinateSource": "Znaczki Turystyczne — GPS dla Palmiarni w Zielonej Górze",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/palmiarnia-w-zielonej-gorze-c319"
     },
     {
       "id": "lubuskie-lubniewice-park",
@@ -355,8 +405,8 @@
       "id": "lodzkie-piotrkowska",
       "name": "Ulica Piotrkowska",
       "category": "historic",
-      "lat": 51.759,
-      "lon": 19.456,
+      "lat": 51.766911,
+      "lon": 19.457088,
       "type": "Zabytki i spacer",
       "city": "Łódź",
       "region": "Łódzkie",
@@ -365,14 +415,17 @@
       "source": "Turystyczny Portal Łodzi",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Reprezentacyjny odcinek ulicy Piotrkowskiej",
+      "coordinateSource": "Znaczki Turystyczne — punkt GPS dla ulicy Piotrkowskiej w Łodzi",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/ulica-piotrkowska-w-lodzi-c1021"
     },
     {
       "id": "lodzkie-manufaktura",
       "name": "Manufaktura",
       "category": "historic",
-      "lat": 51.779,
-      "lon": 19.445,
+      "lat": 51.779451,
+      "lon": 19.446145,
       "type": "Zabytki przemysłowe",
       "city": "Łódź",
       "region": "Łódzkie",
@@ -381,7 +434,10 @@
       "source": "Turystyczny Portal Łodzi",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Manufaktura — wejście / punkt kompleksu",
+      "coordinateSource": "Znaczki Turystyczne — GPS dla Manufaktury w Łodzi",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne.html?col=o&maxmap=1&srt=a"
     },
     {
       "id": "lodzkie-ksiezy-mlyn",
@@ -403,8 +459,8 @@
       "id": "lodzkie-nieborow-palac",
       "name": "Pałac w Nieborowie",
       "category": "historic",
-      "lat": 52.077,
-      "lon": 20.07,
+      "lat": 52.06659,
+      "lon": 20.07018,
       "type": "Pałace i ogrody",
       "city": "Nieborów",
       "region": "Łódzkie",
@@ -413,7 +469,10 @@
       "source": "Muzeum w Nieborowie i Arkadii",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Pałac w Nieborowie — wejście do zespołu",
+      "coordinateSource": "Audio Guide — współrzędne GPS Muzeum w Nieborowie",
+      "coordinateSourceUrl": "https://www.audio-guide.pl/obiekt.php?id=32"
     },
     {
       "id": "lodzkie-arkadia-park",
@@ -435,8 +494,8 @@
       "id": "malopolskie-wawel",
       "name": "Zamek Królewski na Wawelu",
       "category": "historic",
-      "lat": 50.0545,
-      "lon": 19.9354,
+      "lat": 50.054604,
+      "lon": 19.937224,
       "type": "Zabytki",
       "city": "Kraków",
       "region": "Małopolskie",
@@ -445,14 +504,17 @@
       "source": "Zamek Królewski na Wawelu",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Królewski na Wawelu — punkt obiektu",
+      "coordinateSource": "VisitMałopolska — współrzędne GPS Zamku Królewskiego na Wawelu",
+      "coordinateSourceUrl": "https://visitmalopolska.pl/en/obiekt/-/poi/zamek-krolewski-na-wawelu"
     },
     {
       "id": "malopolskie-wieliczka",
       "name": "Kopalnia Soli „Wieliczka”",
       "category": "underground",
-      "lat": 49.98347,
-      "lon": 20.05378,
+      "lat": 49.98348,
+      "lon": 20.05477,
       "type": "Podziemia i zabytki",
       "city": "Wieliczka",
       "region": "Małopolskie",
@@ -461,7 +523,10 @@
       "source": "Kopalnia Soli „Wieliczka”",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Trasa Turystyczna — szyb Daniłowicza, wejście dla zwiedzających",
+      "coordinateSource": "Kopalnia Soli Wieliczka — oficjalna mapa i współrzędne wejścia do Trasy Turystycznej",
+      "coordinateSourceUrl": "https://www.kopalnia.pl/turysta-indywidualny/informacje-praktyczne/mapa-i-dojazd"
     },
     {
       "id": "malopolskie-morskie-oko",
@@ -499,8 +564,8 @@
       "id": "malopolskie-trzy-korony",
       "name": "Trzy Korony",
       "category": "viewpoint",
-      "lat": 49.4166,
-      "lon": 20.4133,
+      "lat": 49.413913,
+      "lon": 20.414222,
       "type": "Góry i punkty widokowe",
       "city": "Sromowce Niżne",
       "region": "Małopolskie",
@@ -509,7 +574,10 @@
       "source": "Pieniński Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Trzy Korony — platforma widokowa na Okrąglicy",
+      "coordinateSource": "PTTK Szlaki Turystyczne Małopolski — współrzędne punktu i wieży widokowej",
+      "coordinateSourceUrl": "https://malopolska.szlaki.pttk.pl/2309-pttk-malopolska-trzy-korony"
     },
     {
       "id": "mazowieckie-zamek-krolewski",
@@ -525,7 +593,10 @@
       "source": "Zamek Królewski w Warszawie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Królewski — Plac Zamkowy 4",
+      "coordinateSource": "Rada Europy / Szlak Kulturowy — główny punkt GPS Zamku Królewskiego w Warszawie",
+      "coordinateSourceUrl": "https://www.coe.int/pl/web/cultural-routes/-/royal-castle-in-warsaw"
     },
     {
       "id": "mazowieckie-lazienki",
@@ -547,8 +618,8 @@
       "id": "mazowieckie-zelazowa-wola",
       "name": "Dom Urodzenia Fryderyka Chopina",
       "category": "museum",
-      "lat": 52.261,
-      "lon": 20.315,
+      "lat": 52.257276,
+      "lon": 20.310441,
       "type": "Muzea i kultura",
       "city": "Żelazowa Wola",
       "region": "Mazowieckie",
@@ -557,14 +628,17 @@
       "source": "Narodowy Instytut Fryderyka Chopina",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Dom Urodzenia Fryderyka Chopina — muzeum",
+      "coordinateSource": "Moto Przystań — GPS dla Domu Urodzenia Fryderyka Chopina",
+      "coordinateSourceUrl": "https://motoprzystan.pl/pl/okolice/zelazowa-wola/"
     },
     {
       "id": "mazowieckie-czersk",
       "name": "Zamek Książąt Mazowieckich w Czersku",
       "category": "historic",
-      "lat": 51.965,
-      "lon": 21.235,
+      "lat": 51.958987204,
+      "lon": 21.234147103,
       "type": "Zamki i ruiny",
       "city": "Czersk",
       "region": "Mazowieckie",
@@ -573,14 +647,17 @@
       "source": "Zamek Czersk",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Książąt Mazowieckich w Czersku",
+      "coordinateSource": "Kraina Jeziorki — współrzędne GPS Zamku w Czersku",
+      "coordinateSourceUrl": "https://kraina-jeziorki.pl/Poi/a%2C226/"
     },
     {
       "id": "mazowieckie-plock-katedra",
       "name": "Bazylika katedralna w Płocku",
       "category": "historic",
-      "lat": 52.544,
-      "lon": 19.685,
+      "lat": 52.541535,
+      "lon": 19.689036,
       "type": "Zabytki",
       "city": "Płock",
       "region": "Mazowieckie",
@@ -589,7 +666,10 @@
       "source": "Diecezja Płocka",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Bazylika katedralna — wejście / punkt obiektu",
+      "coordinateSource": "Skarbiec Mazowiecki — współrzędne GPS Bazyliki Katedralnej w Płocku",
+      "coordinateSourceUrl": "https://www.skarbiecmazowiecki.pl/obiekty/bazylika-katedralna-pw-wniebowziecia-nmp-przytycki-plock-tumska-1-18%2C1.html"
     },
     {
       "id": "opolskie-moszna",
@@ -605,7 +685,10 @@
       "source": "Zamek Moszna",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Moszna — punkt obiektu",
+      "coordinateSource": "Zamek Moszna — współrzędne punktu zamku",
+      "coordinateSourceUrl": "https://www.moszna-zamek.pl/"
     },
     {
       "id": "opolskie-gora-sw-anny",
@@ -637,7 +720,10 @@
       "source": "MOSiR Opole",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Wieża Piastowska — punkt obiektu",
+      "coordinateSource": "VisitOpolskie — jawne współrzędne GPS Wieży Piastowskiej",
+      "coordinateSourceUrl": "https://www.visitopolskie.pl/strona/odkrywaj/931-wieza-piastowska-w-opolu"
     },
     {
       "id": "opolskie-paczkow-mury",
@@ -659,8 +745,8 @@
       "id": "opolskie-krasiejow",
       "name": "JuraPark Krasiejów",
       "category": "family",
-      "lat": 50.666,
-      "lon": 18.265,
+      "lat": 50.65976995,
+      "lon": 18.267388457008,
       "type": "Dla rodzin i nauki",
       "city": "Krasiejów",
       "region": "Opolskie",
@@ -669,14 +755,17 @@
       "source": "JuraPark Krasiejów",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "JuraPark Krasiejów — wejście dla zwiedzających",
+      "coordinateSource": "VisitOpolskie — współrzędne GPS JuraParku Krasiejów",
+      "coordinateSourceUrl": "https://www.visitopolskie.pl/strona/odkrywaj/jurapark-krasiejow"
     },
     {
       "id": "podkarpackie-lancut",
       "name": "Zamek w Łańcucie",
       "category": "historic",
-      "lat": 50.068,
-      "lon": 22.229,
+      "lat": 50.06847222,
+      "lon": 22.23462778,
       "type": "Zamki i pałace",
       "city": "Łańcut",
       "region": "Podkarpackie",
@@ -685,14 +774,17 @@
       "source": "Muzeum-Zamek w Łańcucie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek w Łańcucie — punkt zwiedzania",
+      "coordinateSource": "ZamkoMania — współrzędne GPS Zamku w Łańcucie",
+      "coordinateSourceUrl": "https://zamkomania.pl/lancut.php"
     },
     {
       "id": "podkarpackie-sanok-skansen",
       "name": "Muzeum Budownictwa Ludowego w Sanoku",
       "category": "museum",
-      "lat": 49.565,
-      "lon": 22.209,
+      "lat": 49.57392,
+      "lon": 22.207393,
       "type": "Muzea i etnografia",
       "city": "Sanok",
       "region": "Podkarpackie",
@@ -701,7 +793,10 @@
       "source": "Muzeum Budownictwa Ludowego w Sanoku",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Budownictwa Ludowego — wejście / kasa",
+      "coordinateSource": "Muzeum Budownictwa Ludowego w Sanoku — oficjalne GPS lokalizacji skansenu",
+      "coordinateSourceUrl": "https://www.skansen.mblsanok.pl/organizacja.html"
     },
     {
       "id": "podkarpackie-wetlina",
@@ -723,8 +818,8 @@
       "id": "podkarpackie-przemysl-rynek",
       "name": "Rynek w Przemyślu",
       "category": "historic",
-      "lat": 49.783,
-      "lon": 22.767,
+      "lat": 49.7822222,
+      "lon": 22.7688889,
       "type": "Zabytki",
       "city": "Przemyśl",
       "region": "Podkarpackie",
@@ -733,7 +828,10 @@
       "source": "Muzeum Narodowe Ziemi Przemyskiej",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rynek w Przemyślu — punkt reprezentacyjny placu",
+      "coordinateSource": "Podkarpacka Komisja Filmowa — GPS dla Rynku w Przemyślu (konwersja z DMS)",
+      "coordinateSourceUrl": "https://podkarpackiefilm.pl/lokacje/rynek-przemysl"
     },
     {
       "id": "podkarpackie-solina-dam",
@@ -803,8 +901,8 @@
       "id": "podlaskie-kruszyniany-meczet",
       "name": "Meczet tatarski w Kruszynianach",
       "category": "historic",
-      "lat": 53.091,
-      "lon": 23.803,
+      "lat": 53.17774,
+      "lon": 23.8137,
       "type": "Zabytki i kultura",
       "city": "Kruszyniany",
       "region": "Podlaskie",
@@ -813,7 +911,10 @@
       "source": "Podlaskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Meczet tatarski w Kruszynianach — wejście",
+      "coordinateSource": "Zwiedzamy Polskę — współrzędne GPS Meczetu w Kruszynianach",
+      "coordinateSourceUrl": "https://zwiedzamypolske.travel.pl/meczet-w-kruszynianach/"
     },
     {
       "id": "podlaskie-augustow-kanal",
@@ -835,8 +936,8 @@
       "id": "pomorskie-gdansk-fontanna",
       "name": "Fontanna Neptuna i Długi Targ",
       "category": "historic",
-      "lat": 54.348,
-      "lon": 18.653,
+      "lat": 54.348568,
+      "lon": 18.653267,
       "type": "Zabytki",
       "city": "Gdańsk",
       "region": "Pomorskie",
@@ -845,7 +946,10 @@
       "source": "Visit Gdańsk",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Fontanna Neptuna na Długim Targu",
+      "coordinateSource": "Pomorskie Travel — współrzędne GPS Fontanny Neptuna",
+      "coordinateSourceUrl": "https://pomorskie.travel/obiekt/fontanna-neptuna-w-gdansku/"
     },
     {
       "id": "pomorskie-malbork",
@@ -883,8 +987,8 @@
       "id": "pomorskie-hel-latarnia",
       "name": "Latarnia Morska Hel",
       "category": "viewpoint",
-      "lat": 54.603,
-      "lon": 18.807,
+      "lat": 54.599964,
+      "lon": 18.811812,
       "type": "Punkty widokowe",
       "city": "Hel",
       "region": "Pomorskie",
@@ -893,7 +997,10 @@
       "source": "Urząd Miasta Hel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Latarnia Morska Hel — wejście",
+      "coordinateSource": "Pomorskie Travel — współrzędne GPS latarni",
+      "coordinateSourceUrl": "https://pomorskie.travel/obiekt/latarnia-morska-hel/"
     },
     {
       "id": "pomorskie-westerplatte",
@@ -947,8 +1054,8 @@
       "id": "slaskie-nikiszowiec",
       "name": "Nikiszowiec",
       "category": "historic",
-      "lat": 50.254,
-      "lon": 19.083,
+      "lat": 50.243718418068696,
+      "lon": 19.08219592707514,
       "type": "Architektura i historia",
       "city": "Katowice",
       "region": "Śląskie",
@@ -957,7 +1064,10 @@
       "source": "Śląska Organizacja Turystyczna",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Plac Wyzwolenia — centralny punkt Nikiszowca",
+      "coordinateSource": "Portal miasta Katowice — opublikowane współrzędne Nikiszowca",
+      "coordinateSourceUrl": "https://portal.katowice.pl/informator-miejsce-nikiszowiec"
     },
     {
       "id": "slaskie-ogrodzieniec",
@@ -979,8 +1089,8 @@
       "id": "slaskie-guido",
       "name": "Kopalnia Guido",
       "category": "underground",
-      "lat": 50.299,
-      "lon": 18.786,
+      "lat": 50.289567,
+      "lon": 18.791745,
       "type": "Podziemia i technika",
       "city": "Zabrze",
       "region": "Śląskie",
@@ -989,14 +1099,17 @@
       "source": "Muzeum Górnictwa Węglowego w Zabrzu",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Kopalnia Guido — wejście dla zwiedzających",
+      "coordinateSource": "Rada Europy / European Route of Industrial Heritage — GPS lokalizacji Kopalni Guido",
+      "coordinateSourceUrl": "https://www.coe.int/en/web/cultural-routes/-/coal-mining-museum-in-zabrze"
     },
     {
       "id": "swietokrzyskie-checiny-zamek",
       "name": "Zamek Królewski w Chęcinach",
       "category": "historic",
-      "lat": 50.799,
-      "lon": 20.462,
+      "lat": 50.79763,
+      "lon": 20.45965,
       "type": "Zamki i ruiny",
       "city": "Chęciny",
       "region": "Świętokrzyskie",
@@ -1005,7 +1118,10 @@
       "source": "Zamek Królewski w Chęcinach",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Królewski w Chęcinach — punkt turystyczny",
+      "coordinateSource": "Geopark Świętokrzyski — GPS dla Zamku Królewskiego w Chęcinach",
+      "coordinateSourceUrl": "https://geopark.pl/checiny-zamek-krolewski/"
     },
     {
       "id": "swietokrzyskie-sandomierz-stare-miasto",
@@ -1027,8 +1143,8 @@
       "id": "swietokrzyskie-krzyztopor",
       "name": "Zamek Krzyżtopór w Ujeździe",
       "category": "historic",
-      "lat": 50.711,
-      "lon": 21.292,
+      "lat": 50.71395,
+      "lon": 21.310583,
       "type": "Zamki i ruiny",
       "city": "Ujazd",
       "region": "Świętokrzyskie",
@@ -1037,14 +1153,17 @@
       "source": "Zamek Krzyżtopór",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Krzyżtopór — główna brama / punkt obiektu",
+      "coordinateSource": "Zamki.net.pl — współrzędne GPS Zamku Krzyżtopór",
+      "coordinateSourceUrl": "https://zamki.net.pl/gps-info.php?k=ujazd-swk&m=Ujazd+%28woj.+%C5%9Bwi%C4%99tokrzyskie%29&n=Zamek+Krzy%C5%BCtop%C3%B3r"
     },
     {
       "id": "swietokrzyskie-kadzielnia",
       "name": "Rezerwat Kadzielnia",
       "category": "nature",
-      "lat": 50.861,
-      "lon": 20.618,
+      "lat": 50.86126,
+      "lon": 20.61753,
       "type": "Przyroda i geologia",
       "city": "Kielce",
       "region": "Świętokrzyskie",
@@ -1053,7 +1172,10 @@
       "source": "Świętokrzyskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rezerwat Kadzielnia — punkt wejściowo-spacerowy",
+      "coordinateSource": "Geopark Świętokrzyski — GPS dla Kadzielni",
+      "coordinateSourceUrl": "https://geopark.pl/kadzielnia/"
     },
     {
       "id": "swietokrzyskie-swiety-krzyz",
@@ -1075,8 +1197,8 @@
       "id": "warminsko-olsztyn-zamek",
       "name": "Zamek Kapituły Warmińskiej w Olsztynie",
       "category": "historic",
-      "lat": 53.777,
-      "lon": 20.476,
+      "lat": 53.77756697767799,
+      "lon": 20.474658995378974,
       "type": "Zabytki i muzea",
       "city": "Olsztyn",
       "region": "Warmińsko-Mazurskie",
@@ -1085,7 +1207,10 @@
       "source": "Muzeum Warmii i Mazur",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Kapituły Warmińskiej — wejście / punkt obiektu",
+      "coordinateSource": "Europejska Trasa Gotyku Ceglanego — współrzędne GPS Zamku w Olsztynie",
+      "coordinateSourceUrl": "https://www.eurob.org/item/olsztyn_zamek/?lang=pl"
     },
     {
       "id": "warminsko-frombork-katedra",
@@ -1187,8 +1312,8 @@
       "id": "wielkopolskie-kornik-zamek",
       "name": "Zamek w Kórniku",
       "category": "historic",
-      "lat": 52.247,
-      "lon": 17.09,
+      "lat": 52.244054,
+      "lon": 17.090881,
       "type": "Zamki i muzea",
       "city": "Kórnik",
       "region": "Wielkopolskie",
@@ -1197,7 +1322,10 @@
       "source": "Biblioteka Kórnicka PAN",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek w Kórniku — wejście",
+      "coordinateSource": "Nasze Wycieczki — współrzędne przed wejściem do Zamku w Kórniku",
+      "coordinateSourceUrl": "https://www.naszewycieczki.pl/woj-wielkopolskie/61-ciekawe-miejsca/550-zamek-w-korniku"
     },
     {
       "id": "wielkopolskie-rogalin-palac",
@@ -1219,8 +1347,8 @@
       "id": "wielkopolskie-lednica",
       "name": "Wielkopolski Park Etnograficzny w Dziekanowicach",
       "category": "museum",
-      "lat": 52.531,
-      "lon": 17.382,
+      "lat": 52.513055,
+      "lon": 17.383888,
       "type": "Muzea i etnografia",
       "city": "Dziekanowice",
       "region": "Wielkopolskie",
@@ -1229,7 +1357,10 @@
       "source": "Muzeum Pierwszych Piastów na Lednicy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Wielkopolski Park Etnograficzny — punkt wejściowy",
+      "coordinateSource": "Znaczki Turystyczne — GPS dla Wielkopolskiego Parku Etnograficznego w Dziekanowicach",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/wielkopolski-park-etnograficzny-w-dziekanowicach-c379"
     },
     {
       "id": "zachodniopomorskie-szczecin-zamek",
