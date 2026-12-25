@@ -16,18 +16,18 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.73**.
+Aktualna wersja: **0.74**.
 
 ### Działające elementy prototypu
 
 - Mapa Leaflet z podkładem OpenStreetMap i widokiem satelitarnym.
 - Widok początkowy obejmujący Polskę oraz przycisk powrotu do widoku ogólnopolskiego.
 - Wyszukiwanie Photon/OpenStreetMap z uwzględnieniem kraju i kontekstu geograficznego; dodatkowe rozpoznawanie sklejonych zapisów numeru, ulicy i miejscowości z kontrolą dokładnej nazwy miejscowości, ulicy i numeru domu.
-- Planowanie tras pieszych, samochodowych i rowerowych przez publiczną usługę Valhalla; długie trasy piesze i rowerowe są dzielone na krótsze odcinki i łączone w jeden przebieg. Dla profilu pieszego wysyłany jest jawny tryb `pedestrian` z kryterium najkrótszej odległości, a warianty piesze są sortowane przede wszystkim według długości; wybór samochodowy i rowerowy zachowuje dotychczasowy ranking. PWA wymusza sprawdzenie nowego Service Workera i odświeża stronę po jego aktywacji.
+- Planowanie tras pieszych, samochodowych i rowerowych przez publiczną usługę Valhalla; długie trasy piesze i rowerowe są dzielone na krótsze odcinki i łączone w jeden przebieg. Dla profilu pieszego wysyłany jest jawny tryb `pedestrian` z kryterium najkrótszej odległości, a warianty piesze są sortowane przede wszystkim według długości. W nawigacji samochodowej po trzech kolejnych wiarygodnych odczytach GPS potwierdzających zjazd z wyznaczonej trasy aplikacja automatycznie wyznacza nową trasę od bieżącej pozycji do celu, zachowując nieosiągnięte punkty pośrednie; ponowienia mają limit i zabezpieczenie przed użyciem wyniku po zakończeniu nawigacji. Ranking wariantów samochodowych i rowerowych pozostaje bez zmian. PWA wymusza sprawdzenie nowego Service Workera i odświeża stronę po jego aktywacji.
 - Punkty pośrednie i alternatywne warianty tras A–B, jeżeli usługa je zwraca.
 - Rysowanie własnych tras, import i eksport GPX.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
-- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie.
+- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie. W poziomym układzie mapy nakładki są mniejsze i ustawione przy krawędziach, aby nie zasłaniać centrum mapy.
 - Pogoda oparta na Open-Meteo.
 - Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.
 - Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Wszystkie 80 rekordów ma status `verified-source` i zawiera opis wskazywanego punktu, źródło współrzędnych oraz link do tego źródła. Nie pozostały wpisy `approximate`. Każdy potwierdzony rekord zawiera opis punktu i link do źródła współrzędnych.
@@ -60,6 +60,14 @@ Aktualna wersja: **0.73**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.74
+
+- Dodano kompaktowy układ nawigacji w orientacji poziomej: pasek statusu jest ograniczony do części szerokości ekranu, karta manewru trafia do dolnego lewego rogu, a przyciski pogody i wyśrodkowania pozostają przy krawędziach.
+- Dodano automatyczne przeliczanie tras samochodowych po trzech kolejnych wiarygodnych odczytach GPS potwierdzających zjazd z przebiegu. Nowe zapytanie rozpoczyna się w bieżącej lokalizacji GPS i prowadzi do celu.
+- Przy przeliczaniu zachowywane są nieosiągnięte punkty pośrednie. Nowa trasa jest pokazywana bez zmiany poziomu powiększenia mapy.
+- Dodano blokadę równoległych zapytań, limit czasu pomiędzy ponowieniami, narastające opóźnienie po błędach oraz identyfikator sesji, który zapobiega zastosowaniu wyniku po zatrzymaniu lub ponownym uruchomieniu nawigacji.
+- Automatyczne przeliczanie dotyczy wyłącznie nawigacji samochodowej. Piesza nawigacja, ranking wariantów pieszych, routing rowerowy i wyszukiwanie adresów pozostają bez zmian.
 
 ### Informacje o wersji 0.73
 
