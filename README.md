@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.66**.
+Aktualna wersja: **0.67**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,17 @@ Aktualna wersja: **0.66**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.67
+
+- Naprawiono przejście z trybu kompaktowego planowania do pełnoekranowej nawigacji: podczas startu usuwane są klasy `planner-mode` i `route-planner-mode`, które wcześniej ukrywały kartę manewru, pogodę i elementy sterujące.
+- Po zakończeniu nawigacji tryb planowania jest przywracany, jeśli użytkownik nadal znajduje się na stronie planowania.
+- Karta następnego manewru, wskaźnik utrzymania ekranu, panel pogody i przycisk „Wyśrodkuj” są dostępne w trybie nawigacji. Przycisk „Wyśrodkuj” pozostaje widoczny także po użyciu.
+- Kamery RedLight powiązane relacją OSM są prezentowane jako jeden znacznik skrzyżowania zamiast osobnych znaczników dla każdego członu relacji.
+- Dodano grupowanie bliskich punktów RedLight (do 55 m, przy zbliżonym położeniu wzdłuż trasy), a dymek pokazuje liczbę zgrupowanych urządzeń i powiązane obiekty OSM.
+- Podsumowanie rozróżnia liczbę skrzyżowań RedLight i liczbę urządzeń w tych grupach.
+- Fotoradary i odcinkowe pomiary prędkości pozostają oddzielnymi oznaczeniami.
+- Nie zmieniano obliczania tras, geokodowania, zdjęć atrakcji ani logiki głosowego prowadzenia.
 
 ### Informacje o wersji 0.66
 
