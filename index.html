@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.72</title>
+<title>Szlakownik — wersja 0.73</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -503,7 +503,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.72 • zweryfikowany katalog lokalizacji atrakcji</footer>
+<footer>Szlakownik 0.73 • krótsze trasy piesze i synchronizacja nawigacji GPS</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1079,7 +1079,7 @@ let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
 let lastLongBicycleSegmentCount=0;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,navigationProgressMeters=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
-let navigationLastPositionTimestamp=0,navigationArrivalStreak=0;
+let navigationLastPositionTimestamp=0,navigationArrivalStreak=0,navigationSpeechUtterance=null;
 let navigationWakeLock=null,navigationWakeLockPending=false;
 let navigationBrowseMode=false,navigationProgrammaticMapChange=false;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0,offRouteStreak=0;
@@ -2033,6 +2033,9 @@ async function calculateRoute(){
   const costing=$('travelMode').value;
   setPlannerStatus((approximateAddressNotes.length?approximateAddressNotes.join(' ')+' ':'')+'Punkty odnalezione. Szukam najlepszej trasy'+(plannerPoints.length===2?' i wariantów alternatywnych':'')+' ('+(costing==='pedestrian'?'pieszo':costing==='auto'?'samochodem':'rowerem')+')…');
   const payload={locations:resolved.map((p,i)=>({lat:p.lat,lon:p.lng,type:(i>0&&i<resolved.length-1)?'through':'break',radius:35})),costing,units:'kilometers',language:'pl-PL'};
+  // W profilu pieszym wybieramy przebieg według dystansu, nie czasu jazdy.
+  // Valhalla nadal respektuje dostęp dla pieszych i geometrię sieci OSM.
+  if(costing==='pedestrian')payload.costing_options={pedestrian:{shortest:true}};
   if(resolved.length===2)payload.alternates=2;
   let data=null;
   lastLongPedestrianSegmentCount=0;
@@ -2055,7 +2058,7 @@ async function calculateRoute(){
        {lat:segmentStart.lat,lon:segmentStart.lng,type:'break',radius:segmentStart.synthetic?250:35},
        {lat:target.lat,lon:target.lng,type:'break',radius:target.synthetic?250:35}
       ],
-      costing:'pedestrian',units:'kilometers',language:'pl-PL'
+      costing:'pedestrian',costing_options:{pedestrian:{shortest:true}},units:'kilometers',language:'pl-PL'
      };
      const segmentData=await requestValhallaTrip(segmentPayload,label);
      const segmentGeometry=decodeTripGeometry(segmentData.trip);
@@ -2116,7 +2119,7 @@ async function calculateRoute(){
    const first=coords[0],last=coords[coords.length-1];
    return {trip,coords,index,snapStart:Math.round(L.latLng(resolved[0].lat,resolved[0].lng).distanceTo(L.latLng(first[0],first[1]))),snapEnd:Math.round(L.latLng(resolved[resolved.length-1].lat,resolved[resolved.length-1].lng).distanceTo(L.latLng(last[0],last[1])))};
   }).filter(Boolean);
-  routeOptions=rankRouteOptions(routeOptions);
+  routeOptions=rankRouteOptions(routeOptions,costing);
   if(!routeOptions.length)throw new Error('Serwer nie zwrócił poprawnego przebiegu trasy.');
   stage='wyświetlanie wariantów na mapie';window.__szlakownikLastRouteStage=stage;
   selectRouteOption(0,true);
@@ -2171,24 +2174,36 @@ function setRouteEnforcementStatus(message,state='loading'){
  if(!panel)return;
  panel.hidden=false;panel.dataset.state=state;panel.textContent=message;
 }
-function routePointMeasure(lat,lon,minAlongMeters=0){
+function routePointMeasure(lat,lon,minAlongMeters=0,maxAlongMeters=Infinity,preferredAlongMeters=null){
  if(routeGeometry.length<2)return {distanceMeters:Infinity,alongMeters:0,segmentIndex:0};
  const rad=Math.PI/180,pointLat=Number(lat),pointLon=Number(lon);
- let bestDistance=Infinity,bestAlong=0,bestSegment=0;
+ const minAlong=Math.max(0,Number(minAlongMeters)||0);
+ const maxAlong=Number.isFinite(Number(maxAlongMeters))?Math.max(minAlong,Number(maxAlongMeters)):Infinity;
+ const preferred=Number.isFinite(Number(preferredAlongMeters))?Number(preferredAlongMeters):null;
+ let bestDistance=Infinity,bestScore=Infinity,bestAlong=0,bestSegment=0;
  for(let i=0;i<routeGeometry.length-1;i++){
   const segmentStart=routeCumulativeMeters[i]||0;
   const segmentEnd=routeCumulativeMeters[i+1]||segmentStart;
-  if(segmentEnd<minAlongMeters)continue;
+  if(segmentEnd<minAlong||segmentStart>maxAlong)continue;
   const a=routeGeometry[i],b=routeGeometry[i+1];
   const cos=Math.cos(((pointLat+Number(a[0])+Number(b[0]))/3)*rad);
   const sx=111320*Math.max(.05,Math.abs(cos)),sy=110540;
   const ax=Number(a[1])*sx,ay=Number(a[0])*sy,bx=Number(b[1])*sx,by=Number(b[0])*sy;
   const px=pointLon*sx,py=pointLat*sy,dx=bx-ax,dy=by-ay,denominator=dx*dx+dy*dy;
-  const t=denominator>0?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/denominator)):0;
+  const segmentLength=Math.max(0,segmentEnd-segmentStart);
+  const tMin=segmentLength>0?Math.max(0,Math.min(1,(minAlong-segmentStart)/segmentLength)):0;
+  const tMax=Number.isFinite(maxAlong)&&segmentLength>0?Math.max(0,Math.min(1,(maxAlong-segmentStart)/segmentLength)):1;
+  if(tMax<tMin)continue;
+  const rawT=denominator>0?((px-ax)*dx+(py-ay)*dy)/denominator:0;
+  const t=Math.max(tMin,Math.min(tMax,rawT));
   const distance=Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
-  if(distance<bestDistance){bestDistance=distance;bestAlong=segmentStart+(segmentEnd-segmentStart)*t;bestSegment=i;}
+  const along=segmentStart+segmentLength*t;
+  // Przy bliskich równoległych odcinkach preferuj część trasy zgodną z dotychczasowym postępem.
+  const continuityPenalty=preferred===null?0:Math.min(24,Math.abs(along-preferred)*.16);
+  const score=distance+continuityPenalty;
+  if(score<bestScore){bestScore=score;bestDistance=distance;bestAlong=along;bestSegment=i;}
  }
- return {distanceMeters:bestDistance,alongMeters:bestAlong,segmentIndex:bestSegment};
+ return {distanceMeters:bestDistance,alongMeters:bestAlong,segmentIndex:bestSegment,score:bestScore};
 }
 function routeDeviceType(tags){
  const highway=String(tags.highway||'').toLowerCase();
@@ -2505,15 +2520,20 @@ function routeOptionLabel(option,index){
  const details=length.toFixed(1)+' km • około '+formatDuration(Math.max(1,Math.round(seconds/60)));
  return {title,details,tags};
 }
-function rankRouteOptions(options){
+function rankRouteOptions(options,costing=$('travelMode')?.value){
  if(!options.length)return options;
  const minLength=Math.min(...options.map(item=>Number(item.trip?.summary?.length||Infinity)));
  const minTime=Math.min(...options.map(item=>Number(item.trip?.summary?.time||Infinity)));
  options.forEach(item=>{
   const length=Number(item.trip?.summary?.length||minLength);
   const seconds=Number(item.trip?.summary?.time||minTime);
-  // Równoważymy dystans i czas, by wskazać najlepszy kompromis.
-  item.preferenceScore=(length/Math.max(minLength,0.001)+seconds/Math.max(minTime,1))/2;
+  if(costing==='pedestrian'){
+   // Dla pieszego pierwszeństwo ma faktyczna długość przebiegu.
+   item.preferenceScore=length;
+  }else{
+   // Zachowujemy dotychczasowy kompromis czasu i długości dla auta i roweru.
+   item.preferenceScore=(length/Math.max(minLength,0.001)+seconds/Math.max(minTime,1))/2;
+  }
  });
  return options.sort((a,b)=>a.preferenceScore-b.preferenceScore||
   Number(a.trip?.summary?.time||0)-Number(b.trip?.summary?.time||0)||
@@ -2602,10 +2622,22 @@ function updateNavigationControls(){
  $('drawRouteMetrics').hidden=!hasRoute||!isDraw;
  $('drawNavigationStatus').hidden=!hasRoute||!isDraw;
 }
-function speakNavigation(text){if(!voiceEnabled||!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='pl-PL';utterance.rate=0.92;window.speechSynthesis.speak(utterance);}
-function setVoiceEnabled(enabled){voiceEnabled=!!enabled;if(!voiceEnabled&&'speechSynthesis' in window)window.speechSynthesis.cancel();['voiceToggle','drawVoiceToggle'].forEach(id=>{const el=$(id);if(el)el.textContent=voiceEnabled?'🔇 Wyłącz głos':'🔊 Włącz głos';});}
-$('voiceToggle').addEventListener('click',()=>{setVoiceEnabled(!voiceEnabled);if(voiceEnabled)speakNavigation('Komunikaty głosowe włączone.');});
-$('drawVoiceToggle').addEventListener('click',()=>{setVoiceEnabled(!voiceEnabled);if(voiceEnabled)speakNavigation('Komunikaty głosowe włączone.');});
+function speakNavigation(text,{interrupt=false}={}){
+ if(!voiceEnabled||!('speechSynthesis' in window))return false;
+ const synth=window.speechSynthesis;
+ // Zwykła zapowiedź nie ucina poprzedniego komunikatu. Pilne „Teraz” może go zastąpić.
+ if((synth.speaking||synth.pending)&&!interrupt)return false;
+ if(interrupt)synth.cancel();
+ const utterance=new SpeechSynthesisUtterance(String(text||''));
+ utterance.lang='pl-PL';utterance.rate=0.96;
+ navigationSpeechUtterance=utterance;
+ utterance.onend=()=>{if(navigationSpeechUtterance===utterance)navigationSpeechUtterance=null;};
+ utterance.onerror=()=>{if(navigationSpeechUtterance===utterance)navigationSpeechUtterance=null;};
+ try{synth.speak(utterance);return true;}catch(error){navigationSpeechUtterance=null;return false;}
+}
+function setVoiceEnabled(enabled){voiceEnabled=!!enabled;if(!voiceEnabled&&'speechSynthesis' in window){window.speechSynthesis.cancel();navigationSpeechUtterance=null;}['voiceToggle','drawVoiceToggle'].forEach(id=>{const el=$(id);if(el)el.textContent=voiceEnabled?'🔇 Wyłącz głos':'🔊 Włącz głos';});}
+$('voiceToggle').addEventListener('click',()=>{setVoiceEnabled(!voiceEnabled);if(voiceEnabled)speakNavigation('Komunikaty głosowe włączone.',{interrupt:true});});
+$('drawVoiceToggle').addEventListener('click',()=>{setVoiceEnabled(!voiceEnabled);if(voiceEnabled)speakNavigation('Komunikaty głosowe włączone.',{interrupt:true});});
 function enterNavigationBrowseMode(){
  if(!navigationActive||navigationProgrammaticMapChange)return;
  navigationBrowseMode=true;
@@ -2665,7 +2697,7 @@ function updateNavigationManeuver(progressMeters,offRoute=false){
   card.hidden=false;
   return;
  }
- const next=routeGuidance.find(step=>step.distanceMeters>=progressMeters-12);
+ const next=routeGuidance.find(step=>step.distanceMeters>=progressMeters-20);
  if(!next){card.hidden=true;return;}
  const remaining=Math.max(0,next.distanceMeters-progressMeters);
  const exitCount=getRoundaboutExitCount(next);
@@ -2791,30 +2823,39 @@ function calculateBearing(from,to){
 }
 function onNavigationPosition(position){
  if(!navigationActive||!routeGeometry.length)return;
+ const accuracy=Math.max(0,Number(position.coords.accuracy)||0);
+ const timestamp=Number(position.timestamp)||Date.now();
+ // Odrzuć spóźnione lub powtórzone odczyty GPS — nie mogą przestawiać instrukcji.
+ if(navigationLastPositionTimestamp&&timestamp<=navigationLastPositionTimestamp)return;
+ const elapsedSeconds=navigationLastPositionTimestamp?Math.max(.5,Math.min(20,(timestamp-navigationLastPositionTimestamp)/1000)):1;
  const here=L.latLng(position.coords.latitude,position.coords.longitude);
  const previousPosition=lastNavigationLatLng;
  lastNavigationLatLng=here;rememberWeatherPosition(here);
  if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeHikerIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
  else navigationMarker.setLatLng(here);
- const accuracy=Math.max(0,Number(position.coords.accuracy)||0);
- const timestamp=Number(position.timestamp)||Date.now();
- const elapsedSeconds=navigationLastPositionTimestamp?Math.max(.5,Math.min(30,(timestamp-navigationLastPositionTimestamp)/1000)):1;
  const movedMeters=previousPosition?previousPosition.distanceTo(here):0;
  const measuredSpeed=Number(position.coords.speed);
- const estimatedSpeed=Number.isFinite(measuredSpeed)&&measuredSpeed>=0?measuredSpeed:(movedMeters/elapsedSeconds);
+ const rawSpeed=Number.isFinite(measuredSpeed)&&measuredSpeed>.15?measuredSpeed:movedMeters/elapsedSeconds;
+ const estimatedSpeed=Math.max(.55,Math.min(3.2,Number.isFinite(rawSpeed)&&rawSpeed>0?rawSpeed:1.25));
  navigationLastPositionTimestamp=timestamp;
- const projection=routePointMeasure(here.lat,here.lng,Math.max(0,navigationProgressMeters-25));
- const best=projection.distanceMeters,total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
  const gpsReliable=accuracy===0||accuracy<=45;
- const offRouteThreshold=Math.max(35,Math.min(65,accuracy>0?accuracy*2.2:35));
+ const expectedAdvance=estimatedSpeed*elapsedSeconds;
+ // Ograniczony obszar dopasowania nie pozwala przeskoczyć na bliski, ale dalszy odcinek trasy.
+ const lookBehind=Math.max(12,Math.min(32,accuracy*1.1));
+ const maxForward=Math.max(18,Math.min(85,expectedAdvance*1.9+accuracy*.9+10));
+ const minAlong=Math.max(0,navigationProgressMeters-lookBehind);
+ const maxAlong=navigationProgressMeters+maxForward;
+ const preferredAlong=Math.min(maxAlong,navigationProgressMeters+expectedAdvance);
+ const projection=routePointMeasure(here.lat,here.lng,minAlong,maxAlong,preferredAlong);
+ const best=projection.distanceMeters,total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
+ const offRouteThreshold=Math.max(32,Math.min(65,accuracy>0?accuracy*2.0:32));
  const offRoute=gpsReliable&&best>offRouteThreshold;
  if(offRoute)offRouteStreak++;
  else if(!gpsReliable||best<offRouteThreshold*.72)offRouteStreak=0;
  else offRouteStreak=Math.max(0,offRouteStreak-1);
- if(!offRoute&&gpsReliable){
-  const plausibleAdvance=Math.max(35,Math.min(180,(Math.max(.6,estimatedSpeed)*elapsedSeconds*2.2)+18));
+ if(!offRoute&&gpsReliable&&Number.isFinite(projection.alongMeters)){
   const candidate=Math.max(navigationProgressMeters,projection.alongMeters);
-  navigationProgressMeters=Math.min(candidate,navigationProgressMeters+plausibleAdvance);
+  navigationProgressMeters=Math.min(candidate,navigationProgressMeters+maxForward);
   routeProgressIndex=Math.max(routeProgressIndex,projection.segmentIndex);
  }
  const progressMeters=navigationProgressMeters,remaining=Math.max(0,total-progressMeters);
@@ -2824,18 +2865,26 @@ function onNavigationPosition(position){
  setNavigationStatus(statusPrefix+'Do końca około '+remainingText+'. Dokładność GPS: ±'+Math.round(accuracy)+' m.');
  updateNavigationManeuver(progressMeters,confirmedOffRoute);
  if(confirmedOffRoute&&Date.now()-lastOffRouteAnnouncement>30000&&voiceEnabled){
-  speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.');lastOffRouteAnnouncement=Date.now();
+  if(speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.',{interrupt:true}))lastOffRouteAnnouncement=Date.now();
  }
  if(!confirmedOffRoute&&gpsReliable&&routeSource==='planner'&&voiceEnabled){
   for(const step of routeGuidance){
    if(step.turnAnnounced)continue;
    const metersToTurn=step.distanceMeters-progressMeters;
-   if(metersToTurn< -35){step.advanceAnnounced=true;step.turnAnnounced=true;continue;}
-   let stage=0;if(metersToTurn<=15)stage=3;else if(metersToTurn<=45)stage=2;else if(metersToTurn<=120)stage=1;
+   // Nie odczytuj ponownie manewru, który użytkownik już minął.
+   if(metersToTurn< -22){step.advanceAnnounced=true;step.turnAnnounced=true;continue;}
+   const earlyAt=Math.max(150,Math.min(240,estimatedSpeed*105+accuracy*.7));
+   const approachAt=Math.max(55,Math.min(105,estimatedSpeed*40+accuracy*.45));
+   const nowAt=Math.max(20,Math.min(35,estimatedSpeed*12+accuracy*.25));
+   let stage=0;
+   if(metersToTurn<=nowAt)stage=3;
+   else if(metersToTurn<=approachAt)stage=2;
+   else if(metersToTurn<=earlyAt)stage=1;
    if(stage>Number(step.voiceStage||0)){
     const command=String(step.turnText||step.instruction||'Skręć zgodnie ze wskazaniem strzałki.').trim();
     const distanceText=stage===3?'Teraz.':formatManeuverDistance(metersToTurn)+'.';
-    speakNavigation(distanceText+' '+command);step.voiceStage=stage;step.advanceAnnounced=stage>=1;step.turnAnnounced=stage>=3;
+    const spoken=speakNavigation(distanceText+' '+command,{interrupt:stage===3});
+    if(spoken){step.voiceStage=stage;step.advanceAnnounced=stage>=1;step.turnAnnounced=stage>=3;}
    }
    break;
   }
@@ -3416,7 +3465,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=072',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=073',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
