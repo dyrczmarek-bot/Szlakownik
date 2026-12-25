@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogId": "szlakownik-poland-core",
-  "catalogVersion": "0.71.0",
+  "catalogVersion": "0.72.0",
   "name": "Szlakownik — katalog podstawowych atrakcji Polski",
   "generatedAt": "2026-12-25",
   "coverage": "Poland",
@@ -110,8 +110,8 @@
       "id": "dolnoslaskie-karkonoski-park",
       "name": "Karkonoski Park Narodowy — Karpacz",
       "category": "nature",
-      "lat": 50.7752,
-      "lon": 15.755,
+      "lat": 50.7770833333,
+      "lon": 15.7236166667,
       "type": "Przyroda",
       "city": "Karpacz",
       "region": "Dolnośląskie",
@@ -120,7 +120,10 @@
       "source": "Karkonoski Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Brama Karkonoskiego Parku Narodowego przy Świątyni Wang — punkt wejściowy tuż za bramą, od strony Karpacza.",
+      "coordinateSource": "Karkonoski Park Narodowy — jawne współrzędne GPS punktu „Przy Wangu, tuż za bramą Parku” w materiale edukacyjnym KPN.",
+      "coordinateSourceUrl": "https://kpn.gov.pl/pliki-do-pobrania/otworz/b4bea129-1eab-499e-9405-f62643b7feb3.pdf#page=16"
     },
     {
       "id": "kujawsko-torun-rynek",
@@ -392,8 +395,8 @@
       "id": "lubuskie-lubniewice-park",
       "name": "Park i zespół pałacowy w Lubniewicach",
       "category": "historic",
-      "lat": 52.516,
-      "lon": 15.247,
+      "lat": 52.51742,
+      "lon": 15.24486,
       "type": "Pałace i parki",
       "city": "Lubniewice",
       "region": "Lubuskie",
@@ -402,7 +405,10 @@
       "source": "Lubuska Regionalna Organizacja Turystyczna",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Nowy Zamek (Pałac w Lubniewicach) — budynek pałacowy wskazany w obrębie zespołu pałacowo-parkowego.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — obrys budynku Pałacu (Nowego Zamku) w Lubniewicach, OSM way 401867758.",
+      "coordinateSourceUrl": "https://mapcarta.com/W401867758"
     },
     {
       "id": "lodzkie-piotrkowska",
@@ -617,8 +623,8 @@
       "id": "mazowieckie-lazienki",
       "name": "Łazienki Królewskie",
       "category": "nature",
-      "lat": 52.215,
-      "lon": 21.035,
+      "lat": 52.21409529767396,
+      "lon": 21.027241838159327,
       "type": "Parki i ogrody",
       "city": "Warszawa",
       "region": "Mazowieckie",
@@ -627,7 +633,10 @@
       "source": "Muzeum Łazienki Królewskie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Pawilon przy Pomniku Chopina — punkt GPS w rejonie zachodniej bramy od Alej Ujazdowskich; nie środek całego parku.",
+      "coordinateSource": "Muzeum Łazienki Królewskie — jawne współrzędne GPS pawilonu przy Pomniku Chopina; oficjalna strona dojazdu wskazuje w tej części zachodnią bramę parku.",
+      "coordinateSourceUrl": "https://www.lazienki-krolewskie.pl/pl/informator-dla-opiekunow-z-dziecmi"
     },
     {
       "id": "mazowieckie-zelazowa-wola",
@@ -899,8 +908,8 @@
       "id": "podlaskie-tykocin-synagoga",
       "name": "Wielka Synagoga w Tykocinie",
       "category": "historic",
-      "lat": 53.205,
-      "lon": 22.772,
+      "lat": 53.2067,
+      "lon": 22.76721,
       "type": "Zabytki i historia",
       "city": "Tykocin",
       "region": "Podlaskie",
@@ -909,14 +918,17 @@
       "source": "Podlaskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Wielka Synagoga — budynek muzeum przy ul. Koziej 2.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — obrys budynku synagogi, OSM way 274446049; strona identyfikuje obiekt jako Wielką Synagogę w Tykocinie.",
+      "coordinateSourceUrl": "https://mapcarta.com/W274446049"
     },
     {
       "id": "podlaskie-suprasl-monaster",
       "name": "Monaster Zwiastowania NMP w Supraślu",
       "category": "historic",
-      "lat": 53.207,
-      "lon": 23.339,
+      "lat": 53.2106,
+      "lon": 23.33701,
       "type": "Zabytki i kultura",
       "city": "Supraśl",
       "region": "Podlaskie",
@@ -925,7 +937,10 @@
       "source": "Podlaskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Monaster Zwiastowania NMP — budynek zespołu klasztornego przy ul. Klasztornej 1.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — obrys budynku monasteru, OSM way 421661945.",
+      "coordinateSourceUrl": "https://mapcarta.com/W421661945"
     },
     {
       "id": "podlaskie-kruszyniany-meczet",
@@ -950,8 +965,8 @@
       "id": "podlaskie-augustow-kanal",
       "name": "Kanał Augustowski — śluza Przewięź",
       "category": "nature",
-      "lat": 53.88,
-      "lon": 23.08,
+      "lat": 53.8672,
+      "lon": 23.09216,
       "type": "Przyroda i technika",
       "city": "Augustów",
       "region": "Podlaskie",
@@ -960,7 +975,10 @@
       "source": "Podlaskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Śluza Przewięź — komora śluzy, punkt na obiekcie hydrotechnicznym.",
+      "coordinateSource": "Grupa Biwakowa — jawne współrzędne GPS śluzy Przewięź; lokalizację potwierdzają również geotagi fotografii obiektu.",
+      "coordinateSourceUrl": "https://grupabiwakowa.pl/sluza-przewiez"
     },
     {
       "id": "pomorskie-gdansk-fontanna",
@@ -1004,8 +1022,8 @@
       "id": "pomorskie-slowinski-duny",
       "name": "Ruchome wydmy w Słowińskim Parku Narodowym",
       "category": "nature",
-      "lat": 54.713,
-      "lon": 17.22,
+      "lat": 54.753379143842025,
+      "lon": 17.516704839334363,
       "type": "Przyroda",
       "city": "Łeba",
       "region": "Pomorskie",
@@ -1014,7 +1032,10 @@
       "source": "Słowiński Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Punkt wejściowy w Rąbce — parking przy bramie/kasie Słowińskiego Parku Narodowego, początek dojścia do Wydmy Łąckiej; pinezka nie oznacza położenia samej wydmy.",
+      "coordinateSource": "Odtur — jawne współrzędne GPS Parkingu Rąbka, stanowiącego punkt dojazdu i dojścia do wejścia na szlak w kierunku Wydmy Łąckiej.",
+      "coordinateSourceUrl": "https://odtur.pl/atrakcje/leba-parking-rabka-60235.html"
     },
     {
       "id": "pomorskie-hel-latarnia",
@@ -1229,8 +1250,8 @@
       "id": "swietokrzyskie-swiety-krzyz",
       "name": "Święty Krzyż — klasztor na Łysej Górze",
       "category": "historic",
-      "lat": 50.86,
-      "lon": 21.046,
+      "lat": 50.85914,
+      "lon": 21.05315,
       "type": "Zabytki i pielgrzymki",
       "city": "Nowa Słupia",
       "region": "Świętokrzyskie",
@@ -1239,7 +1260,10 @@
       "source": "Świętokrzyskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Bazylika Trójcy Świętej — budynek kościoła w zespole klasztornym na Łysej Górze.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — obrys budynku Bazyliki Trójcy Świętej na Świętym Krzyżu, OSM way 353470723.",
+      "coordinateSourceUrl": "https://mapcarta.com/W353470723"
     },
     {
       "id": "warminsko-olsztyn-zamek",
@@ -1283,8 +1307,8 @@
       "id": "warminsko-swieta-lipka",
       "name": "Sanktuarium w Świętej Lipce",
       "category": "historic",
-      "lat": 54.025,
-      "lon": 21.212,
+      "lat": 54.02469,
+      "lon": 21.21818,
       "type": "Zabytki i pielgrzymki",
       "city": "Święta Lipka",
       "region": "Warmińsko-Mazurskie",
@@ -1293,14 +1317,17 @@
       "source": "Sanktuarium w Świętej Lipce",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Bazylika Nawiedzenia NMP — budynek sanktuarium w Świętej Lipce, punkt obiektu.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — obrys budynku Bazyliki Nawiedzenia NMP, OSM way 173495845.",
+      "coordinateSourceUrl": "https://mapcarta.com/W173495845"
     },
     {
       "id": "warminsko-mikolajki",
       "name": "Promenada i port w Mikołajkach",
       "category": "other",
-      "lat": 53.802,
-      "lon": 21.57,
+      "lat": 53.80041,
+      "lon": 21.57088,
       "type": "Miejsca i rekreacja",
       "city": "Mikołajki",
       "region": "Warmińsko-Mazurskie",
@@ -1309,7 +1336,10 @@
       "source": "Urząd Miasta i Gminy Mikołajki",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Port pasażerski Żeglugi Mazurskiej — terminal przy centralnej promenadzie; port i nabrzeże rozciągają się na dłuższym odcinku.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — punkt terminalu pasażerskiego Port Mikołajki, OSM node 1846223652; operator Żegluga Mazurska.",
+      "coordinateSourceUrl": "https://mapcarta.com/N1846223652"
     },
     {
       "id": "warminsko-grunwald",
@@ -1391,8 +1421,8 @@
       "id": "wielkopolskie-rogalin-palac",
       "name": "Pałac w Rogalinie",
       "category": "historic",
-      "lat": 52.246,
-      "lon": 16.934,
+      "lat": 52.23441,
+      "lon": 16.93013,
       "type": "Pałace i parki",
       "city": "Rogalin",
       "region": "Wielkopolskie",
@@ -1401,7 +1431,10 @@
       "source": "Muzeum Narodowe w Poznaniu",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Pałac Raczyńskich — budynek muzeum, punkt obiektu w zespole pałacowo-parkowym.",
+      "coordinateSource": "OpenStreetMap / Mapcarta — obrys budynku Pałacu Raczyńskich w Rogalinie, OSM way 240978210; operator Muzeum Narodowe w Poznaniu.",
+      "coordinateSourceUrl": "https://mapcarta.com/W240978210"
     },
     {
       "id": "wielkopolskie-lednica",
