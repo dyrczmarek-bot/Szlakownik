@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.65 — bardziej kompaktowy ekran planowania
+- Usunięto powtórzony nagłówek i wstępne bloki objaśnień w trybie planowania.
+- Zmniejszono wysokość mapy do 170–205 px na telefonie i maks. 260 px na większych ekranach.
+- Ukryto wyłącznie początkowy status „Gotowy do planowania”; komunikaty o wyszukiwaniu i błędach pozostają widoczne.
+- Uporządkowano kolejność: A/B, punkty pośrednie, sposób podróży, wyznaczenie trasy, a na końcu narzędzia czyszczenia.
+- Bez zmian w widoku głównym, geokodowaniu, routingu i nawigacji.
+
 ## 0.64 — bezpośredni dostęp do narzędzi planowania
 - Panel A–B został przeniesiony bezpośrednio pod mapę wewnątrz panelu mapy.
 - W trybie planowania mapa jest kompaktowa, a pod nią od razu widać przycisk lokalizacji oraz formularz punktów A/B, punktów pośrednich, wybór trybu podróży i wyznaczenie trasy.
