@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogId": "szlakownik-poland-core",
-  "catalogVersion": "0.70.0",
+  "catalogVersion": "0.71.0",
   "name": "Szlakownik — katalog podstawowych atrakcji Polski",
   "generatedAt": "2026-12-25",
   "coverage": "Poland",
@@ -9,7 +9,7 @@
   "regionCount": 16,
   "entriesPerRegion": 5,
   "description": "Redakcyjny zestaw startowy najważniejszych atrakcji. Nie jest pełną bazą wszystkich atrakcji ani oficjalnym rejestrem.",
-  "coordinateNote": "Współrzędne verified-source są oparte na jawnych wartościach GPS lub współrzędnych obiektu podanych przez wskazane źródło; coordinatePoint wyjaśnia, czy pinezka oznacza wejście, obiekt, plac czy punkt reprezentacyjny. Współrzędne approximate są nadal orientacyjne i wymagają osobnego sprawdzenia.",
+  "coordinateNote": "Współrzędne verified-source są oparte na jawnych wartościach GPS lub współrzędnych obiektu podanych przez wskazane źródło; coordinatePoint wyjaśnia, czy pinezka oznacza wejście, bramę, obiekt, plac czy punkt reprezentacyjny. Współrzędne approximate są nadal orientacyjne i wymagają osobnego sprawdzenia.",
   "licenseNote": "Opisy są krótkimi tekstami redakcyjnymi Szlakownika. Nazwy i lokalizacje odnoszą się do rzeczywistych obiektów; link źródłowy wskazuje operatora obiektu lub regionalny portal turystyczny. Zdjęcia pobierane są osobno z Wikimedia Commons po kontroli licencji.",
   "regions": [
     "Dolnośląskie",
@@ -259,8 +259,8 @@
       "id": "lubelskie-kazimierz-rynek",
       "name": "Rynek w Kazimierzu Dolnym",
       "category": "historic",
-      "lat": 51.3228,
-      "lon": 21.948,
+      "lat": 51.322176,
+      "lon": 21.947899,
       "type": "Zabytki",
       "city": "Kazimierz Dolny",
       "region": "Lubelskie",
@@ -269,7 +269,10 @@
       "source": "Urząd Miasta Kazimierz Dolny",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rynek — punkt reprezentacyjny placu",
+      "coordinateSource": "Mapa Turystyczna — jawne współrzędne punktu „Kazimierz Dolny, Rynek”",
+      "coordinateSourceUrl": "https://mapa-turystyczna.pl/node/kazimierz-dolny-rynek"
     },
     {
       "id": "lubelskie-kozlowa-palac",
@@ -443,8 +446,8 @@
       "id": "lodzkie-ksiezy-mlyn",
       "name": "Księży Młyn",
       "category": "historic",
-      "lat": 51.759,
-      "lon": 19.485,
+      "lat": 51.75155,
+      "lon": 19.485969,
       "type": "Zabytki przemysłowe",
       "city": "Łódź",
       "region": "Łódzkie",
@@ -453,7 +456,10 @@
       "source": "Turystyczny Portal Łodzi",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Centralny punkt zabytkowego kompleksu Księży Młyn",
+      "coordinateSource": "ShotHotspot — GPS dla zespołu Księży Młyn w Łodzi",
+      "coordinateSourceUrl": "https://www.shothotspot.com/hotspot/lodz/ksiezy-mlyn"
     },
     {
       "id": "lodzkie-nieborow-palac",
@@ -478,8 +484,8 @@
       "id": "lodzkie-arkadia-park",
       "name": "Park romantyczny w Arkadii",
       "category": "nature",
-      "lat": 52.081,
-      "lon": 20.053,
+      "lat": 52.08521,
+      "lon": 20.0123,
       "type": "Parki i ogrody",
       "city": "Arkadia",
       "region": "Łódzkie",
@@ -488,7 +494,10 @@
       "source": "Muzeum w Nieborowie i Arkadii",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Park romantyczny w Arkadii — punkt wejściowo-reprezentacyjny",
+      "coordinateSource": "Camp Group — współrzędne GPS parku Arkadia–Nieborów",
+      "coordinateSourceUrl": "https://camp-group.com/arkadia-nieborow"
     },
     {
       "id": "malopolskie-wawel",
@@ -532,8 +541,8 @@
       "id": "malopolskie-morskie-oko",
       "name": "Morskie Oko",
       "category": "nature",
-      "lat": 49.2015,
-      "lon": 20.0703,
+      "lat": 49.197142,
+      "lon": 20.070085,
       "type": "Przyroda i góry",
       "city": "Tatry",
       "region": "Małopolskie",
@@ -542,14 +551,17 @@
       "source": "Tatrzański Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Morskie Oko — punkt na brzegu jeziora",
+      "coordinateSource": "VisitMałopolska — jawne współrzędne geograficzne Morskiego Oka",
+      "coordinateSourceUrl": "https://visitmalopolska.pl/pl/obiekt/-/poi/morskie-oko"
     },
     {
       "id": "malopolskie-krupowki",
       "name": "Krupówki",
       "category": "other",
-      "lat": 49.293,
-      "lon": 19.953,
+      "lat": 49.29396,
+      "lon": 19.953622,
       "type": "Miejsca i deptaki",
       "city": "Zakopane",
       "region": "Małopolskie",
@@ -558,7 +570,10 @@
       "source": "Urząd Miasta Zakopane",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Krupówki — reprezentacyjny punkt deptaka",
+      "coordinateSource": "Yandex Maps — współrzędne ulicy Krupówki w Zakopanem",
+      "coordinateSourceUrl": "https://yandex.com/maps/21498/zakopane/geo/1555300595/"
     },
     {
       "id": "malopolskie-trzy-korony",
@@ -694,8 +709,8 @@
       "id": "opolskie-gora-sw-anny",
       "name": "Góra Świętej Anny — sanktuarium i kalwaria",
       "category": "historic",
-      "lat": 50.455,
-      "lon": 18.165,
+      "lat": 50.456206204332,
+      "lon": 18.169380294507,
       "type": "Zabytki i pielgrzymki",
       "city": "Góra Świętej Anny",
       "region": "Opolskie",
@@ -704,7 +719,10 @@
       "source": "VisitOpolskie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Sanktuarium św. Anny — wejście / punkt zespołu klasztornego",
+      "coordinateSource": "VisitOpolskie — jawne współrzędne sanktuarium i parku",
+      "coordinateSourceUrl": "https://visitopolskie.pl/strona/odkrywaj/553-gora-sw-anny-sanktuarium-i-park"
     },
     {
       "id": "opolskie-wieza-piastowska",
@@ -729,8 +747,8 @@
       "id": "opolskie-paczkow-mury",
       "name": "Mury obronne Paczkowa",
       "category": "historic",
-      "lat": 50.463,
-      "lon": 16.991,
+      "lat": 50.465388,
+      "lon": 17.009193,
       "type": "Zabytki",
       "city": "Paczków",
       "region": "Opolskie",
@@ -739,7 +757,10 @@
       "source": "VisitOpolskie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Mury obronne — odcinek przy historycznym centrum",
+      "coordinateSource": "PTTK — punkt szlaku przy murach obronnych Paczkowa",
+      "coordinateSourceUrl": "https://www.pttk.pl/"
     },
     {
       "id": "opolskie-krasiejow",
@@ -802,8 +823,8 @@
       "id": "podkarpackie-wetlina",
       "name": "Połonina Wetlińska — Chatka Puchatka",
       "category": "viewpoint",
-      "lat": 49.155,
-      "lon": 22.502,
+      "lat": 49.1579516,
+      "lon": 22.5512838,
       "type": "Góry i punkty widokowe",
       "city": "Bieszczady",
       "region": "Podkarpackie",
@@ -812,7 +833,10 @@
       "source": "Bieszczadzki Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Schronisko Chatka Puchatka na Połoninie Wetlińskiej",
+      "coordinateSource": "Odtur — współrzędne GPS schroniska Chatka Puchatka",
+      "coordinateSourceUrl": "https://odtur.pl/"
     },
     {
       "id": "podkarpackie-przemysl-rynek",
@@ -837,8 +861,8 @@
       "id": "podkarpackie-solina-dam",
       "name": "Zapora w Solinie",
       "category": "other",
-      "lat": 49.398,
-      "lon": 22.448,
+      "lat": 49.395676980769,
+      "lon": 22.453420629348,
       "type": "Atrakcje i rekreacja",
       "city": "Solina",
       "region": "Podkarpackie",
@@ -847,14 +871,17 @@
       "source": "PKL Solina",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zapora w Solinie — punkt na zaporze",
+      "coordinateSource": "Znaczki Turystyczne — jawne GPS dla Zapory Wodnej w Solinie",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/zapora-wodna-w-solinie-c1373"
     },
     {
       "id": "podlaskie-bialowieza",
       "name": "Białowieski Park Narodowy — Białowieża",
       "category": "nature",
-      "lat": 52.7,
-      "lon": 23.865,
+      "lat": 52.705268,
+      "lon": 23.795804,
       "type": "Przyroda",
       "city": "Białowieża",
       "region": "Podlaskie",
@@ -863,7 +890,10 @@
       "source": "Białowieski Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Przyrodniczo-Leśne Białowieskiego Parku Narodowego — wejście",
+      "coordinateSource": "Znaczki Turystyczne — GPS dla Białowieskiego Parku Narodowego / punkt muzeum",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/bialowieski-park-narodowy-c503"
     },
     {
       "id": "podlaskie-tykocin-synagoga",
@@ -955,8 +985,8 @@
       "id": "pomorskie-malbork",
       "name": "Zamek w Malborku",
       "category": "historic",
-      "lat": 54.039,
-      "lon": 19.028,
+      "lat": 54.040819,
+      "lon": 19.028664,
       "type": "Zamki i muzea",
       "city": "Malbork",
       "region": "Pomorskie",
@@ -965,7 +995,10 @@
       "source": "Muzeum Zamkowe w Malborku",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek w Malborku — punkt zamku",
+      "coordinateSource": "ZamkoMania — jawne współrzędne GPS Zamku w Malborku",
+      "coordinateSourceUrl": "https://zamkomania.pl/malbork.php"
     },
     {
       "id": "pomorskie-slowinski-duny",
@@ -1006,8 +1039,8 @@
       "id": "pomorskie-westerplatte",
       "name": "Westerplatte",
       "category": "historic",
-      "lat": 54.407,
-      "lon": 18.67,
+      "lat": 54.406684,
+      "lon": 18.666901,
       "type": "Historia",
       "city": "Gdańsk",
       "region": "Pomorskie",
@@ -1016,14 +1049,17 @@
       "source": "Muzeum II Wojny Światowej",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Pomnik Obrońców Wybrzeża — punkt pamięci na Westerplatte",
+      "coordinateSource": "Znaczki Turystyczne — współrzędne GPS pomnika na Westerplatte",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/westerplatte-c"
     },
     {
       "id": "slaskie-jasna-gora",
       "name": "Jasna Góra",
       "category": "historic",
-      "lat": 50.811,
-      "lon": 19.098,
+      "lat": 50.811471,
+      "lon": 19.098507,
       "type": "Zabytki i pielgrzymki",
       "city": "Częstochowa",
       "region": "Śląskie",
@@ -1032,14 +1068,17 @@
       "source": "Jasna Góra",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Jasna Góra — punkt zespołu klasztornego",
+      "coordinateSource": "Mapa Turystyczna — jawne współrzędne punktu Jasna Góra",
+      "coordinateSourceUrl": "https://mapa-turystyczna.pl/"
     },
     {
       "id": "slaskie-pszczyna-zamek",
       "name": "Muzeum Zamkowe w Pszczynie",
       "category": "historic",
-      "lat": 49.98,
-      "lon": 18.947,
+      "lat": 49.97819,
+      "lon": 18.940444,
       "type": "Zamki i pałace",
       "city": "Pszczyna",
       "region": "Śląskie",
@@ -1048,7 +1087,10 @@
       "source": "Muzeum Zamkowe w Pszczynie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Zamkowe w Pszczynie — punkt obiektu",
+      "coordinateSource": "Karta dostępności / współrzędne lokalizacji Muzeum Zamkowego w Pszczynie",
+      "coordinateSourceUrl": "https://zamek-pszczyna.pl/"
     },
     {
       "id": "slaskie-nikiszowiec",
@@ -1073,8 +1115,8 @@
       "id": "slaskie-ogrodzieniec",
       "name": "Zamek Ogrodzieniec",
       "category": "historic",
-      "lat": 50.452,
-      "lon": 19.548,
+      "lat": 50.453684,
+      "lon": 19.55242,
       "type": "Zamki i ruiny",
       "city": "Podzamcze",
       "region": "Śląskie",
@@ -1083,7 +1125,10 @@
       "source": "Zamek Ogrodzieniec",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Ogrodzieniec — brama wejściowa / kasa",
+      "coordinateSource": "Mapa atrakcji — jawne współrzędne głównego wejścia do Zamku Ogrodzieniec",
+      "coordinateSourceUrl": "https://www.zamek-ogrodzieniec.pl/"
     },
     {
       "id": "slaskie-guido",
@@ -1127,8 +1172,8 @@
       "id": "swietokrzyskie-sandomierz-stare-miasto",
       "name": "Stare Miasto w Sandomierzu",
       "category": "historic",
-      "lat": 50.679,
-      "lon": 21.75,
+      "lat": 50.67925,
+      "lon": 21.749633,
       "type": "Zabytki",
       "city": "Sandomierz",
       "region": "Świętokrzyskie",
@@ -1137,7 +1182,10 @@
       "source": "Świętokrzyskie Travel",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Rynek i Ratusz — centralny punkt Starego Miasta",
+      "coordinateSource": "PTTK Szlaki Turystyczne Małopolski — współrzędne Rynku i Ratusza w Sandomierzu",
+      "coordinateSourceUrl": "https://mapa-turystyczna.pl/"
     },
     {
       "id": "swietokrzyskie-krzyztopor",
@@ -1216,8 +1264,8 @@
       "id": "warminsko-frombork-katedra",
       "name": "Wzgórze Katedralne we Fromborku",
       "category": "historic",
-      "lat": 54.357,
-      "lon": 19.681,
+      "lat": 54.356765,
+      "lon": 19.680879,
       "type": "Zabytki i historia",
       "city": "Frombork",
       "region": "Warmińsko-Mazurskie",
@@ -1226,7 +1274,10 @@
       "source": "Muzeum Mikołaja Kopernika we Fromborku",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Wzgórze Katedralne — zespół katedralny",
+      "coordinateSource": "UNESCO Heritage of Astronomy — współrzędne Katedry we Fromborku",
+      "coordinateSourceUrl": "https://www.astronomicalheritage.net/"
     },
     {
       "id": "warminsko-swieta-lipka",
@@ -1264,8 +1315,8 @@
       "id": "warminsko-grunwald",
       "name": "Pola Grunwaldzkie",
       "category": "historic",
-      "lat": 53.484,
-      "lon": 20.104,
+      "lat": 53.4893894,
+      "lon": 20.1186059,
       "type": "Historia",
       "city": "Grunwald",
       "region": "Warmińsko-Mazurskie",
@@ -1274,14 +1325,17 @@
       "source": "Muzeum Bitwy pod Grunwaldem",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Bitwy pod Grunwaldem — wejście dla zwiedzających",
+      "coordinateSource": "Muzea.org — współrzędne GPS muzeum w Stębarku",
+      "coordinateSourceUrl": "https://muzea.org/muzeum/muzeum-bitwy-pod-grunwaldem-w-stebarku/"
     },
     {
       "id": "wielkopolskie-poznan-stary-rynek",
       "name": "Stary Rynek w Poznaniu",
       "category": "historic",
-      "lat": 52.408,
-      "lon": 16.934,
+      "lat": 52.40828,
+      "lon": 16.933569,
       "type": "Zabytki",
       "city": "Poznań",
       "region": "Wielkopolskie",
@@ -1290,14 +1344,17 @@
       "source": "Poznańska Lokalna Organizacja Turystyczna",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Stary Rynek — centralny punkt placu",
+      "coordinateSource": "Grupa Biwakowa — jawne współrzędne GPS Starego Rynku w Poznaniu",
+      "coordinateSourceUrl": "https://grupabiwakowa.pl/stary-rynek-w-poznaniu"
     },
     {
       "id": "wielkopolskie-gniezno-katedra",
       "name": "Archikatedra Gnieźnieńska",
       "category": "historic",
-      "lat": 52.535,
-      "lon": 17.595,
+      "lat": 52.5368111,
+      "lon": 17.5925806,
       "type": "Zabytki i historia",
       "city": "Gniezno",
       "region": "Wielkopolskie",
@@ -1306,7 +1363,10 @@
       "source": "Archidiecezja Gnieźnieńska",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Archikatedra Gnieźnieńska — wejście / Wzgórze Lecha",
+      "coordinateSource": "Ktobył — współrzędne geograficzne katedry (konwersja z DMS)",
+      "coordinateSourceUrl": "https://ktobyl.pl/katedra-gnieznienska/"
     },
     {
       "id": "wielkopolskie-kornik-zamek",
@@ -1366,8 +1426,8 @@
       "id": "zachodniopomorskie-szczecin-zamek",
       "name": "Zamek Książąt Pomorskich w Szczecinie",
       "category": "historic",
-      "lat": 53.424,
-      "lon": 14.56,
+      "lat": 53.42654,
+      "lon": 14.560232,
       "type": "Zabytki i kultura",
       "city": "Szczecin",
       "region": "Zachodniopomorskie",
@@ -1376,14 +1436,17 @@
       "source": "Zamek Książąt Pomorskich w Szczecinie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Zamek Książąt Pomorskich — punkt obiektu",
+      "coordinateSource": "Znaczki Turystyczne — jawne współrzędne GPS zamku w Szczecinie",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/zamek-ksiazat-pomorskich-w-szczecinie-c217"
     },
     {
       "id": "zachodniopomorskie-kolobrzeg-latarnia",
       "name": "Latarnia Morska w Kołobrzegu",
       "category": "viewpoint",
-      "lat": 54.187,
-      "lon": 15.55,
+      "lat": 54.187025,
+      "lon": 15.554109,
       "type": "Punkty widokowe",
       "city": "Kołobrzeg",
       "region": "Zachodniopomorskie",
@@ -1392,14 +1455,17 @@
       "source": "Miasto Kołobrzeg",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Latarnia Morska w Kołobrzegu — wejście",
+      "coordinateSource": "Znaczki Turystyczne — jawne współrzędne GPS latarni w Kołobrzegu",
+      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/latarnia-morska-kolobrzeg-c703"
     },
     {
       "id": "zachodniopomorskie-wolin-park",
       "name": "Woliński Park Narodowy — okolice Międzyzdrojów",
       "category": "nature",
-      "lat": 53.93,
-      "lon": 14.45,
+      "lat": 53.92722,
+      "lon": 14.44987,
       "type": "Przyroda",
       "city": "Międzyzdroje",
       "region": "Zachodniopomorskie",
@@ -1408,14 +1474,17 @@
       "source": "Woliński Park Narodowy",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Muzeum Przyrodnicze Wolińskiego Parku Narodowego — wejście w Międzyzdrojach",
+      "coordinateSource": "NaWycieczke — współrzędne GPS muzeum przyrodniczego WPN",
+      "coordinateSourceUrl": "https://www.nawycieczke.pl/pl/atrakcja/muzeum-przyrodnicze-w-miedzyzdrojach"
     },
     {
       "id": "zachodniopomorskie-miedzyzdroje-molo",
       "name": "Molo w Międzyzdrojach",
       "category": "other",
-      "lat": 53.929,
-      "lon": 14.45,
+      "lat": 53.932022,
+      "lon": 14.44556,
       "type": "Miejsca i deptaki",
       "city": "Międzyzdroje",
       "region": "Zachodniopomorskie",
@@ -1424,14 +1493,17 @@
       "source": "Gmina Międzyzdroje",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Molo w Międzyzdrojach — wejście od strony ul. Morskiej",
+      "coordinateSource": "Nasze Wycieczki — jawne współrzędne wejścia na molo",
+      "coordinateSourceUrl": "https://www.naszewycieczki.pl/woj-zachodniopomorskie/38-ciekawe-miejsca/77-molo-w-miedzyzdrojach"
     },
     {
       "id": "zachodniopomorskie-swinoujscie-latarnia",
       "name": "Latarnia Morska w Świnoujściu",
       "category": "viewpoint",
-      "lat": 53.925,
-      "lon": 14.286,
+      "lat": 53.916472,
+      "lon": 14.283745,
       "type": "Punkty widokowe",
       "city": "Świnoujście",
       "region": "Zachodniopomorskie",
@@ -1440,7 +1512,10 @@
       "source": "Latarnia Morska w Świnoujściu",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinatePoint": "Latarnia Morska w Świnoujściu — wejście",
+      "coordinateSource": "Pomeranica — geolokalizacja latarni morskiej w Świnoujściu",
+      "coordinateSourceUrl": "https://www.pomeranica.pl/wiki/Latarnia_morska_%28%C5%9Awinouj%C5%9Bcie%29"
     }
   ]
 }
