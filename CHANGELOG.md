@@ -2,7 +2,7 @@
 
 ## 0.74 — automatyczne przeliczanie tras samochodowych i układ poziomy
 - Dodano adaptacyjny układ poziomej nawigacji: ograniczono szerokość statusu GPS, przeniesiono kartę manewru do dolnego lewego rogu i zmniejszono jej elementy, pozostawiając pogodę i wyśrodkowanie przy krawędziach ekranu.
-- Po trzech kolejnych wiarygodnych odczytach GPS potwierdzających zjazd z trasy samochodowej aplikacja automatycznie pyta Valhallę o nowy przebieg od aktualnej lokalizacji do celu.
+- Po trzech kolejnych wiarygodnych odczytach GPS potwierdzających zjazd z trasy samochodowej aplikacja automatycznie pyta Valhallę o nowy przebieg od aktualnej lokalizacji do celu; przy dokładności gorszej niż ±45 m wymaga czterech potwierdzeń, a dopuszczalny próg GPS dla auta rozszerzono do ±65 m.
 - Zachowywane są nieosiągnięte punkty pośrednie; wynik jest wyświetlany bez dopasowania mapy do całej trasy, aby nie zmieniać bieżącego zbliżenia.
 - Zabezpieczenia: pojedyncze aktywne przeliczenie, ograniczenie częstotliwości, narastający odstęp po błędach i identyfikator sesji uniemożliwiający zastosowanie starego wyniku po zatrzymaniu nawigacji.
 - Automatyczne przeliczanie dotyczy tylko samochodu. Zachowano routing pieszy (w tym preferencję najkrótszej trasy z 0.73), routing rowerowy, wyszukiwanie adresów i pozostałe funkcje.
