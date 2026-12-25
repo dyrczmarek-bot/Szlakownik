@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogId": "szlakownik-poland-core",
-  "catalogVersion": "0.68.0",
+  "catalogVersion": "0.69.0",
   "name": "Szlakownik — katalog podstawowych atrakcji Polski",
   "generatedAt": "2026-12-25",
   "coverage": "Poland",
@@ -9,7 +9,7 @@
   "regionCount": 16,
   "entriesPerRegion": 5,
   "description": "Redakcyjny zestaw startowy najważniejszych atrakcji. Nie jest pełną bazą wszystkich atrakcji ani oficjalnym rejestrem.",
-  "coordinateNote": "Współrzędne oznaczone jako approximate są pozycjami orientacyjnymi do kontroli na mapie. Nie należy traktować ich jako dokładnej pinezki wejścia.",
+  "coordinateNote": "Współrzędne oznaczone jako approximate są pozycjami orientacyjnymi do kontroli na mapie. Współrzędne verified-source pochodzą ze źródeł publikujących jawne wartości; także one są punktem obiektu, nie zawsze dokładną pozycją wejścia.",
   "licenseNote": "Opisy są krótkimi tekstami redakcyjnymi Szlakownika. Nazwy i lokalizacje odnoszą się do rzeczywistych obiektów; link źródłowy wskazuje operatora obiektu lub regionalny portal turystyczny. Zdjęcia pobierane są osobno z Wikimedia Commons po kontroli licencji.",
   "regions": [
     "Dolnośląskie",
@@ -82,8 +82,8 @@
       "id": "dolnoslaskie-panorama-raclawicka",
       "name": "Panorama Racławicka",
       "category": "museum",
-      "lat": 51.11,
-      "lon": 17.0476,
+      "lat": 51.1106388889,
+      "lon": 17.0446944444,
       "type": "Muzea",
       "city": "Wrocław",
       "region": "Dolnośląskie",
@@ -92,7 +92,8 @@
       "source": "Muzeum Narodowe we Wrocławiu",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "approximate"
+      "coordinateQuality": "verified-source",
+      "coordinateSource": "Muzeum Narodowe we Wrocławiu — oficjalne współrzędne geograficzne oddziału Panorama Racławicka (N 51°06′38.3″, E 17°02′40.9″)."
     },
     {
       "id": "dolnoslaskie-karkonoski-park",
