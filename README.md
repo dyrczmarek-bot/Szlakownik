@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.67**.
+Aktualna wersja: **0.68**.
 
 ### Działające elementy prototypu
 
@@ -29,8 +29,8 @@ Aktualna wersja: **0.67**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Katalog pobiera dodatkowe obiekty turystyczne z OpenStreetMap dla wybranego promienia; wyniki są buforowane lokalnie. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
-- Katalog atrakcji pobiera również nazwane obiekty turystyczne z OpenStreetMap/Overpass w wybranym promieniu. Dane są licencjonowane jako ODbL; atrybucja i link do warunków licencji są widoczne w panelu. Wyszukiwanie przekazuje publicznemu serwerowi Overpass zaokrąglony punkt odniesienia (około 100 m) i promień, a wynik jest buforowany lokalnie przez 12 godzin.
+- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Katalog startowy zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa), a także dotychczasowe miejsca pilotażowe. Plik katalogu jest statyczną częścią aplikacji i jest buforowany przez Service Workera; wyszukiwanie w panelu nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
+- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 7 rekordów mają potwierdzenie w źródłach z podanymi współrzędnymi, a 73 pozycje mają położenie orientacyjne do sprawdzenia na mapie.
 - Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa pobiera fotografię z Wikimedia Commons, jeśli znajdzie dopasowany plik z dozwoloną licencją; autor i licencja są wyświetlane przy zdjęciu. Długi opis przewija się niezależnie.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
@@ -38,7 +38,7 @@ Aktualna wersja: **0.67**.
 ### Zakres danych — ważne ograniczenia
 
 - Podręczny indeks kilku miejsc z Gór Sowich i okolic jest tylko lokalnym cache'em przyspieszającym wyszukiwanie. Brak wpisu w tym indeksie nie blokuje wyszukania innego miejsca w Polsce — zapytanie trafia do Photona.
-- Wbudowane atrakcje pozostają pilotażowym zestawem z Gór Sowich i Dolnego Śląska. Panel pokazuje tylko miejsca w wybranym promieniu od punktu GPS lub ręcznie ustawionego środka mapy; nie jest to jeszcze ogólnopolski katalog.
+- Wbudowany katalog ogólnopolski jest zestawem startowym 80 atrakcji, a nie kompletnym rejestrem wszystkich miejsc turystycznych. Dodatkowe propozycje użytkowników są obecnie zapisywane lokalnie na urządzeniu i nie synchronizują się automatycznie z innymi użytkownikami. Panel pokazuje miejsca w wybranym promieniu od punktu GPS lub ręcznie ustawionego środka mapy.
 - Link do krajowej mapy PTTK, Geoportalu i usług Banku Danych o Lasach nie oznacza, że pełna geometria wszystkich szlaków została już zaimportowana do Szlakownika.
 - Warstwa WMS pokazuje utrudnienia przekazywane przez GDDKiA dla dróg zarządzanych przez tę instytucję. Nie jest to pełna mapa wszystkich dróg lokalnych ani pomiar ruchu w czasie rzeczywistym. Korki i prędkości ruchu wymagają odrębnego dostawcy danych.
 - Warstwa urządzeń kontroli ruchu korzysta z danych społecznościowych OpenStreetMap i nie jest kompletną ani oficjalną bazą CANARD. Brak obiektu w OSM nie oznacza braku urządzenia. Link do oficjalnej mapy CANARD pozostaje dostępny do weryfikacji.
@@ -60,6 +60,18 @@ Aktualna wersja: **0.67**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.68
+
+- Dodano statyczny katalog startowy 80 atrakcji z całej Polski: po 5 pozycji z każdego z 16 województw.
+- Katalog znajduje się w osobnym pliku `data/attractions-poland.json`, dzięki czemu aktualizacja danych nie wymaga edycji dużego pliku `index.html`.
+- Plik katalogu jest częścią Service Workera i jest pobierany z tego samego hosta co aplikacja. Panel atrakcji nie odpytuje już publicznych serwerów Overpass.
+- Dotychczasowe 6 atrakcji pilotażowych z Gór Sowich pozostaje bez zmian.
+- Status panelu pokazuje rozbicie liczby miejsc na katalog ogólnopolski, lokalny zestaw pilotażowy i propozycje społeczności.
+- Dla 7 atrakcji współrzędne potwierdzono w źródłach z podanymi wartościami; 73 pozycje mają współrzędne orientacyjne oznaczone w danych jako `approximate` i wymagają sprawdzenia na mapie.
+- Zdjęcia nadal są pobierane na żądanie z Wikimedia Commons z kontrolą licencji i atrybucją.
+- Propozycje społeczności nadal są zapisywane lokalnie; centralna synchronizacja i moderacja wymagają backendu.
+- Nie zmieniano nawigacji, wyszukiwania adresów, routingu ani informacji drogowych.
 
 ### Informacje o wersji 0.67
 

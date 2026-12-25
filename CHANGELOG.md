@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.68 — ogólnopolski katalog atrakcji
+- Dodano statyczny plik `data/attractions-poland.json` zawierający 80 wybranych atrakcji, po 5 z każdego województwa.
+- Katalog jest pobierany z tego samego hosta co aplikacja i dołączony do Service Workera; panel nie wykonuje już zapytań do publicznych serwerów Overpass.
+- Zachowano sześć dotychczasowych atrakcji pilotażowych z Gór Sowich.
+- Status panelu rozróżnia katalog krajowy, pilotaż i propozycje lokalne.
+- 7 współrzędnych ma potwierdzenie w źródłach z jawnymi wartościami, 73 lokalizacje są orientacyjne i wymagają kontroli mapowej.
+- Zdjęcia nadal są pobierane na żądanie z Wikimedia Commons; propozycje społeczności pozostają lokalne i niezsynchronizowane.
+- Bez zmian w wyszukiwaniu adresów, routingu, nawigacji i informacjach drogowych.
+
 ## 0.67 — kontrolki nawigacji i pojedyncze znaczniki RedLight
 - Przy uruchomieniu nawigacji zdejmowane są klasy kompaktowego planowania, które wygrywały kaskadę CSS i ukrywały kartę manewru, pogodę oraz przycisk wyśrodkowania.
 - Po zakończeniu nawigacji przywracany jest tryb planowania, jeśli nadal jest aktywny.
