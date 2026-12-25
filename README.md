@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.62**.
+Aktualna wersja: **0.63**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,16 @@ Aktualna wersja: **0.62**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.63
+
+- Naprawiono rozpoznawanie numeru domu przed nazwą ulicy (np. „22 Słobudzkiego”, „2 Długa”), po nazwie ulicy bez spacji (np. „Słobudzkiego22”) oraz skrótu „ul.”.
+- Nieudana próba podziału sklejonego zapisu na miejscowość i ulicę nie blokuje już wyszukiwania lokalnego.
+- Po nieudanym rozpoznaniu sklejonej miejscowości parser przechodzi do strukturalnych kandydatów adresowych, a następnie do zapytania Photon w pobliżu GPS lub poprzedniego punktu trasy.
+- Wyszukiwanie adresu nadal wymaga dokładnego numeru domu; jeśli Photon zwróci nazwę ulicy, jest ona dodatkowo sprawdzana. Aplikacja nie powinna wybierać przypadkowego budynku.
+- Komunikat błędu nie wymaga już używania jednego przykładowego formatu adresu.
+- Testy parsera obejmują sześć wariantów ulicy i numeru oraz pięć kolejności adresu z miejscowością.
+- Nie zmieniano routingu, geometrii tras, nawigacji GPS ani wyboru wariantów tras.
 
 ### Informacje o wersji 0.62
 
