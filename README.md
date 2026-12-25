@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.77**.
+Aktualna wersja: **0.78**.
 
 ### Działające elementy prototypu
 
@@ -27,7 +27,7 @@ Aktualna wersja: **0.77**.
 - Punkty pośrednie i alternatywne warianty tras A–B, jeżeli usługa je zwraca.
 - Rysowanie własnych tras, import i eksport GPX.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
-- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie. W wersji 0.75 układ poziomy dodatkowo zmniejsza kartę manewru i pasek GPS, ukrywa stały komunikat o pozytywnej blokadzie ekranu oraz pozostawia pogodę przy prawej krawędzi. W wersji 0.77 znacznik bieżącej pozycji podczas nawigacji zmienia symbol zależnie od wybranego trybu: wędrowiec pieszo, samochód w trybie samochodowym, rowerzysta w trybie rowerowym. W wersji 0.76 rozwijany panel pogody odzyskuje czytelną szerokość w poziomie, podczas gdy sam przycisk pozostaje kompaktowy.
+- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie. W wersji 0.75 układ poziomy dodatkowo zmniejsza kartę manewru i pasek GPS, ukrywa stały komunikat o pozytywnej blokadzie ekranu oraz pozostawia pogodę przy prawej krawędzi. W wersji 0.77 znacznik bieżącej pozycji podczas nawigacji zmienia symbol zależnie od wybranego trybu: wędrowiec pieszo, samochód w trybie samochodowym, rowerzysta w trybie rowerowym. W wersji 0.78 mapa podczas nawigacji obraca się zgodnie z kierunkiem przemieszczania (heading-up), z wygładzaniem kierunku, filtrem dokładności GPS i zachowaniem ostatniego pewnego azymutu podczas postoju lub słabego sygnału. Przy ręcznym przesuwaniu/zbliżaniu mapa przechodzi tymczasowo na północ u góry; przycisk „Wyśrodkuj” przywraca orientację zgodną z ruchem. Kontrolki, panele i znaczniki nawigacyjne pozostają poziome; obracana jest warstwa mapy. W wersji 0.76 rozwijany panel pogody odzyskuje czytelną szerokość w poziomie, podczas gdy sam przycisk pozostaje kompaktowy.
 - Pogoda oparta na Open-Meteo.
 - Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.
 - Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Wszystkie 80 rekordów ma status `verified-source` i zawiera opis wskazywanego punktu, źródło współrzędnych oraz link do tego źródła. Nie pozostały wpisy `approximate`. Każdy potwierdzony rekord zawiera opis punktu i link do źródła współrzędnych.
@@ -60,6 +60,16 @@ Aktualna wersja: **0.77**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.78
+
+- Dodano orientację heading-up: warstwa mapy obraca się przeciwnie do aktualnego kursu GPS, tak aby kierunek przemieszczania był skierowany ku górnej krawędzi ekranu.
+- Kurs pochodzi przede wszystkim z `GeolocationCoordinates.heading`, gdy GPS podaje go przy wystarczającej prędkości i dokładności. Gdy kurs nie jest dostępny, aplikacja wylicza kierunek z kilku kolejnych pozycji GPS zebranych w oknie odległości i czasu, zamiast reagować na pojedynczy skok lokalizacji.
+- Zmiany azymutu są wygładzane po najkrótszej drodze kątowej; reakcja jest szybsza przy dużym, wiarygodnym skręcie. Przy postoju, niskiej prędkości lub słabej dokładności GPS pozostaje ostatni wiarygodny kierunek.
+- Mapa jest obracana wewnątrz osobnego kontenera Leaflet. Przyciski, karta manewru, pogoda, znaczniki UI i kontrolki pozostają poziome; ikona bieżącej pozycji jest kontr-obracana wokół punktu GPS, aby nie zmieniała orientacji na ekranie.
+- Ręczne przeciągnięcie lub przybliżenie mapy przełącza ją tymczasowo na północ u góry, aby gesty były przewidywalne. „Wyśrodkuj” przywraca ostatni wiarygodny azymut.
+- Mechanizm działa podczas nawigacji pieszej, rowerowej i samochodowej. Nie zmieniano routingu, wyboru tras, auto-reroute, komunikatów głosowych, pogody, wyszukiwania adresów ani katalogu atrakcji.
+- Ograniczenie renderera: podkład OSM jest rastrowy, dlatego napisy i symbole w kafelkach mapy obracają się razem z mapą. Elementy interfejsu aplikacji i kontrolki Leaflet pozostają poziome.
 
 ### Informacje o wersji 0.77
 
