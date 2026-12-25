@@ -2806,14 +2806,14 @@ function normalizeNavigationHeading(angle){return ((Number(angle)%360)+360)%360;
 function updateNavigationHeading(position,here,accuracy,speed){
  const mode=routeSource==='planner'?$('travelMode')?.value:'pedestrian';
  const thresholds=mode==='auto'
-  ?{courseAccuracy:45,moveAccuracy:25,minSpeed:.65,minMoved:5.0,fallbackSpeed:.7,turnAlpha:.80,normalAlpha:.44,smallAlpha:.22}
+  ?{courseAccuracy:65,moveAccuracy:25,minSpeed:.65,minMoved:5.0,fallbackSpeed:.7,turnAlpha:.80,normalAlpha:.44,smallAlpha:.22}
   :mode==='bicycle'
    ?{courseAccuracy:30,moveAccuracy:18,minSpeed:.45,minMoved:2.5,fallbackSpeed:.55,turnAlpha:.72,normalAlpha:.40,smallAlpha:.20}
    :{courseAccuracy:20,moveAccuracy:12,minSpeed:.30,minMoved:3.0,fallbackSpeed:.45,turnAlpha:.64,normalAlpha:.34,smallAlpha:.16};
  const timestamp=Number(position.timestamp)||Date.now();
  let candidate=null;
  const reportedHeading=position.coords.heading;
- if(reportedHeading!==null&&reportedHeading!==undefined&&Number.isFinite(Number(reportedHeading))&&Number(reportedHeading)>=0&&Number(reportedHeading)<360&&speed>=thresholds.minSpeed&&accuracy<=thresholds.courseAccuracy){
+ if(reportedHeading!==null&&reportedHeading!==undefined&&Number.isFinite(Number(reportedHeading))&&Number(reportedHeading)>=0&&Number(reportedHeading)<360&&speed>=(mode==='auto'&&accuracy>40?4:thresholds.minSpeed)&&accuracy<=thresholds.courseAccuracy){
   candidate=Number(reportedHeading);
   navigationHeadingAnchorLatLng=here;navigationHeadingAnchorTimestamp=timestamp;
  }else if(accuracy<=thresholds.moveAccuracy){
