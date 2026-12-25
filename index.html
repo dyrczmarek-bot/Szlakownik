@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.75</title>
+<title>Szlakownik — wersja 0.76</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -372,8 +372,9 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
  body.navigation-fullscreen #mapPanel>.weather-widget{
   top:max(58px,calc(env(safe-area-inset-top) + 50px));
   right:max(12px,env(safe-area-inset-right));
-  width:min(190px,24vw);
+  width:min(320px,calc(100vw - 24px));
  }
+ body.navigation-fullscreen #mapPanel>.weather-widget .weather-panel{max-height:calc(100dvh - 150px);overflow:auto}
  #mapPanel.navigation-active-panel>#navigationRecenter{
   right:max(10px,env(safe-area-inset-right));
   bottom:8px!important;
@@ -391,7 +392,8 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
  #navigationManeuverDistance{font-size:15px}
  #navigationManeuverText{font-size:10px}
  #mapPanel.navigation-active-panel>#navigationWakeIndicator.is-warning{top:max(44px,calc(env(safe-area-inset-top) + 36px));font-size:8px}
- body.navigation-fullscreen #mapPanel>.weather-widget{width:min(160px,22vw)}
+ body.navigation-fullscreen #mapPanel>.weather-widget{width:min(300px,calc(100vw - 24px))}
+ body.navigation-fullscreen #mapPanel>.weather-widget .weather-panel{max-height:calc(100dvh - 125px);overflow:auto}
 }
 
 #mapPanel{position:relative}
@@ -580,7 +582,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.75 • bardziej kompaktowa nawigacja pozioma</footer>
+<footer>Szlakownik 0.76 • poprawiony panel pogody w poziomie</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -3629,7 +3631,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=075',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=076',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
