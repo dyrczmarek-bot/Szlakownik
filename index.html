@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.64</title>
+<title>Szlakownik — wersja 0.65</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -207,6 +207,34 @@ body.navigation-fullscreen #mapPanel>#routePlanner{display:none!important}
  #mapPanel.planner-mode>#routePlanner>.planner{padding-top:8px}
 }
 
+
+/* Planowanie na telefonie: usuń powtórzone nagłówki i skróć mapę, by pola A/B były od razu widoczne. */
+#mapPanel.planner-mode>#map{height:clamp(170px,25dvh,220px)!important;min-height:170px!important;max-height:220px!important}
+#mapPanel.planner-mode>#routePlanner>.planner{padding-top:5px!important}
+#mapPanel.planner-mode>#routePlanner>.planner>h2,
+#mapPanel.planner-mode>#routePlanner>.planner>p.muted:not(.planner-provider-note){display:none!important}
+#mapPanel.planner-mode>#routePlanner #plannerDiagnostic[data-state="idle"]{display:none!important}
+#mapPanel.planner-mode>#routePlanner #plannerDiagnostic{margin:4px 0 7px;padding:8px 10px;font-size:12px;min-height:0}
+#mapPanel.planner-mode>#routePlanner #plannerPoints{margin:0}
+#mapPanel.planner-mode>#routePlanner .point-row{margin:5px 0;gap:6px}
+#mapPanel.planner-mode>#routePlanner .point-row input{min-height:42px}
+#mapPanel.planner-mode>#routePlanner .planner-waypoint-actions{margin-top:5px}
+#mapPanel.planner-mode>#routePlanner .planner-travel-mode{display:flex;align-items:center;gap:9px;margin-top:8px}
+#mapPanel.planner-mode>#routePlanner .planner-travel-mode select{flex:1;min-width:0;max-width:230px}
+#mapPanel.planner-mode>#routePlanner .planner-primary-actions{margin-top:8px}
+#mapPanel.planner-mode>#routePlanner .planner-primary-actions button{width:100%;min-height:46px}
+#mapPanel.planner-mode>#routePlanner .planner-secondary-actions{margin-top:5px}
+#mapPanel.planner-mode>#routePlanner .planner-secondary-actions button{font-size:11px;padding:7px 10px}
+#mapPanel.planner-mode>#routePlanner .planner-provider-note{margin-top:9px;font-size:10px}
+@media(min-width:700px){
+ #mapPanel.planner-mode>#map{height:260px!important;min-height:220px!important;max-height:260px!important}
+}
+@media(max-width:480px){
+ #mapPanel.planner-mode>#map{height:clamp(170px,25dvh,205px)!important;min-height:170px!important;max-height:205px!important}
+ #mapPanel.planner-mode>.map-tools{margin:6px 0 0}
+ #mapPanel.planner-mode>.map-tools #locate{min-height:42px}
+}
+
 body.navigation-fullscreen{overflow:hidden!important;height:100dvh;}
 body.navigation-fullscreen header,body.navigation-fullscreen main>section:not(#mapPanel),body.navigation-fullscreen main>.notice,body.navigation-fullscreen footer{display:none!important}
 body.navigation-fullscreen main{position:static;max-width:none;margin:0;padding:0}
@@ -313,11 +341,13 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div id="map" aria-label="Mapa Szlakownika"></div>
   <section class="panel" id="routePlanner" hidden>
   <div class="planner">
-   <h2>Wyznacz trasę punkt–punkt</h2><p class="muted">Dla dokładnego adresu wpisz także numer domu. Po znalezieniu punktu możesz przeciągnąć pinezkę A lub B na mapie, aby ustawić ją dokładnie przy wejściu albo dojściu do drogi.</p><div id="plannerDiagnostic" class="planner-diagnostic" role="status" aria-live="polite" data-state="info">Gotowy do planowania. Domyślny sposób podróży: pieszo.</div><p class="muted">Ustaw początek i cel, dodaj punkty pośrednie i wybierz sposób podróży.</p>
+   <div id="plannerDiagnostic" class="planner-diagnostic" role="status" aria-live="polite" data-state="idle">Gotowy do planowania. Domyślny sposób podróży: pieszo.</div>
    <div id="plannerPoints"></div>
-   <div class="route-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
-   <div class="row" style="margin-top:8px"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="pedestrian" selected>Pieszo</option><option value="auto">Samochodem</option><option value="bicycle">Rowerem</option></select></div>
-   <div id="routeStatus" role="status">Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div id="routeEnforcementPanel" class="route-enforcement-panel" role="status" aria-live="polite" hidden></div><div id="routeDisruptionPanel" class="route-disruption-panel" role="status" aria-live="polite" hidden></div><div id="routeAlternatives" class="route-alternatives" hidden></div><div class="route-actions"><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button><button id="voiceToggle" type="button">🔊 Włącz głos</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
+   <div class="route-actions planner-waypoint-actions"><button id="addWaypoint" type="button">+ Dodaj punkt pośredni</button></div>
+   <div class="row planner-travel-mode"><label for="travelMode" class="muted">Sposób podróży:</label><select id="travelMode"><option value="pedestrian" selected>Pieszo</option><option value="auto">Samochodem</option><option value="bicycle">Rowerem</option></select></div>
+   <div class="route-actions planner-primary-actions"><button class="primary" id="calculateRoute" type="button">Wyznacz trasę</button></div>
+   <div class="route-actions planner-secondary-actions"><button id="clearPlanner" type="button">Wyczyść punkty</button><button id="clearRoute" type="button">Wyczyść trasę z mapy</button></div>
+   <div id="routeStatus" role="status" hidden>Wpisz miejsca lub wskaż je bezpośrednio na mapie.</div><div id="routeMetrics"></div><div id="routeEnforcementPanel" class="route-enforcement-panel" role="status" aria-live="polite" hidden></div><div id="routeDisruptionPanel" class="route-disruption-panel" role="status" aria-live="polite" hidden></div><div id="routeAlternatives" class="route-alternatives" hidden></div><div class="route-actions"><button class="primary gold" id="startNavigation" type="button" hidden>▶ Rozpocznij nawigację</button><button id="stopNavigation" type="button" hidden>Zakończ nawigację</button><button id="voiceToggle" type="button">🔊 Włącz głos</button></div><div id="navigationStatus" class="map-status" role="status" hidden></div><ol class="step-list" id="routeSteps"></ol><p class="muted planner-provider-note">Wyszukiwanie miejsc: Photon • dane OpenStreetMap.</p>
   </div>
  </section>
   <section class="panel attractions-panel" id="nearbyAttractionsPanel" hidden>
@@ -451,7 +481,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.64 • wygodniejszy ekran planowania</footer>
+<footer>Szlakownik 0.65 • szybszy dostęp do pól trasy</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -3416,7 +3446,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=064',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=065',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
