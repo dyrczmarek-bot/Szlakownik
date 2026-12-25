@@ -676,6 +676,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
    <div class="trail-photo-note">Na tym etapie zdjęcie zapisuje się jako prywatny szkic na tym telefonie. Nie jest jeszcze publikowane ani widoczne dla innych użytkowników — wspólna publikacja wymaga serwera zdjęć.</div>
    <div class="trail-photo-actions">
     <button id="trailPhotoRetake" type="button">Wybierz inne</button>
+    <button id="trailPhotoDone" type="button" hidden>Wróć do mapy</button>
     <button id="trailPhotoSaveDraft" class="primary" type="button">Zapisz szkic</button>
    </div>
   </section>
@@ -3028,6 +3029,9 @@ function showTrailPhotoPreview(file){
  }
  $('trailPhotoDescription').value='';
  $('trailPhotoGalleryConfirm').checked=false;
+ $('trailPhotoSaveDraft').disabled=false;
+ $('trailPhotoSaveDraft').textContent='Zapisz szkic';
+ $('trailPhotoDone').hidden=true;
  $('trailPhotoGalleryConfirmLabel').hidden=trailPhotoSource!=='gallery';
  $('trailPhotoStatus').dataset.state='info';
  $('trailPhotoStatus').textContent='Obejrzyj zdjęcie i sprawdź lokalizację przed zapisaniem szkicu.';
@@ -3054,6 +3058,7 @@ $('trailPhotoRetake').addEventListener('click',()=>{
 $('trailPhotoShowDrafts').addEventListener('click',async()=>{setTrailPhotoStep('drafts');await renderTrailPhotoDrafts();});
 $('trailPhotoBackFromDrafts').addEventListener('click',()=>setTrailPhotoStep('choice'));
 $('trailPhotoClose').addEventListener('click',()=>$('trailPhotoDialog').close());
+$('trailPhotoDone').addEventListener('click',()=>$('trailPhotoDialog').close());
 $('trailPhotoDialog').addEventListener('close',releaseTrailPhotoPreview);
 $('trailPhotoCameraInput').addEventListener('change',event=>{
  const file=event.target.files&&event.target.files[0];event.target.value='';
@@ -3091,6 +3096,7 @@ $('trailPhotoSaveDraft').addEventListener('click',async()=>{
   $('trailPhotoStatus').dataset.state='success';
   $('trailPhotoStatus').textContent='Szkic zapisany na tym telefonie. Nie został opublikowany i nie jest widoczny dla innych użytkowników.';
   button.textContent='Szkic zapisany';
+  $('trailPhotoDone').hidden=false;
   await refreshTrailPhotoDraftCount();
  }catch(error){
   $('trailPhotoStatus').dataset.state='error';
