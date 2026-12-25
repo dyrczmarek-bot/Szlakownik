@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.71**.
+Aktualna wersja: **0.72**.
 
 ### Działające elementy prototypu
 
@@ -30,7 +30,7 @@ Aktualna wersja: **0.71**.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
 - Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.
-- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 69 rekordów mają potwierdzenie w źródłach publikujących jawne wartości GPS lub współrzędne obiektu; 11 pozycji pozostaje oznaczonych jako orientacyjne do dalszej kontroli. Każdy potwierdzony rekord zawiera opis punktu i link do źródła współrzędnych.
+- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Wszystkie 80 rekordów ma status `verified-source` i zawiera opis wskazywanego punktu, źródło współrzędnych oraz link do tego źródła. Nie pozostały wpisy `approximate`. Każdy potwierdzony rekord zawiera opis punktu i link do źródła współrzędnych.
 - Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa pobiera fotografię z Wikimedia Commons, jeśli znajdzie dopasowany plik z dozwoloną licencją; autor i licencja są wyświetlane przy zdjęciu. Długi opis przewija się niezależnie.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
@@ -60,6 +60,15 @@ Aktualna wersja: **0.71**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.72
+
+- Zweryfikowano pozostałe 11 lokalizacji katalogu na podstawie jawnych współrzędnych GPS lub współrzędnych konkretnych obiektów.
+- Wszystkie 80 z 80 rekordów ma teraz status `verified-source`; nie pozostały lokalizacje `approximate`.
+- Dla każdej pinezki zapisano `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`. Opisy wskazują konkretny obiekt lub punkt wejściowy, a nie przypadkowy środek rozległego obszaru.
+- KPN: brama przy Świątyni Wang; Lubniewice: budynek Nowego Zamku; Łazienki: punkt GPS pawilonu przy Pomniku Chopina, w rejonie zachodniej bramy; Tykocin: budynek Wielkiej Synagogi; Supraśl: budynek monasteru; Przewięź: komora śluzy; Słowiński Park Narodowy: parking i punkt dojścia w Rąbce na szlak ku Wydmie Łąckiej; Święty Krzyż i Święta Lipka: budynki bazylik; Mikołajki: terminal pasażerski portu; Rogalin: budynek Pałacu Raczyńskich.
+- Pinezka Ruchomych Wydm wskazuje punkt wejściowy/dojazdowy w Rąbce, a nie ruchomy obszar wydm. Pinezka Lubniewic wskazuje Nowy Zamek jako konkretny budynek w zespole pałacowo-parkowym.
+- Nie zmieniano routingu pieszego, samochodowego i rowerowego, wyszukiwania adresów, nawigacji GPS ani pozostałych funkcji aplikacji. Zmieniono wyłącznie dane lokalizacyjne katalogu i numery wersji/cache.
 
 ### Informacje o wersji 0.71
 
