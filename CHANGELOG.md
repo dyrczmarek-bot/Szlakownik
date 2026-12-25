@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.70 — korekta 38 pinezek katalogu atrakcji
+- Poprawiono 38 lokalizacji na podstawie jawnych współrzędnych GPS lub współrzędnych obiektu ze wskazanych źródeł.
+- Dodano do wszystkich 44 zweryfikowanych rekordów metadane `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`.
+- Łącznie 44 z 80 rekordów mają współrzędne ze źródeł; 36 pozycji pozostaje orientacyjnych i wymaga kolejnej kontroli.
+- Korygowano m.in. Rynek Wrocławia, Szczeliniec, Błędne Skały, Biskupin, Ciechocinek, Mysią Wieżę, Lublin, Kozłówkę, Zwierzyniec, Łagów, Palmiarnię, Łódź, Wawel, Wieliczkę, Trzy Korony, Żelazową Wolę, Czersk, Płock, Krasiejów, Łańcut, Sanok, Przemyśl, Kruszyniany, Gdańsk, Hel, Nikiszowiec, Guido, Chęciny, Krzyżtopór, Kadzielnię, Olsztyn i Kórnik.
+- Bez zmian w logice filtrowania, wyszukiwania, routingu i nawigacji.
+
 ## 0.69 — cały katalog Polski i poprawa lokalizacji Panoramy
 - Dodano opcję zasięgu „Cała Polska — wszystkie atrakcje”, która pomija filtr odległości, ale zachowuje filtrowanie kategorii i wyszukiwanie.
 - Katalog krajowy działa także bez GPS; lista pokazuje miejscowość i województwo, jest sortowana regionalnie, a wybór pozycji centruje mapę.
