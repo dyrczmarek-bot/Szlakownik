@@ -1,5 +1,11 @@
 # Historia wersji Szlakownika
 
+## 0.66 — przycisk Nawiguj obok wyznaczania trasy
+- Przeniesiono istniejący przycisk startu GPS obok „Wyznacz trasę” i skrócono etykietę do „Nawiguj”.
+- Przycisk pozostaje ukryty do chwili poprawnego wyznaczenia trasy; nadal korzysta z istniejącego handlera `startNavigation` i kontroli widoczności.
+- Podczas nawigacji przycisk startu znika, a niżej pozostają sterowanie zakończeniem i głosem.
+- Bez zmian w geokodowaniu, obliczaniu tras i nawigacji.
+
 ## 0.65 — bardziej kompaktowy ekran planowania
 - Usunięto powtórzony nagłówek i wstępne bloki objaśnień w trybie planowania.
 - Zmniejszono wysokość mapy do 170–205 px na telefonie i maks. 260 px na większych ekranach.
