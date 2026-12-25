@@ -1,0 +1,264 @@
+# Szlakownik
+
+**Odkrywaj miejsca. Poznawaj historie. Ruszaj w drogę.**
+
+Szlakownik jest rozwijany jako **ogólnopolska aplikacja turystyczno-nawigacyjna**. Dolny Śląsk i Góry Sowie są pierwszym obszarem pilotażowym, w którym sprawdzamy funkcje w praktyce. Nie są granicą działania wyszukiwarki ani planera tras.
+
+## Zasada rozwoju
+
+Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Dane regionalne mogą być dodawane etapami, ale nie mogą tworzyć regionalnych ograniczeń w mechanizmach aplikacji.
+
+- Jeden mechanizm mapy i planowania tras dla całej Polski.
+- Wyszukiwanie adresów i miejscowości bez ograniczenia do województwa.
+- Dane i katalogi turystyczne rozwijane z wiarygodnych źródeł krajowych i otwartych.
+- Region pilotażowy służy do testów terenowych, a nie do ograniczania zasięgu aplikacji.
+- Kolejnym etapem może być obsługa krajów sąsiednich, bez przebudowy podstawowych mechanizmów.
+
+## Stan prototypu
+
+Aktualna wersja: **0.68**.
+
+### Działające elementy prototypu
+
+- Mapa Leaflet z podkładem OpenStreetMap i widokiem satelitarnym.
+- Widok początkowy obejmujący Polskę oraz przycisk powrotu do widoku ogólnopolskiego.
+- Wyszukiwanie Photon/OpenStreetMap z uwzględnieniem kraju i kontekstu geograficznego; dodatkowe rozpoznawanie sklejonych zapisów numeru, ulicy i miejscowości z kontrolą dokładnej nazwy miejscowości, ulicy i numeru domu.
+- Planowanie tras pieszych, samochodowych i rowerowych przez publiczną usługę Valhalla; długie trasy piesze i rowerowe są dzielone na krótsze odcinki i łączone w jeden przebieg. PWA wymusza sprawdzenie nowego Service Workera i odświeża stronę po jego aktywacji.
+- Punkty pośrednie i alternatywne warianty tras A–B, jeżeli usługa je zwraca.
+- Rysowanie własnych tras, import i eksport GPX.
+- Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
+- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
+- Pogoda oparta na Open-Meteo.
+- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Katalog startowy zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa), a także dotychczasowe miejsca pilotażowe. Plik katalogu jest statyczną częścią aplikacji i jest buforowany przez Service Workera; wyszukiwanie w panelu nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
+- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 7 rekordów mają potwierdzenie w źródłach z podanymi współrzędnymi, a 73 pozycje mają położenie orientacyjne do sprawdzenia na mapie.
+- Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa pobiera fotografię z Wikimedia Commons, jeśli znajdzie dopasowany plik z dozwoloną licencją; autor i licencja są wyświetlane przy zdjęciu. Długi opis przewija się niezależnie.
+- Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
+- Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
+
+### Zakres danych — ważne ograniczenia
+
+- Podręczny indeks kilku miejsc z Gór Sowich i okolic jest tylko lokalnym cache'em przyspieszającym wyszukiwanie. Brak wpisu w tym indeksie nie blokuje wyszukania innego miejsca w Polsce — zapytanie trafia do Photona.
+- Wbudowany katalog ogólnopolski jest zestawem startowym 80 atrakcji, a nie kompletnym rejestrem wszystkich miejsc turystycznych. Dodatkowe propozycje użytkowników są obecnie zapisywane lokalnie na urządzeniu i nie synchronizują się automatycznie z innymi użytkownikami. Panel pokazuje miejsca w wybranym promieniu od punktu GPS lub ręcznie ustawionego środka mapy.
+- Link do krajowej mapy PTTK, Geoportalu i usług Banku Danych o Lasach nie oznacza, że pełna geometria wszystkich szlaków została już zaimportowana do Szlakownika.
+- Warstwa WMS pokazuje utrudnienia przekazywane przez GDDKiA dla dróg zarządzanych przez tę instytucję. Nie jest to pełna mapa wszystkich dróg lokalnych ani pomiar ruchu w czasie rzeczywistym. Korki i prędkości ruchu wymagają odrębnego dostawcy danych.
+- Warstwa urządzeń kontroli ruchu korzysta z danych społecznościowych OpenStreetMap i nie jest kompletną ani oficjalną bazą CANARD. Brak obiektu w OSM nie oznacza braku urządzenia. Link do oficjalnej mapy CANARD pozostaje dostępny do weryfikacji.
+- Trasy, GPX, wyszukiwanie, routing, mapy i pogoda wymagają połączenia z internetem. Prototyp nie zapewnia pełnej nawigacji offline.
+- Zapisane trasy i propozycje atrakcji są obecnie przechowywane lokalnie na urządzeniu. Propozycje można przekazywać linkiem, ale nie istnieje jeszcze wspólna baza, automatyczna synchronizacja ani moderacja serwerowa; wpisy społeczności są jawnie oznaczone jako niezweryfikowane.
+- Dodanie zdjęć do katalogu społecznościowego, centralna moderacja i synchronizacja będą wymagały backendu oraz zasad ochrony danych i licencjonowania zdjęć.
+- Publiczne usługi geokodowania i routingu mogą mieć limity, przerwy lub niepełne dane. Przebieg trasy należy weryfikować w terenie.
+
+## Źródła i usługi
+
+- **OpenStreetMap** — dane mapowe i adresowe; wymagane jest zachowanie atrybucji oraz warunków licencji ODbL: https://www.openstreetmap.org/copyright
+- **Photon** — wyszukiwanie miejsc i adresów na podstawie danych OpenStreetMap.
+- **Valhalla** — wyznaczanie przebiegów tras pieszych, rowerowych i samochodowych.
+- **PTTK — szlaki turystyczne w Polsce**: https://szlaki.pttk.pl/
+- **Geoportal — dane przestrzenne i kompozycja Turystyka**: https://www.geoportal.gov.pl/
+- **Bank Danych o Lasach — usługi OGC, w tym warstwy turystyczne**: https://bdl.lasy.gov.pl/portal/uslugi-ogc
+- **CANARD/GITD — oficjalna mapa urządzeń**: https://canard.gitd.gov.pl/mapa
+- **OpenStreetMap — dane mapowe i urządzenia kontroli ruchu**: https://www.openstreetmap.org/copyright
+- **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
+- **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
+- **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.68
+
+- Dodano statyczny katalog startowy 80 atrakcji z całej Polski: po 5 pozycji z każdego z 16 województw.
+- Katalog znajduje się w osobnym pliku `data/attractions-poland.json`, dzięki czemu aktualizacja danych nie wymaga edycji dużego pliku `index.html`.
+- Plik katalogu jest częścią Service Workera i jest pobierany z tego samego hosta co aplikacja. Panel atrakcji nie odpytuje już publicznych serwerów Overpass.
+- Dotychczasowe 6 atrakcji pilotażowych z Gór Sowich pozostaje bez zmian.
+- Status panelu pokazuje rozbicie liczby miejsc na katalog ogólnopolski, lokalny zestaw pilotażowy i propozycje społeczności.
+- Dla 7 atrakcji współrzędne potwierdzono w źródłach z podanymi wartościami; 73 pozycje mają współrzędne orientacyjne oznaczone w danych jako `approximate` i wymagają sprawdzenia na mapie.
+- Zdjęcia nadal są pobierane na żądanie z Wikimedia Commons z kontrolą licencji i atrybucją.
+- Propozycje społeczności nadal są zapisywane lokalnie; centralna synchronizacja i moderacja wymagają backendu.
+- Nie zmieniano nawigacji, wyszukiwania adresów, routingu ani informacji drogowych.
+
+### Informacje o wersji 0.67
+
+- Naprawiono przejście z trybu kompaktowego planowania do pełnoekranowej nawigacji: podczas startu usuwane są klasy `planner-mode` i `route-planner-mode`, które wcześniej ukrywały kartę manewru, pogodę i elementy sterujące.
+- Po zakończeniu nawigacji tryb planowania jest przywracany, jeśli użytkownik nadal znajduje się na stronie planowania.
+- Karta następnego manewru, wskaźnik utrzymania ekranu, panel pogody i przycisk „Wyśrodkuj” są dostępne w trybie nawigacji. Przycisk „Wyśrodkuj” pozostaje widoczny także po użyciu.
+- Kamery RedLight powiązane relacją OSM są prezentowane jako jeden znacznik skrzyżowania zamiast osobnych znaczników dla każdego członu relacji.
+- Dodano grupowanie bliskich punktów RedLight (do 55 m, przy zbliżonym położeniu wzdłuż trasy), a dymek pokazuje liczbę zgrupowanych urządzeń i powiązane obiekty OSM.
+- Podsumowanie rozróżnia liczbę skrzyżowań RedLight i liczbę urządzeń w tych grupach.
+- Fotoradary i odcinkowe pomiary prędkości pozostają oddzielnymi oznaczeniami.
+- Nie zmieniano obliczania tras, geokodowania, zdjęć atrakcji ani logiki głosowego prowadzenia.
+
+### Informacje o wersji 0.66
+
+- Przeniesiono istniejący przycisk rozpoczęcia nawigacji bezpośrednio obok przycisku „Wyznacz trasę”.
+- Etykietę skrócono do „Nawiguj”, aby była czytelna na ekranie telefonu.
+- Przycisk pozostaje ukryty, dopóki nie zostanie poprawnie wyznaczona trasa; widoczność nadal kontroluje istniejąca funkcja `updateNavigationControls()`.
+- Przycisk jest ukrywany podczas aktywnej nawigacji; istniejące sterowanie „Zakończ nawigację” i „Włącz głos” pozostaje niżej w panelu.
+- Nie zmieniano obliczania tras, wyboru wariantów, geokodowania ani działania nawigacji GPS.
+
+### Informacje o wersji 0.65
+
+- Uproszczono ekran planowania na telefonie: usunięto z trybu planowania powtórzony nagłówek i dwa bloki tekstu objaśniającego; pozostaje główny nagłówek „Zaplanuj trasę”.
+- Zmniejszono mapę w trybie planowania do 170–205 px na małych ekranach (zależnie od wysokości ekranu), a na większych do maks. 260 px.
+- Początkowy komunikat „Gotowy do planowania” jest ukryty; komunikaty o wyszukiwaniu, błędach i wyniku nadal pojawiają się w panelu diagnostycznym.
+- Uporządkowano kolejność narzędzi: pola A/B i punkty pośrednie, „Dodaj punkt pośredni”, wybór sposobu podróży, główny przycisk „Wyznacz trasę”, a następnie przyciski czyszczenia.
+- Strona główna zachowuje wcześniejszy układ; zmiany są ograniczone do trybu planowania.
+- Wyszukiwanie adresów, silnik routingu, warianty tras i nawigacja pozostają bez zmian.
+
+### Informacje o wersji 0.64
+
+- Przeniesiono istniejący panel planowania A–B bezpośrednio pod mapę, do wnętrza panelu mapy. Przy wyborze strony „Zaplanuj trasę” formularz i narzędzia planowania są teraz od razu pod mapą.
+- W trybie planowania mapa ma bardziej kompaktową wysokość, a z paska narzędzi pozostaje widoczny przycisk „Pokaż moją lokalizację”. Pola A i B, dodawanie punktów pośrednich, wybór środka transportu oraz wyznaczanie trasy są bezpośrednio poniżej.
+- Ukrywane są w tym trybie elementy strony głównej, które nie są potrzebne do planowania: pogoda, informacje drogowe, warstwa satelitarna, atrakcje i zgłoszenia drogowe.
+- Strona główna zachowuje dotychczasowy układ mapy i wszystkich przycisków.
+- Naprawiono rozdzielenie atrybutu id i class w elemencie komunikatów diagnostycznych planowania.
+- Geokodowanie, routing, warianty tras i nawigacja GPS pozostają bez zmian.
+
+### Informacje o wersji 0.63
+
+- Naprawiono rozpoznawanie numeru domu przed nazwą ulicy (np. „22 Słobudzkiego”, „2 Długa”), po nazwie ulicy bez spacji (np. „Słobudzkiego22”) oraz skrótu „ul.”.
+- Nieudana próba podziału sklejonego zapisu na miejscowość i ulicę nie blokuje już wyszukiwania lokalnego.
+- Po nieudanym rozpoznaniu sklejonej miejscowości parser przechodzi do strukturalnych kandydatów adresowych, a następnie do zapytania Photon w pobliżu GPS lub poprzedniego punktu trasy.
+- Wyszukiwanie adresu nadal wymaga dokładnego numeru domu; jeśli Photon zwróci nazwę ulicy, jest ona dodatkowo sprawdzana. Aplikacja nie powinna wybierać przypadkowego budynku.
+- Komunikat błędu nie wymaga już używania jednego przykładowego formatu adresu.
+- Testy parsera obejmują sześć wariantów ulicy i numeru oraz pięć kolejności adresu z miejscowością.
+- Nie zmieniano routingu, geometrii tras, nawigacji GPS ani wyboru wariantów tras.
+
+### Informacje o wersji 0.62
+
+- Naprawiono regułę CSS trybu pełnoekranowego nawigacji, która była uszkodzona przez powielony selektor. Dodano jawny stan klasy dla panelu mapy i wymuszono pełny wymiar mapy po wejściu w nawigację.
+- Zmieniono pomiar postępu z odległości do najbliższego wierzchołka geometrii na projekcję GPS na najbliższy segment trasy z interpolacją odległości wzdłuż trasy.
+- Ograniczono fałszywe ostrzeżenia GPS: wymagane są trzy kolejne wiarygodne odczyty poza trasą; słaba dokładność GPS nie wywołuje alarmu.
+- Wprowadzono ograniczenie skoku postępu na pojedynczym odczycie GPS i zachowano monotoniczny postęp na trasie.
+- Komunikaty głosowe są generowane na podstawie bieżącej odległości do manewru (etapy około 120 m, 45 m i 15 m), zamiast odtwarzać stały tekst „100 metrów” z poprzedniego komunikatu API.
+- Potwierdzenie dotarcia wymaga dwóch odczytów w pobliżu końcowego punktu trasy i odpowiedniego postępu. Komunikat „Dotarłeś do celu” nie jest anulowany przez procedurę zatrzymania nawigacji.
+- Karta wizualnego manewru pozostaje aktualizowana na podstawie skorygowanego postępu segmentowego.
+- Bez zmian w obliczaniu wariantów tras, wyszukiwaniu adresów, routingu pieszym/rowerowym/samochodowym i katalogu atrakcji.
+
+### Informacje o wersji 0.61
+
+- Zapytania OSM są budowane zależnie od wybranej kategorii; zmiana kategorii pobiera z serwera tylko odpowiedni zestaw tagów, a nie filtruje wyłącznie wcześniejszy katalog.
+- Zmniejszono deklarowany czas wykonania zapytania Overpass z 50 do 20 sekund, limit pamięci zapytania ustawiono na 64 MiB i ograniczono wynik do 700 obiektów na zapytanie.
+- Jedno wyszukiwanie wykonuje maksymalnie dwie próby na różnych instancjach Overpass. Kolejne próby rotują serwery zamiast wysyłać trzy zapytania przy każdym kliknięciu.
+- Dodano przycisk ręcznego ponowienia z 20-sekundową przerwą po przeciążeniu.
+- Komunikaty błędów są skrócone do kodu i przyczyny (np. 502 — serwer przeciążony); nie pokazują surowej odpowiedzi HTML/Markdown z serwera.
+- Cache jest rozdzielony według promienia i kategorii; wymuszone ponowienie omija cache.
+- Nie zmieniano logiki zdjęć, mapy, geokodowania, routingu ani nawigacji GPS.
+
+### Informacje o wersji 0.60
+
+- Wzmocniono wyszukiwanie atrakcji w OpenStreetMap: dodano dodatkowe tagi turystyczne i historyczne (m.in. dziedzictwo, parki, ogrody, wodospady, źródła, skały, młyny, latarnie i wieże).
+- Dodano trzy serwery Overpass z sekwencyjnym przełączaniem awaryjnym w razie błędu HTTP, CORS lub timeoutu.
+- Wydłużono limit czasu pojedynczego zapytania do 60 sekund i zwiększono limit wyników zapytania do 1200.
+- Poprawiono deduplikację: nie odrzuca już różnych atrakcji tej samej kategorii tylko dlatego, że leżą w promieniu 220 m od obiektu pilotażowego. Duplikaty są rozpoznawane po zbliżonej nazwie i lokalizacji albo bardzo bliskich współrzędnych.
+- Puste wyniki są buforowane tylko 5 minut; poprawne niepuste katalogi przez 12 godzin.
+- Status panelu pokazuje liczbę rekordów pobranych, nowych wpisów, serwer użyty do pobrania i datę danych OSM, jeśli jest dostępna.
+- Routing, nawigacja, filtry kategorii i mechanizm zdjęć pozostają bez zmian.
+
+### Informacje o wersji 0.59
+
+- Rozszerzono katalog atrakcji o dynamiczne wyszukiwanie obiektów turystycznych w OpenStreetMap (Overpass) w aktualnym promieniu 10/25/50/100 km.
+- Zwiększenie promienia powoduje nowe zapytanie do katalogu OSM; wyniki są sortowane według odległości, deduplikowane względem atrakcji pilotażowych i zapisywane lokalnie na 12 godzin.
+- Zapytanie używa zaokrąglonych współrzędnych punktu odniesienia (około 100 m). Interfejs informuje o przekazaniu punktu i promienia do publicznego serwera Overpass.
+- Dla sześciu atrakcji pilotażowych wskazano konkretne pliki fotograficzne z Wikimedia Commons. Dla nowych obiektów system korzysta z tagu wikimedia_commons w OSM lub wyszukuje pasującą fotografię.
+- Zdjęcie jest wyświetlane tylko wtedy, gdy Commons zwraca dozwoloną otwartą licencję (m.in. CC BY, CC BY-SA, CC0, domena publiczna, GFDL). Autor i licencja są pokazywani przy fotografii.
+- W karcie atrakcji nie ma już ikony kategorii w miejscu fotografii; brak dopasowanej fotografii jest jasno oznaczany tekstem.
+- Dodano widoczną atrybucję OpenStreetMap (ODbL) i informację o ograniczeniach kompletności danych.
+- Nie zmieniano routingu, geokodowania ani nawigacji GPS.
+
+### Informacje o wersji 0.58
+
+- Przeniesiono promień wyszukiwania, kategorię, wyszukiwarkę i wybór punktu odniesienia GPS/środka mapy do zwijanego panelu „Filtry i wyszukiwanie”.
+- W widoku atrakcji domyślnie widoczny jest tylko przycisk filtrów i „Dodaj miejsce”; filtry rozwijają się na żądanie.
+- Przebudowano kartę szczegółową: zdjęcie i tytuł są na górze, a opis zajmuje osobny, pełnoszerokościowy obszar z niezależnym przewijaniem.
+- Zwiększono dostępną przestrzeń karty i proporcje układu dzielonego; wysokość widoku jest obliczana z uwzględnieniem rzeczywistej wysokości nagłówka i reaguje na zmianę rozmiaru ekranu.
+- Nie zmieniano danych atrakcji, geokodowania, routingu ani nawigacji GPS.
+
+### Informacje o wersji 0.57
+
+- Tryb „Atrakcje w pobliżu” otrzymał osobny układ dzielonego ekranu: mapa u góry i karta wybranego miejsca pod mapą.
+- Ukryto w tym trybie elementy nawigacyjne i drogowe, aby wykorzystać ekran na mapę oraz szczegóły atrakcji.
+- Zastąpiono duże okna popup małymi ikonami kategorii. Dotknięcie ikony aktualizuje kartę pod mapą.
+- Lista znalezionych miejsc jest prezentowana jako poziomy wybór; wybór miejsca z listy centruje mapę i podświetla ikonę.
+- Karta zawiera miniaturę, tytuł, kategorię, odległość, przewijany opis i link do źródła.
+- Dodano zdjęcie Zamku Książ z Wikimedia Commons: autor Agnieszeczka, licencja CC BY-SA 4.0; podpis i link do licencji widoczne w karcie.
+- Pozostałe atrakcje obsługują pola zdjęcia i atrybucji, ale zdjęcia trzeba dodawać dopiero po potwierdzeniu źródła i licencji.
+- Silnik tras i nawigacja GPS pozostają bez zmian.
+
+### Informacje o wersji 0.56
+
+- Usunięto długą sekcję polecanych atrakcji ze strony głównej; dodano zwijany panel „Atrakcje w pobliżu”.
+- Atrakcje nie są nanoszone na mapę podczas uruchamiania. Znaczniki pojawiają się tylko przy otwartym panelu i są usuwane po jego zamknięciu oraz przed startem nawigacji pełnoekranowej.
+- Panel domyślnie wyszukuje w promieniu 50 km od GPS; można wybrać 10, 25 lub 100 km, filtrować kategorie i przeszukiwać nazwy oraz opisy.
+- Dodano ręczne ustawienie punktu odniesienia środkiem mapy, gdy GPS jest niedostępny.
+- Dodano formularz społecznościowego zgłaszania miejsca z GPS albo wskazaniem na mapie, kategorią, opisem i opcjonalną stroną internetową.
+- Nowe wpisy są oznaczone jako niezweryfikowane, zapisane lokalnie i mogą być udostępniane/importowane przez link. Użytkownik może usunąć własny lokalny wpis.
+- Nie ma jeszcze wspólnej bazy, automatycznej synchronizacji ani moderacji między użytkownikami — wymaga to backendu.
+- Nie zmieniano silnika geokodowania, routingu pieszo/samochodem/rowerem ani prowadzenia nawigacji GPS. Nawigacja przed startem czyści warstwę atrakcji.
+
+### Informacje o wersji 0.55
+
+- Dodano formularz zgłaszania korków, wypadków/kolizji, remontów, zamknięć i zagrożeń na drodze.
+- Miejsce zgłoszenia można pobrać z GPS albo wskazać dotknięciem mapy.
+- Zgłoszenia są zapisywane lokalnie na urządzeniu, nanoszone na mapę i automatycznie wygasają po wybranym czasie (1, 2, 6 lub 12 godzin).
+- Dodano udostępnianie pojedynczego zgłoszenia jako linku oraz import po otwarciu linku na innym urządzeniu.
+- Dodano listę aktywnych zgłoszeń z możliwością pokazania, udostępnienia i usunięcia wpisu.
+- Nie jest to jeszcze automatyczna wspólna baza wszystkich użytkowników: aplikacja statyczna bez backendu nie synchronizuje wpisów między urządzeniami. Link jest ręcznym sposobem przekazania zgłoszenia.
+- Nie dodano kont, tokenów ani zewnętrznego serwera.
+- Bez zmian w logice geokodowania, routingu, nawigacji GPS i integracji WMS.
+
+### Informacje o wersji 0.54.1
+
+- Dodano widoczny komunikat pod przyciskiem „Utrudnienia GDDKiA”, niezależny od zwijanego panelu „Informacje drogowe”.
+- Przycisk zmienia napis na „Łączenie z Geoportalem…” w czasie pobierania i przywraca właściwy stan po sukcesie lub błędzie.
+- Błędy połączenia i timeout są pokazywane bezpośrednio pod przyciskiem.
+- Dodano stan dostępności ARIA przycisku (aria-busy).
+- Poprawka diagnostyczna interfejsu; bez zmian w logice WMS, GetFeatureInfo, routingu i nawigacji.
+
+### Informacje o wersji 0.54
+
+- Po wyborze trasy samochodowej aplikacja pobiera GetCapabilities WMS (jeśli nie było wcześniej) i wykonuje serię zapytań GetFeatureInfo wzdłuż geometrii trasy.
+- Punkty kontrolne są rozmieszczone adaptacyjnie na całym przebiegu; odpowiedzi są grupowane i buforowane przez 10 minut. Nieudane odczyty są liczone osobno, a lista wyników informuje o skali niekompletności.
+- Znalezione obiekty są oznaczane na mapie i wyświetlane na liście w kolejności kilometrów od początku trasy.
+- Panel ostrzega, że znaczniki są orientacyjnymi punktami odczytu WMS, a usługa obejmuje wyłącznie sieć dróg GDDKiA.
+- Nie znalezienie obiektu w punktach próbkowania nie jest gwarancją, że na drodze nie ma utrudnienia.
+- Bez zmian w logice geokodowania, routingu i nawigacji.
+
+### Informacje o wersji 0.53
+
+- Usunięto jedno duże zapytanie obejmujące prostokąt wokół całej trasy.
+- Trasa jest dzielona na krótkie odcinki, a każde zapytanie pobiera dane tylko z wąskiego korytarza danego fragmentu.
+- Zapytania są grupowane i wykonywane kolejno, z krótką przerwą.
+- Dodano trzy globalne publiczne instancje Overpass i automatyczny fallback przy 502/504 lub innych błędach.
+- Każdy fragment ma oddzielny cache; gdy część zapytań nie powiedzie się, wyświetlane są dostępne dane z jawnym ostrzeżeniem o niekompletności.
+- Zwiększono wersję Service Workera/cache do 0.53.
+- Bez zmian w logice geokodowania, routingu i nawigacji.
+
+### Informacje o wersji 0.52
+
+- Po wyborze przebiegu trasy samochodowej pobierane są oznaczone urządzenia z OpenStreetMap przez publiczny Overpass API.
+- Punkty i odcinki są lokalnie dopasowywane do geometrii wybranej trasy; na mapie pojawiają się znaczniki fotoradarów, punktów OPP oraz kamer RedLight, a relacje OPP są rysowane jako odcinki.
+- Panel pod metryką trasy pokazuje urządzenia posortowane według odległości od początku trasy oraz link do obiektu OSM.
+- Wyniki poszczególnych fragmentów są tymczasowo buforowane w pamięci aplikacji (30 minut). Zmiana trybu podróży lub wyczyszczenie trasy czyści warstwę. Zapytania korzystają z kilku publicznych instancji Overpass z mechanizmem przełączenia przy błędzie.
+- Dane OSM są społecznościowe i niepełne. Oficjalna mapa CANARD pozostaje źródłem do sprawdzania aktualnych lokalizacji.
+- Nie zmieniano silnika wyznaczania tras ani nawigacji GPS.
+
+**Ograniczenia:** usługi Overpass są publiczną współdzieloną infrastrukturą i mogą być ograniczane lub niedostępne. Przed produkcyjnym wykorzystaniem warto wdrożyć własny cache/backend albo wybranego dostawcę z gwarantowanym poziomem usługi. Dane OSM wymagają atrybucji i są udostępniane na licencji ODbL.
+
+### Informacje o wersji 0.51
+
+- Dodano przełączaną warstwę WMS utrudnień GDDKiA na mapie Leaflet.
+- Aplikacja odczytuje nazwy warstw i obsługiwane formaty szczegółów z GetCapabilities. Kliknięcie obiektu próbuje pobrać atrybuty przez GetFeatureInfo.
+- Warstwa ma osobny panel stanu, atrybucję źródła i obsługę błędu usługi.
+- Zwiększono wersję Service Workera i nazwę cache do 0.51.
+- Nie zmieniano kodu geokodowania, routingu pieszo/samochodem/rowerem ani prowadzenia nawigacji.
+
+**Ograniczenia prototypu:** działanie zależy od dostępności publicznej usługi WMS oraz od tego, czy serwer zezwala na zapytania GetCapabilities/GetFeatureInfo z przeglądarki. Jeśli polityka CORS Geoportalu blokuje te zapytania, warstwa nie uruchomi się w tej wersji i potrzebny będzie kontrolowany proxy po stronie backendu. Przed zastosowaniem komercyjnym trzeba potwierdzić warunki ponownego wykorzystania i wymagane oznaczenie źródła.
+
+## Kierunek rozwoju
+
+1. Utrzymać ogólnopolski zasięg wyszukiwania i planowania tras.
+2. Zbudować krajowy katalog atrakcji ze źródłami, współrzędnymi i datą weryfikacji.
+3. Zintegrować zweryfikowane geometrie szlaków pieszych i rowerowych z krajowych oraz otwartych źródeł.
+4. Dodać warstwy urządzeń CANARD i automatyczne ostrzeżenia na trasie.
+5. Zintegrować zdarzenia drogowe i — po wyborze dostawcy — dane o natężeniu ruchu.
+6. Przygotować backend dla kont, synchronizacji, zdjęć, ocen i komentarzy.
+7. Rozwijać tryb offline i późniejszą obsługę krajów sąsiednich.
+
+**Zasada wiarygodności:** aplikacja nie może przedstawiać danych przykładowych, niezweryfikowanych lub niedostępnych jako kompletnego, aktualnego i oficjalnego rejestru.
