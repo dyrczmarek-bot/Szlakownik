@@ -2733,7 +2733,7 @@ async function rerouteCarFromCurrentPosition(here,accuracy=0){
   navigationFirstFix=false;lastNavigationLatLng=here;offRouteStreak=0;
   nextGuidanceIndex=0;
   selectRouteOption(0,false);
-  carRerouteFailureCount=0;
+  carRerouteFailureCount=0;carReroutePending=false;
   setNavigationStatus('Trasa została przeliczona od aktualnej pozycji GPS. Jedź według nowych wskazówek.');
   if(voiceEnabled)speakNavigation('Trasa przeliczona. Jedź zgodnie z nowymi wskazówkami.',{interrupt:true});
   updateNavigationManeuver(0,false);
@@ -3016,7 +3016,7 @@ function onNavigationPosition(position){
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
  const requiredOffRouteFixes=isCarRoute&&accuracy>45?4:3;
  const confirmedOffRoute=offRouteStreak>=requiredOffRouteFixes;
- const statusPrefix=carReroutePending?'Przeliczam trasę od aktualnej lokalizacji GPS. ':confirmedOffRoute?'Uwaga: pozycja jest około '+Math.round(best)+' m od trasy. ':(accuracy>45?'Ograniczona dokładność GPS — potwierdzam pozycję. ':!gpsReliable?'Słaba dokładność GPS — sprawdzam pozycję. ':'Na trasie. ');
+ const statusPrefix=carReroutePending?'Przeliczam trasę od aktualnej lokalizacji GPS. ':confirmedOffRoute?'Uwaga: pozycja jest około '+Math.round(best)+' m od trasy. ':offRoute?'Odchylenie od trasy — potwierdzam GPS ('+offRouteStreak+'/'+requiredOffRouteFixes+'). ':(accuracy>45?'Ograniczona dokładność GPS — potwierdzam pozycję. ':!gpsReliable?'Słaba dokładność GPS — sprawdzam pozycję. ':'Na trasie. ');
  setNavigationStatus(statusPrefix+'Do końca około '+remainingText+'. Dokładność GPS: ±'+Math.round(accuracy)+' m.');
  updateNavigationManeuver(progressMeters,confirmedOffRoute&&!carReroutePending);
  if(confirmedOffRoute&&isCarRoute&&gpsReliable&&!carReroutePending){
