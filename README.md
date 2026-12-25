@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.63**.
+Aktualna wersja: **0.64**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,15 @@ Aktualna wersja: **0.63**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.64
+
+- Przeniesiono istniejący panel planowania A–B bezpośrednio pod mapę, do wnętrza panelu mapy. Przy wyborze strony „Zaplanuj trasę” formularz i narzędzia planowania są teraz od razu pod mapą.
+- W trybie planowania mapa ma bardziej kompaktową wysokość, a z paska narzędzi pozostaje widoczny przycisk „Pokaż moją lokalizację”. Pola A i B, dodawanie punktów pośrednich, wybór środka transportu oraz wyznaczanie trasy są bezpośrednio poniżej.
+- Ukrywane są w tym trybie elementy strony głównej, które nie są potrzebne do planowania: pogoda, informacje drogowe, warstwa satelitarna, atrakcje i zgłoszenia drogowe.
+- Strona główna zachowuje dotychczasowy układ mapy i wszystkich przycisków.
+- Naprawiono rozdzielenie atrybutu id i class w elemencie komunikatów diagnostycznych planowania.
+- Geokodowanie, routing, warianty tras i nawigacja GPS pozostają bez zmian.
 
 ### Informacje o wersji 0.63
 
