@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.71 — kolejna korekta 25 pinezek katalogu atrakcji
+- Poprawiono 25 kolejnych lokalizacji na podstawie jawnych współrzędnych GPS lub współrzędnych obiektów.
+- Dla każdej nowej lokalizacji zapisano `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`.
+- Po zmianie 69 z 80 atrakcji ma potwierdzone współrzędne źródłowe; 11 rekordów nadal pozostaje orientacyjnych.
+- Skorygowano m.in. Kazimierz Dolny, Księży Młyn, Arkadię, Morskie Oko, Krupówki, Górę Świętej Anny, Solinę, Połoninę Wetlińską, Białowieżę, Malbork, Westerplatte, Jasną Górę, Pszczynę, Ogrodzieniec, Sandomierz, Frombork, Grunwald, Poznań, Gniezno, Szczecin, Kołobrzeg, Międzyzdroje i Świnoujście.
+- Dla parków i dużych obiektów wskazano konkretny punkt wejściowy lub reprezentacyjny; pinezka nie udaje granicy całego obszaru.
+- Bez zmian w logice geokodowania, routingu i nawigacji.
+
 ## 0.70 — korekta 38 pinezek katalogu atrakcji
 - Poprawiono 38 lokalizacji na podstawie jawnych współrzędnych GPS lub współrzędnych obiektu ze wskazanych źródeł.
 - Dodano do wszystkich 44 zweryfikowanych rekordów metadane `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`.
