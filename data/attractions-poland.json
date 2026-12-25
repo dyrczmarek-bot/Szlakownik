@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogId": "szlakownik-poland-core",
-  "catalogVersion": "0.72.0",
+  "catalogVersion": "0.73.0",
   "name": "Szlakownik — katalog podstawowych atrakcji Polski",
   "generatedAt": "2026-12-25",
   "coverage": "Poland",
@@ -9,7 +9,7 @@
   "regionCount": 16,
   "entriesPerRegion": 5,
   "description": "Redakcyjny zestaw startowy najważniejszych atrakcji. Nie jest pełną bazą wszystkich atrakcji ani oficjalnym rejestrem.",
-  "coordinateNote": "Współrzędne verified-source są oparte na jawnych wartościach GPS lub współrzędnych obiektu podanych przez wskazane źródło; coordinatePoint wyjaśnia, czy pinezka oznacza wejście, bramę, obiekt, plac czy punkt reprezentacyjny. Współrzędne approximate są nadal orientacyjne i wymagają osobnego sprawdzenia.",
+  "coordinateNote": "Współrzędne verified-source muszą mieć wiarygodne źródło wskazujące ten sam punkt, który opisuje coordinatePoint (np. konkretne wejście, bramę, budynek lub punkt widokowy). Samo źródło z GPS ogólnej atrakcji nie wystarcza, jeśli pinezka ma oznaczać inny obiekt lub wejście. Współrzędne approximate są nadal orientacyjne i wymagają osobnego sprawdzenia.",
   "licenseNote": "Opisy są krótkimi tekstami redakcyjnymi Szlakownika. Nazwy i lokalizacje odnoszą się do rzeczywistych obiektów; link źródłowy wskazuje operatora obiektu lub regionalny portal turystyczny. Zdjęcia pobierane są osobno z Wikimedia Commons po kontroli licencji.",
   "regions": [
     "Dolnośląskie",
@@ -319,8 +319,8 @@
       "id": "lubuskie-park-muzakowski",
       "name": "Park Mużakowski",
       "category": "nature",
-      "lat": 51.549435,
-      "lon": 14.735219,
+      "lat": 51.546355,
+      "lon": 14.733381,
       "type": "Parki i przyroda",
       "city": "Łęknica",
       "region": "Lubuskie",
@@ -330,9 +330,9 @@
       "isCore": true,
       "priority": 1,
       "coordinateQuality": "verified-source",
-      "coordinatePoint": "Park Mużakowski — polski punkt wejściowy / informacyjny",
-      "coordinateSource": "Znaczki Turystyczne — GPS dla Parku Mużakowskiego w Łęknicy",
-      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/park-muzakowski-leknica-c78"
+      "coordinatePoint": "Główne wejście do Parku Mużakowskiego od polskiej strony, przy skrzyżowaniu ulic Hutniczej i Wybrzeżnej; pinezka nie oznacza środka rozległego parku.",
+      "coordinateSource": "Hotel Mużakowski — jawne współrzędne GPS parkingu i głównego wejścia od polskiej strony, przy skrzyżowaniu Hutniczej i Wybrzeżnej; lokalizację potwierdza niezależny opis parkingu przy głównym wejściu.",
+      "coordinateSourceUrl": "https://www.hotel-muzakowski.pl/hotel/atrakcje/muskauer-park"
     },
     {
       "id": "lubuskie-mru-pniewo",
@@ -633,10 +633,10 @@
       "source": "Muzeum Łazienki Królewskie",
       "isCore": true,
       "priority": 1,
-      "coordinateQuality": "verified-source",
-      "coordinatePoint": "Pawilon przy Pomniku Chopina — punkt GPS w rejonie zachodniej bramy od Alej Ujazdowskich; nie środek całego parku.",
-      "coordinateSource": "Muzeum Łazienki Królewskie — jawne współrzędne GPS pawilonu przy Pomniku Chopina; oficjalna strona dojazdu wskazuje w tej części zachodnią bramę parku.",
-      "coordinateSourceUrl": "https://www.lazienki-krolewskie.pl/pl/informator-dla-opiekunow-z-dziecmi"
+      "coordinateQuality": "approximate",
+      "coordinatePoint": "Pawilon toalety publicznej w rejonie Pomnika Chopina — punkt orientacyjny w pobliżu jednej z bram, nie dokładna brama wejściowa.",
+      "coordinateSource": "Muzeum Łazienki Królewskie — jawne współrzędne pawilonu toalety publicznej przy Pomniku Chopina; oficjalny przewodnik wskazuje kilka bram, ale nie publikuje współrzędnych dokładnej bramy.",
+      "coordinateSourceUrl": "https://www.lazienki-krolewskie.pl/pl/osoby-z-niepelnosprawnoscia-ruchu"
     },
     {
       "id": "mazowieckie-zelazowa-wola",
@@ -889,8 +889,8 @@
       "id": "podlaskie-bialowieza",
       "name": "Białowieski Park Narodowy — Białowieża",
       "category": "nature",
-      "lat": 52.705268,
-      "lon": 23.795804,
+      "lat": 52.703324263619,
+      "lon": 23.846930980508,
       "type": "Przyroda",
       "city": "Białowieża",
       "region": "Podlaskie",
@@ -900,9 +900,9 @@
       "isCore": true,
       "priority": 1,
       "coordinateQuality": "verified-source",
-      "coordinatePoint": "Muzeum Przyrodniczo-Leśne Białowieskiego Parku Narodowego — wejście",
-      "coordinateSource": "Znaczki Turystyczne — GPS dla Białowieskiego Parku Narodowego / punkt muzeum",
-      "coordinateSourceUrl": "https://www.znaczki-turystyczne.pl/znaczkowe-miejsca-turystyczne/bialowieski-park-narodowy-c503"
+      "coordinatePoint": "Muzeum Przyrodniczo-Leśne Białowieskiego Parku Narodowego — budynek muzeum przy Parku Pałacowym 11; nie Rezerwat Pokazowy Żubrów.",
+      "coordinateSource": "Regionalny portal turystyczny Puszcza Białowieska / Zwolnij Naturalnie — jawne GPS Muzeum Przyrodniczo-Leśnego (52.703324, 23.846931); potwierdzone drugim źródłem GPS obiektu w odległości ok. 40 m.",
+      "coordinateSourceUrl": "https://stats.bialowieza.travel/en/you-must-see/museums-and-galleries/atrakcja/745"
     },
     {
       "id": "podlaskie-tykocin-synagoga",
