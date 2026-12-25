@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.62</title>
+<title>Szlakownik — wersja 0.63</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -417,7 +417,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.62 • poprawiona nawigacja GPS</footer>
+<footer>Szlakownik 0.63 • poprawione wyszukiwanie adresów</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -2887,9 +2887,12 @@ async function requestPhoton(query,center,zoom=6){
  return data.features.filter(f=>Array.isArray(f.geometry?.coordinates)&&f.geometry.coordinates.length>=2);
 }
 function splitStreetHouseNumber(value){
- const raw=String(value||'').trim();
- // Najpierw wariant numer–ulica bez spacji, np. „2Długa” lub „12/4Długa”.
- let leading=raw.match(/^(\d+(?:\s*\/\s*\d+)?)([^\d\s].+)$/i);
+ const raw=String(value||'').trim().replace(/^(?:ulica|ul)\.?\s+/i,'').trim();
+ const leadingSpaced=raw.match(/^(\d+(?:\s*\/\s*\d+)?[a-z]?)\s+(.+)$/i);
+ if(leadingSpaced&&/[a-ząćęłńóśźż]/i.test(leadingSpaced[2])){
+  return {street:leadingSpaced[2].trim(),houseNumber:leadingSpaced[1].replace(/\s+/g,'').toLowerCase()};
+ }
+ const leading=raw.match(/^(\d+(?:\s*\/\s*\d+)?)([^\d\s].+)$/i);
  if(leading&&/[a-ząćęłńóśźż]/i.test(leading[2])){
   return {street:leading[2].trim(),houseNumber:leading[1].replace(/\s+/g,'').toLowerCase()};
  }
@@ -2898,7 +2901,6 @@ function splitStreetHouseNumber(value){
  if(!match)return {street:raw,houseNumber:''};
  return {street:match[1].trim(),houseNumber:match[2].replace(/\s+/g,'').toLowerCase()};
 }
-
 function normalizeHouseNumber(value){
  return String(value||'').toLowerCase().replace(/\s+/g,'').trim();
 }
@@ -3050,7 +3052,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
  let features=[],rankingAnchor=anchor;
  const addressCandidates=structuredAddressCandidates(query);
  const joinedAddress=buildJoinedAddressCandidates(query);
- const compactAddressProbe=joinedAddress.shouldBlock;
+ const compactAddressProbe=joinedAddress.shouldBlock; // Nieudany podział ciągu nie blokuje lokalnego wyszukiwania ulicy i numeru.
  let usedJoinedLocality=false;
  const ruralAddress=parseRuralHouseAddress(query);
  let requestedHouse=addressCandidates.map(candidate=>splitStreetHouseNumber(candidate.street)).find(parts=>parts.houseNumber)||(ruralAddress?{street:ruralAddress.village,houseNumber:ruralAddress.houseNumber}:splitStreetHouseNumber(query.split(',')[0].trim()));
@@ -3104,7 +3106,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
    break;
   }
  }
- for(const candidate of (features.length||compactAddressProbe?[]:addressCandidates)){
+ for(const candidate of (features.length?[]:addressCandidates)){
   let cityCenter=null;
   if(candidate.city){
    cityCenter=lookupLocalPlace(candidate.city);
@@ -3153,7 +3155,17 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
     return normalizeHouseNumber(p.housenumber||p.house_number)===wantedHouse;
    });
    if(!exactMatches.length)continue;
-   candidateFeatures=exactMatches;
+   const wantedStreet=normalizePlaceText(streetParts.street);
+   const streetMatches=exactMatches.filter(feature=>{
+    const p=feature.properties||{};
+    const returnedStreet=normalizePlaceText(p.street||'');
+    const returnedName=normalizePlaceText(p.name||'');
+    if(returnedStreet)return returnedStreet===wantedStreet;
+    return !returnedName||returnedName===wantedStreet||returnedName===normalizePlaceText(streetParts.street+' '+streetParts.houseNumber);
+   });
+   if(streetMatches.length)candidateFeatures=streetMatches;
+   else if(exactMatches.some(feature=>normalizePlaceText((feature.properties||{}).street||'')||normalizePlaceText((feature.properties||{}).name||'')))continue;
+   else candidateFeatures=exactMatches;
   }
   if(candidateFeatures.length){
    features=candidateFeatures;
@@ -3161,7 +3173,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
    break;
   }
  }
- if(!features.length&&!hasCityCandidates&&!compactAddressProbe){
+ if(!features.length&&!hasCityCandidates){
   // Numery zapisane przed nazwą ulicy normalizujemy przed zapytaniem do geokodera.
   const cleanedQuery=requestedHouse.houseNumber
    ?(requestedHouse.street+' '+requestedHouse.houseNumber)
@@ -3196,7 +3208,7 @@ async function resolveLocation(text,biasCenter=map.getCenter()){
   });
   if(villageMatches.length){features=villageMatches;rankingAnchor=anchor;usedVillageFallback=true;}
  }
- if(!features.length)throw new Error(compactAddressProbe?'Nie udało się jednoznacznie rozpoznać sklejonego adresu „'+query+'”. Nie wybieram przypadkowego budynku. Spróbuj np. „2 Długa Rewal” albo „Rewal Długa 2”.':hasCityCandidates?'Nie znaleziono dokładnego adresu „'+query+'” w podanej miejscowości. Sprawdź nazwę ulicy i numer domu.':'Nie znaleziono „'+query+'” w pobliżu wybranego miejsca. Dopisz nazwę miejscowości albo wskaż punkt na mapie.');
+ if(!features.length)throw new Error(hasCityCandidates?'Nie znaleziono dokładnego adresu „'+query+'” w podanej miejscowości. Sprawdź nazwę ulicy i numer domu.':'Nie znaleziono „'+query+'” w pobliżu Twojej lokalizacji lub środka mapy. Przy adresie bez miejscowości spróbuj dodać miasto albo wskaż dokładny punkt na mapie.');
  const searchTextForScoring=usedVillageFallback?ruralAddress.village:
   requestedHouseNumber
    ?[selectedAddressCandidate&&selectedAddressCandidate.city,requestedHouse.street,requestedHouseNumber].filter(Boolean).join(' ')
@@ -3341,7 +3353,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=062',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=063',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
