@@ -1,8 +1,9 @@
-/* Szlakownik PWA — wersja 0.67 */
-const APP_VERSION = '0.67';
+/* Szlakownik PWA — wersja 0.68 */
+const APP_VERSION = '0.68';
 const CACHE_NAME = `szlakownik-${APP_VERSION}`;
 const APP_SHELL = [
   './index.html',
+  './data/attractions-poland.json',
   './manifest.webmanifest',
   './icon.svg',
   './icon-180.png',
