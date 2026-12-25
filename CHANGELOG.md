@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.62 — naprawa nawigacji GPS i komunikatów
+- Naprawiono powielony selektor CSS pełnego ekranu; panel mapy jest jawnie przełączany w tryb fixed viewport i zajmuje cały ekran.
+- Pomiar pozycji względem trasy korzysta z projekcji na segmenty i interpoluje postęp w metrach, zamiast mierzyć do punktów geometrii.
+- Wykrywanie zejścia z trasy wymaga trzech wiarygodnych odczytów GPS; słaba dokładność nie powoduje alarmu.
+- Ograniczono skok postępu pojedynczym odczytem i zachowano postęp monotoniczny.
+- Głosowe komendy są budowane z aktualnej odległości (etapy około 120/45/15 m), zamiast korzystać ze stałego tekstu alertu API.
+- Potwierdzenie celu mierzy odległość do rzeczywistego punktu końcowego i wymaga dwóch kolejnych odczytów; głos „Dotarłeś do celu” nie jest anulowany przy zatrzymaniu nawigacji.
+- Warianty tras, adresy i algorytm routingu pozostają bez zmian.
+
 ## 0.61 — lżejsze, kategoryzowane zapytania OSM
 - Dodano osobne zapytania OSM dla kategorii atrakcji; zmiana filtra kategorii uruchamia pobieranie odpowiednich rekordów.
 - Skrócono deklarowany czas zapytania do 20 sekund, ustawiono limit pamięci 64 MiB i ograniczono wynik do 700 obiektów.
