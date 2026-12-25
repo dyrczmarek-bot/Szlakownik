@@ -727,7 +727,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.81 • poprawa widoczności przycisku zdjęcia</footer>
+<footer>Szlakownik 0.82 • fundament galerii zdjęć</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -4111,7 +4111,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=081',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=082',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });

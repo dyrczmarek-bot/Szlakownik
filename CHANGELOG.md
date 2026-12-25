@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.82 — fundament architektury galerii zdjęć (bez publicznej publikacji)
+- Dodano niezależnego od dostawcy klienta REST, który komunikuje się wyłącznie z przyszłym API Szlakownika.
+- Dodano bazowy schemat PostgreSQL/PostGIS dla użytkowników, zdjęć z pozycją GPS, plików, kontroli jakości panoram 360° i zgłoszeń.
+- Opisano kontrakt API, prywatny magazyn oryginałów, publiczne warianty po przetworzeniu, mapowanie dostawcy logowania i etapy uruchomienia.
+- Dodano testy walidacji klienta i obsługi odpowiedzi API.
+- Nie utworzono projektu Supabase ani żadnej usługi zewnętrznej. Migracja SQL nie została uruchomiona, klient REST nie jest podłączony do UI, zdjęcia nadal zapisują się wyłącznie jako lokalne szkice IndexedDB.
+- Bez zmian w routingu, GPS, nawigacji, aparacie i istniejącym zapisie lokalnym.
+
 ## 0.81 — poprawa widoczności przycisku zdjęcia
 - Na podstawie zrzutu ekranu z Androida ustalono, że przycisk aparatu nakładał się na kartę następnego manewru i był niemal niewidoczny przez niski kontrast.
 - Przeniesiono przycisk na prawą krawędź, do środkowej części ekranu, z dala od górnych komunikatów, karty manewru i przycisku „Wyśrodkuj”.
