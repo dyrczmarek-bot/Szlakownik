@@ -16,7 +16,16 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.78**.
+Aktualna wersja: **0.79**.
+
+### Informacje o wersji 0.79
+
+- Rozpoczęto ponowny audyt współrzędnych katalogu atrakcji, tym razem z kontrolą zgodności punktu GPS z opisem `coordinatePoint`, a nie tylko obecności źródła z współrzędnymi.
+- Białowieski Park Narodowy: poprawiono pinezkę z położenia Rezerwatu Pokazowego Żubrów na Muzeum Przyrodniczo-Leśne przy Parku Pałacowym 11. Różnica względem wcześniejszej pozycji wynosi ok. 3,45 km.
+- Park Mużakowski: pinezkę przeniesiono z punktu GPS publikowanego dla parku na główne wejście od polskiej strony, przy skrzyżowaniu ul. Hutniczej i Wybrzeżnej.
+- Łazienki Królewskie: status zmieniono na `approximate`, ponieważ dostępne współrzędne wskazują pawilon toalety przy Pomniku Chopina, a nie dokładną bramę wejściową do ogrodów.
+- Po pierwszej partii audytu katalog zawiera 80 pozycji: 79 `verified-source` i 1 `approximate`.
+- Pozostałe atrakcje nie zostały automatycznie przesunięte. Kolejne korekty będą wprowadzane dopiero po potwierdzeniu konkretnego punktu na wiarygodnej mapie lub w źródle operatora.
 
 ### Działające elementy prototypu
 
