@@ -1150,7 +1150,7 @@ let lastLongPedestrianSegmentCount=0;
 let lastLongBicycleSegmentCount=0;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,navigationProgressMeters=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
 let navigationLastPositionTimestamp=0,navigationArrivalStreak=0,navigationSpeechUtterance=null;
-let carReroutePending=false,lastCarRerouteAt=0,carRerouteFailureCount=0;
+let carReroutePending=false,lastCarRerouteAt=0,carRerouteFailureCount=0,navigationSessionId=0;
 let navigationWakeLock=null,navigationWakeLockPending=false;
 let navigationBrowseMode=false,navigationProgrammaticMapChange=false;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0,offRouteStreak=0;
@@ -2682,6 +2682,74 @@ function selectRouteOption(index,fit=true){
  if(option.snapEnd>35)warnings.push('punkt B dopasowano około '+option.snapEnd+' m od wpisanego miejsca');
  setPlannerStatus('Na mapie pokazano '+label.title+tags+'.'+(warnings.length?' Uwaga: '+warnings.join('; ')+'.':' Możesz rozpocząć nawigację GPS.'));
 }
+async function rerouteCarFromCurrentPosition(here,accuracy=0){
+ if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='auto'||carReroutePending)return false;
+ const retryDelay=carRerouteFailureCount?Math.min(60000,15000*Math.pow(2,Math.min(2,carRerouteFailureCount-1))):8000;
+ const now=Date.now();
+ if(now-lastCarRerouteAt<retryDelay)return false;
+ const sessionId=navigationSessionId;
+ const destinationPoint=plannerPoints[plannerPoints.length-1]?.latlng;
+ if(!destinationPoint){setNavigationStatus('Nie mogę automatycznie przeliczyć trasy — brakuje zapisanego punktu docelowego.');return false;}
+ const remainingWaypoints=plannerPoints.slice(1,-1).filter(point=>{
+  if(!point.latlng)return false;
+  const measure=routePointMeasure(point.latlng.lat,point.latlng.lng,Math.max(0,navigationProgressMeters-25));
+  return measure.alongMeters>navigationProgressMeters+30;
+ });
+ const targets=[...remainingWaypoints.map(point=>point.latlng),destinationPoint];
+ const locations=[{
+  lat:here.lat,lon:here.lng,type:'break',
+  radius:Math.max(25,Math.min(55,(Number(accuracy)||0)+10))
+ }];
+ targets.forEach((point,index)=>{
+  locations.push({
+   lat:Number(point.lat),lon:Number(point.lng),
+   type:index===targets.length-1?'break':'through',
+   radius:index===targets.length-1?35:45
+  });
+ });
+ if(locations.length<2){setNavigationStatus('Nie mogę automatycznie przeliczyć trasy — nieprawidłowy punkt docelowy.');return false;}
+ carReroutePending=true;lastCarRerouteAt=now;offRouteStreak=0;
+ setNavigationStatus('Zjechałeś z trasy. Przeliczam przejazd od aktualnej lokalizacji GPS…');
+ if(voiceEnabled)speakNavigation('Zmieniam trasę. Wyznaczam nowy przebieg.',{interrupt:true});
+ try{
+  const payload={locations,costing:'auto',units:'kilometers',language:'pl-PL',alternates:2};
+  const data=await requestValhallaTrip(payload,'Automatyczne przeliczanie trasy samochodowej');
+  if(!navigationActive||sessionId!==navigationSessionId||$('travelMode')?.value!=='auto')return false;
+  const candidates=[data.trip,...(Array.isArray(data.alternates)?data.alternates.map(item=>item.trip||item):[])];
+  const options=candidates.map((trip,index)=>{
+   const coords=decodeTripGeometry(trip);
+   if(coords.length<2)return null;
+   const first=coords[0],last=coords[coords.length-1];
+   return {
+    trip,coords,index,
+    snapStart:Math.round(here.distanceTo(L.latLng(first[0],first[1]))),
+    snapEnd:Math.round(L.latLng(Number(destinationPoint.lat),Number(destinationPoint.lng)).distanceTo(L.latLng(last[0],last[1])))
+   };
+  }).filter(Boolean);
+  const ranked=rankRouteOptions(options,'auto');
+  if(!ranked.length)throw new Error('serwer nie zwrócił prawidłowej nowej trasy.');
+  routeOptions=ranked;
+  navigationProgressMeters=0;routeProgressIndex=0;navigationArrivalStreak=0;
+  navigationFirstFix=false;lastNavigationLatLng=here;offRouteStreak=0;
+  nextGuidanceIndex=0;
+  selectRouteOption(0,false);
+  carRerouteFailureCount=0;
+  setNavigationStatus('Trasa została przeliczona od aktualnej pozycji GPS. Jedź według nowych wskazówek.');
+  if(voiceEnabled)speakNavigation('Trasa przeliczona. Jedź zgodnie z nowymi wskazówkami.',{interrupt:true});
+  updateNavigationManeuver(0,false);
+  return true;
+ }catch(error){
+  if(sessionId!==navigationSessionId||!navigationActive)return false;
+  carRerouteFailureCount++;
+  offRouteStreak=0;
+  const detail=error&&error.message?error.message:'sprawdź połączenie internetowe.';
+  setNavigationStatus('Nie udało się przeliczyć trasy automatycznie. '+detail+' Spróbuję ponownie, gdy GPS będzie stabilny.');
+  if(voiceEnabled)speakNavigation('Nie udało się przeliczyć trasy. Zachowaj ostrożność i sprawdź mapę.',{interrupt:true});
+  return false;
+ }finally{
+  if(sessionId===navigationSessionId)carReroutePending=false;
+ }
+}
 function updateNavigationControls(){
  const hasRoute=routeGeometry.length>1;
  const isDraw=routeSource==='draw';
@@ -2760,6 +2828,14 @@ function formatManeuverDistance(meters){
 function updateNavigationManeuver(progressMeters,offRoute=false){
  const card=$('navigationManeuverCard');
  if(!navigationActive||!routeGuidance.length){card.hidden=true;return;}
+ if(carReroutePending){
+  $('navigationManeuverSymbol').innerHTML='<span class="navigation-maneuver-arrow">↻</span>';
+  $('navigationManeuverDistance').textContent='Przeliczam';
+  $('navigationManeuverText').textContent='Szukam nowej trasy od aktualnej lokalizacji';
+  $('navigationManeuverStreet').textContent='Chwileczkę…';
+  card.hidden=false;
+  return;
+ }
  if(offRoute){
   $('navigationManeuverSymbol').innerHTML='<span class="navigation-maneuver-arrow">!</span>';
   $('navigationManeuverDistance').textContent='Poza trasą';
@@ -2836,6 +2912,7 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
+ navigationSessionId++;carReroutePending=false;carRerouteFailureCount=0;lastCarRerouteAt=0;
  closeNearbyAttractions();
  // Wyjście z kompaktowego CSS planowania odblokowuje pogodę, kartę manewru i kontrolki nawigacji.
  document.body.classList.remove('route-planner-mode');$('mapPanel').classList.remove('planner-mode');
@@ -2849,6 +2926,7 @@ function startNavigation(){
  navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 function stopNavigation(showMessage=true,preserveSpeech=false){
+ navigationSessionId++;carReroutePending=false;
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
  navigationWatchId=null;navigationActive=false;releaseNavigationWakeLock();$('navigationWakeIndicator').hidden=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;
  document.body.classList.remove('navigation-fullscreen');$('mapPanel').classList.remove('navigation-active-panel');$('navigationOverlay').hidden=true;
@@ -2932,10 +3010,13 @@ function onNavigationPosition(position){
  const progressMeters=navigationProgressMeters,remaining=Math.max(0,total-progressMeters);
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
  const confirmedOffRoute=offRouteStreak>=3;
- const statusPrefix=confirmedOffRoute?'Uwaga: pozycja jest około '+Math.round(best)+' m od trasy. ':(!gpsReliable?'Słaba dokładność GPS — sprawdzam pozycję. ':'Na trasie. ');
+ const isCarRoute=routeSource==='planner'&&$('travelMode')?.value==='auto';
+ const statusPrefix=carReroutePending?'Przeliczam trasę od aktualnej lokalizacji GPS. ':confirmedOffRoute?'Uwaga: pozycja jest około '+Math.round(best)+' m od trasy. ':(!gpsReliable?'Słaba dokładność GPS — sprawdzam pozycję. ':'Na trasie. ');
  setNavigationStatus(statusPrefix+'Do końca około '+remainingText+'. Dokładność GPS: ±'+Math.round(accuracy)+' m.');
- updateNavigationManeuver(progressMeters,confirmedOffRoute);
- if(confirmedOffRoute&&Date.now()-lastOffRouteAnnouncement>30000&&voiceEnabled){
+ updateNavigationManeuver(progressMeters,confirmedOffRoute&&!carReroutePending);
+ if(confirmedOffRoute&&isCarRoute&&gpsReliable&&!carReroutePending){
+  void rerouteCarFromCurrentPosition(here,accuracy);
+ }else if(confirmedOffRoute&&!isCarRoute&&Date.now()-lastOffRouteAnnouncement>30000&&voiceEnabled){
   if(speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.',{interrupt:true}))lastOffRouteAnnouncement=Date.now();
  }
  if(!confirmedOffRoute&&gpsReliable&&routeSource==='planner'&&voiceEnabled){
