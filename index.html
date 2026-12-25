@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.61</title>
+<title>Szlakownik — wersja 0.62</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -174,12 +174,40 @@ body.attractions-open #mapPanel{height:100%;min-height:0;box-shadow:none}
  .attraction-detail-top{grid-template-columns:78px minmax(0,1fr);min-height:72px}
  .attraction-detail-photo,.attraction-detail-placeholder,.attraction-photo-frame{width:78px;height:78px}
  .attraction-detail-description{min-height:100px;font-size:14px}
-}body.navigation-fullscreen{body.navigation-fullscreen{body.navigation-fullscreen{overflow:hidden}
+}body.navigation-fullscreen{overflow:hidden!important;height:100dvh;}
 body.navigation-fullscreen header,body.navigation-fullscreen main>section:not(#mapPanel),body.navigation-fullscreen main>.notice,body.navigation-fullscreen footer{display:none!important}
 body.navigation-fullscreen main{position:static;max-width:none;margin:0;padding:0}
 body.navigation-fullscreen #mapPanel{position:fixed;inset:0;z-index:2000;margin:0;padding:0;border-radius:0;box-shadow:none;background:#dfe6dc}
 body.navigation-fullscreen #mapPanel>#heading,body.navigation-fullscreen #mapPanel>.map-intro,body.navigation-fullscreen #mapPanel>.map-tools,body.navigation-fullscreen #mapPanel>#mapStatus{display:none!important}
 body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-radius:0}
+
+body.navigation-fullscreen header,
+body.navigation-fullscreen main>section:not(#mapPanel),
+body.navigation-fullscreen main>.notice,
+body.navigation-fullscreen footer{display:none!important}
+body.navigation-fullscreen main{position:static;width:100%;height:100dvh;max-width:none;margin:0;padding:0;overflow:hidden}
+body.navigation-fullscreen #mapPanel,
+#mapPanel.navigation-active-panel{position:fixed!important;inset:0!important;z-index:5000!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important;border-radius:0!important;box-shadow:none!important;background:#dfe6dc}
+body.navigation-fullscreen #mapPanel>#heading,
+body.navigation-fullscreen #mapPanel>#intro,
+body.navigation-fullscreen #mapPanel>.map-intro,
+body.navigation-fullscreen #mapPanel>.map-tools,
+body.navigation-fullscreen #mapPanel>#mapStatus,
+body.navigation-fullscreen #mapPanel>#roadInfoWidget{display:none!important}
+body.navigation-fullscreen #mapPanel>#map{position:absolute!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;border-radius:0!important}
+body.navigation-fullscreen #mapPanel>#navigationOverlay,
+body.navigation-fullscreen #mapPanel>#navigationManeuverCard,
+body.navigation-fullscreen #mapPanel>#navigationWakeIndicator,
+body.navigation-fullscreen #mapPanel>#navigationRecenter{display:flex}
+body.navigation-fullscreen #mapPanel>#navigationOverlay[hidden],
+body.navigation-fullscreen #mapPanel>#navigationManeuverCard[hidden],
+body.navigation-fullscreen #mapPanel>#navigationWakeIndicator[hidden],
+body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!important}
+#mapPanel.navigation-active-panel>#navigationOverlay{position:absolute;z-index:6200;top:max(12px,env(safe-area-inset-top));left:12px;right:12px}
+#mapPanel.navigation-active-panel>#navigationManeuverCard{position:absolute;z-index:6190;left:14px;right:14px;bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px));width:auto;max-width:440px;margin:0 auto}
+#mapPanel.navigation-active-panel>#navigationWakeIndicator{z-index:6180}
+#mapPanel.navigation-active-panel>#navigationRecenter{z-index:6210}
+
 #navigationOverlay{position:absolute;z-index:1000;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
 #navigationOverlay[hidden]{display:none!important}
 #navigationOverlayStatus{pointer-events:auto;flex:1;min-width:0;background:#102d22ed;color:white;border:1px solid #ffffff50;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.35;box-shadow:0 3px 14px #0005}
@@ -389,7 +417,7 @@ body.navigation-fullscreen #map{height:100vh;height:100dvh;width:100vw;border-ra
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.61 • lżejsze wyszukiwanie atrakcji</footer>
+<footer>Szlakownik 0.62 • poprawiona nawigacja GPS</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -969,7 +997,8 @@ let satelliteOn=false,drawn=[],drawLine=null,drawing=false,drawMode='Piesza',rou
 let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
 let lastLongBicycleSegmentCount=0;
-let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
+let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,navigationProgressMeters=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
+let navigationLastPositionTimestamp=0,navigationArrivalStreak=0;
 let navigationWakeLock=null,navigationWakeLockPending=false;
 let navigationBrowseMode=false,navigationProgrammaticMapChange=false;
 let voiceEnabled=false,routeGuidance=[],nextGuidanceIndex=0,lastOffRouteAnnouncement=0,offRouteStreak=0;
@@ -1746,7 +1775,7 @@ function weatherCardHtml(title,point,result,etaSeconds){
 function getWeatherDestinationEtaSeconds(){
  if(!navigationActive||weatherRouteEtaSeconds<=0||!routeCumulativeMeters.length)return weatherRouteEtaSeconds;
  const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
- const remaining=Math.max(0,total-(routeCumulativeMeters[routeProgressIndex]||0));
+ const remaining=Math.max(0,total-(navigationActive?navigationProgressMeters:(routeCumulativeMeters[routeProgressIndex]||0)));
  return total>0?Math.max(0,Math.round(weatherRouteEtaSeconds*remaining/total)):0;
 }
 function requestWeatherPosition(){
@@ -2176,11 +2205,14 @@ function setRouteEnforcementStatus(message,state='loading'){
  if(!panel)return;
  panel.hidden=false;panel.dataset.state=state;panel.textContent=message;
 }
-function routePointMeasure(lat,lon){
- if(routeGeometry.length<2)return {distanceMeters:Infinity,alongMeters:0};
+function routePointMeasure(lat,lon,minAlongMeters=0){
+ if(routeGeometry.length<2)return {distanceMeters:Infinity,alongMeters:0,segmentIndex:0};
  const rad=Math.PI/180,pointLat=Number(lat),pointLon=Number(lon);
- let bestDistance=Infinity,bestAlong=0;
+ let bestDistance=Infinity,bestAlong=0,bestSegment=0;
  for(let i=0;i<routeGeometry.length-1;i++){
+  const segmentStart=routeCumulativeMeters[i]||0;
+  const segmentEnd=routeCumulativeMeters[i+1]||segmentStart;
+  if(segmentEnd<minAlongMeters)continue;
   const a=routeGeometry[i],b=routeGeometry[i+1];
   const cos=Math.cos(((pointLat+Number(a[0])+Number(b[0]))/3)*rad);
   const sx=111320*Math.max(.05,Math.abs(cos)),sy=110540;
@@ -2188,12 +2220,9 @@ function routePointMeasure(lat,lon){
   const px=pointLon*sx,py=pointLat*sy,dx=bx-ax,dy=by-ay,denominator=dx*dx+dy*dy;
   const t=denominator>0?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/denominator)):0;
   const distance=Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
-  if(distance<bestDistance){
-   bestDistance=distance;
-   bestAlong=(routeCumulativeMeters[i]||0)+((routeCumulativeMeters[i+1]||0)-(routeCumulativeMeters[i]||0))*t;
-  }
+  if(distance<bestDistance){bestDistance=distance;bestAlong=segmentStart+(segmentEnd-segmentStart)*t;bestSegment=i;}
  }
- return {distanceMeters:bestDistance,alongMeters:bestAlong};
+ return {distanceMeters:bestDistance,alongMeters:bestAlong,segmentIndex:bestSegment};
 }
 function routeDeviceType(tags){
  const highway=String(tags.highway||'').toLowerCase();
@@ -2419,7 +2448,7 @@ function buildGuidanceForTrip(trip){
    const turnText=String(maneuver.verbal_pre_transition_instruction||instruction).trim();
    if(!instruction&&!alertText&&!turnText)continue;
    const index=Math.max(0,Math.min(routeCumulativeMeters.length-1,shapeOffset+Number(maneuver.begin_shape_index||0)));
-   guidance.push({index,distanceMeters:routeCumulativeMeters[index]||0,instruction,alertText,turnText,type,roundaboutExitCount:Number(maneuver.roundabout_exit_count)||0,streetNames:Array.isArray(maneuver.street_names)?maneuver.street_names:[],advanceAnnounced:false,turnAnnounced:false});
+   guidance.push({index,distanceMeters:routeCumulativeMeters[index]||0,instruction,alertText,turnText,type,roundaboutExitCount:Number(maneuver.roundabout_exit_count)||0,streetNames:Array.isArray(maneuver.street_names)?maneuver.street_names:[],advanceAnnounced:false,turnAnnounced:false,voiceStage:0});
   }
   shapeOffset+=Math.max(0,legPoints.length-1);
  }
@@ -2673,16 +2702,21 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- closeNearbyAttractions();
- navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;routeProgressIndex=0;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;});document.body.classList.add('navigation-fullscreen');$('navigationOverlay').hidden=false;updateNavigationControls();
- setTimeout(()=>map.invalidateSize({pan:false}),120);
+ closeNearbyAttractions();navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;
+ navigationProgressMeters=0;routeProgressIndex=0;navigationLastPositionTimestamp=0;navigationArrivalStreak=0;
+ $('navigationRecenter').hidden=true;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;
+ routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;step.voiceStage=0;});
+ document.body.classList.add('navigation-fullscreen');$('mapPanel').classList.add('navigation-active-panel');
+ $('navigationOverlay').hidden=false;updateNavigationControls();setTimeout(()=>map.invalidateSize({pan:false}),180);
  setNavigationStatus('Oczekiwanie na sygnał GPS…');
- navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+ navigationWatchId=navigator.geolocation.watchPosition(onNavigationPosition,onNavigationError,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
-function stopNavigation(showMessage=true){
+function stopNavigation(showMessage=true,preserveSpeech=false){
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
- navigationWatchId=null;navigationActive=false;releaseNavigationWakeLock();$('navigationWakeIndicator').hidden=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;document.body.classList.remove('navigation-fullscreen');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),120);if('speechSynthesis' in window)window.speechSynthesis.cancel();updateNavigationControls();
- if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
+ navigationWatchId=null;navigationActive=false;releaseNavigationWakeLock();$('navigationWakeIndicator').hidden=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;
+ document.body.classList.remove('navigation-fullscreen');$('mapPanel').classList.remove('navigation-active-panel');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),180);
+ if(!preserveSpeech&&'speechSynthesis' in window)window.speechSynthesis.cancel();
+ updateNavigationControls();if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
 }
 function setNavigationStatus(message){
  const el=routeSource==='draw'?$('drawNavigationStatus'):$('navigationStatus');
@@ -2722,57 +2756,68 @@ function calculateBearing(from,to){
 function onNavigationPosition(position){
  if(!navigationActive||!routeGeometry.length)return;
  const here=L.latLng(position.coords.latitude,position.coords.longitude);
- lastNavigationLatLng=here;
- rememberWeatherPosition(here);
+ const previousPosition=lastNavigationLatLng;
+ lastNavigationLatLng=here;rememberWeatherPosition(here);
  if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeHikerIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
  else navigationMarker.setLatLng(here);
- let nearest=routeProgressIndex,best=Infinity;
- // Szukamy najbliższego punktu od aktualnego postępu, z niewielkim zapasem wstecz.
- for(let i=Math.max(0,routeProgressIndex-3);i<routeGeometry.length;i++){
-  const d=here.distanceTo(L.latLng(routeGeometry[i][0],routeGeometry[i][1]));
-  if(d<best){best=d;nearest=i;}
+ const accuracy=Math.max(0,Number(position.coords.accuracy)||0);
+ const timestamp=Number(position.timestamp)||Date.now();
+ const elapsedSeconds=navigationLastPositionTimestamp?Math.max(.5,Math.min(30,(timestamp-navigationLastPositionTimestamp)/1000)):1;
+ const movedMeters=previousPosition?previousPosition.distanceTo(here):0;
+ const measuredSpeed=Number(position.coords.speed);
+ const estimatedSpeed=Number.isFinite(measuredSpeed)&&measuredSpeed>=0?measuredSpeed:(movedMeters/elapsedSeconds);
+ navigationLastPositionTimestamp=timestamp;
+ const projection=routePointMeasure(here.lat,here.lng,Math.max(0,navigationProgressMeters-25));
+ const best=projection.distanceMeters,total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
+ const gpsReliable=accuracy===0||accuracy<=45;
+ const offRouteThreshold=Math.max(35,Math.min(65,accuracy>0?accuracy*2.2:35));
+ const offRoute=gpsReliable&&best>offRouteThreshold;
+ if(offRoute)offRouteStreak++;
+ else if(!gpsReliable||best<offRouteThreshold*.72)offRouteStreak=0;
+ else offRouteStreak=Math.max(0,offRouteStreak-1);
+ if(!offRoute&&gpsReliable){
+  const plausibleAdvance=Math.max(35,Math.min(180,(Math.max(.6,estimatedSpeed)*elapsedSeconds*2.2)+18));
+  const candidate=Math.max(navigationProgressMeters,projection.alongMeters);
+  navigationProgressMeters=Math.min(candidate,navigationProgressMeters+plausibleAdvance);
+  routeProgressIndex=Math.max(routeProgressIndex,projection.segmentIndex);
  }
- // Nie przesuwaj postępu, gdy GPS wskazuje pozycję poza trasą.
- // Dzięki temu chwilowy błąd lokalizacji nie przeskoczy do dalszego fragmentu.
- const accuracy=Math.round(position.coords.accuracy||0);
- const offRouteThreshold=Math.max(20,Math.min(35,accuracy>0?accuracy*2:25));
- const offRoute=best>offRouteThreshold;
- if(offRoute)offRouteStreak++;else offRouteStreak=0;
- if(best<=offRouteThreshold)routeProgressIndex=Math.max(routeProgressIndex,nearest);
- const total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
- const progressMeters=routeCumulativeMeters[routeProgressIndex]||0;
- const remaining=Math.max(0,total-progressMeters);
+ const progressMeters=navigationProgressMeters,remaining=Math.max(0,total-progressMeters);
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
- setNavigationStatus(`${offRoute?'Uwaga: jesteś około '+Math.round(best)+' m poza przebiegiem trasy. ':'Na trasie. '}Do końca około ${remainingText}. Dokładność GPS: ±${accuracy} m.`);
- updateNavigationManeuver(progressMeters,offRoute);
- if(offRoute&&offRouteStreak>=2&&Date.now()-lastOffRouteAnnouncement>25000&&voiceEnabled){speakNavigation('Uwaga. Oddalasz się od wyznaczonej trasy. Sprawdź mapę i kierunek marszu.');lastOffRouteAnnouncement=Date.now();}
- if(!offRoute&&routeSource==='planner'&&voiceEnabled){
+ const confirmedOffRoute=offRouteStreak>=3;
+ const statusPrefix=confirmedOffRoute?'Uwaga: pozycja jest około '+Math.round(best)+' m od trasy. ':(!gpsReliable?'Słaba dokładność GPS — sprawdzam pozycję. ':'Na trasie. ');
+ setNavigationStatus(statusPrefix+'Do końca około '+remainingText+'. Dokładność GPS: ±'+Math.round(accuracy)+' m.');
+ updateNavigationManeuver(progressMeters,confirmedOffRoute);
+ if(confirmedOffRoute&&Date.now()-lastOffRouteAnnouncement>30000&&voiceEnabled){
+  speakNavigation('Uwaga. Wygląda na to, że jesteś poza trasą. Sprawdź mapę.');lastOffRouteAnnouncement=Date.now();
+ }
+ if(!confirmedOffRoute&&gpsReliable&&routeSource==='planner'&&voiceEnabled){
   for(const step of routeGuidance){
    if(step.turnAnnounced)continue;
    const metersToTurn=step.distanceMeters-progressMeters;
-   if(metersToTurn< -20){step.advanceAnnounced=true;step.turnAnnounced=true;continue;}
-   if(!step.advanceAnnounced&&metersToTurn<=100&&metersToTurn>18){
-    let alert=step.alertText||step.turnText;
-    if(!alert||alert===step.turnText)alert='Za około sto metrów. '+(step.turnText||step.instruction);
-    speakNavigation(alert);step.advanceAnnounced=true;
+   if(metersToTurn< -35){step.advanceAnnounced=true;step.turnAnnounced=true;continue;}
+   let stage=0;if(metersToTurn<=15)stage=3;else if(metersToTurn<=45)stage=2;else if(metersToTurn<=120)stage=1;
+   if(stage>Number(step.voiceStage||0)){
+    const command=String(step.turnText||step.instruction||'Skręć zgodnie ze wskazaniem strzałki.').trim();
+    const distanceText=stage===3?'Teraz.':formatManeuverDistance(metersToTurn)+'.';
+    speakNavigation(distanceText+' '+command);step.voiceStage=stage;step.advanceAnnounced=stage>=1;step.turnAnnounced=stage>=3;
    }
-   if(!step.turnAnnounced&&metersToTurn<=18&&metersToTurn>=-20){speakNavigation(step.turnText||step.instruction);step.turnAnnounced=true;}
    break;
   }
  }
  if(navigationFirstFix){
-  // Po uruchomieniu nawigacji przejdź z widoku całej trasy do czytelnego widoku ulic.
-  // Nie oddalaj mapy, jeśli użytkownik wcześniej przybliżył ją jeszcze bardziej.
-  const navigationZoom=Math.max(map.getZoom(),17);
-  navigationProgrammaticMapChange=true;
-  map.setView(here,navigationZoom,{animate:false});
-  navigationProgrammaticMapChange=false;
-  navigationFirstFix=false;
- }else{
-  // Kolejne odczyty GPS płynnie przesuwają mapę za wędrowcem, zachowując poziom zoomu.
-  if(!navigationBrowseMode)map.panTo(here,{animate:true,duration:.45});
+  const navigationZoom=Math.max(map.getZoom(),17);navigationProgrammaticMapChange=true;
+  map.setView(here,navigationZoom,{animate:false});navigationProgrammaticMapChange=false;
+  navigationFirstFix=false;setTimeout(()=>map.invalidateSize({pan:false}),80);
+ }else if(!navigationBrowseMode){map.panTo(here,{animate:true,duration:.45});}
+ const destination=routeGeometry[routeGeometry.length-1];
+ const distanceToDestination=here.distanceTo(L.latLng(destination[0],destination[1]));
+ const arrivalThreshold=Math.max(25,Math.min(40,accuracy>0?accuracy*1.6:25));
+ const nearEnd=progressMeters>=Math.max(0,total-50);
+ if(gpsReliable&&nearEnd&&distanceToDestination<=arrivalThreshold)navigationArrivalStreak++;else navigationArrivalStreak=0;
+ if(navigationArrivalStreak>=2){
+  weatherRouteEtaSeconds=0;if(voiceEnabled)speakNavigation('Dotarłeś do celu.');
+  stopNavigation(false,true);setNavigationStatus('Dotarłeś do celu.');
  }
- if(routeProgressIndex>=routeGeometry.length-2&&best<60){weatherRouteEtaSeconds=0;setNavigationStatus('Dotarłeś w pobliże celu. Nawigacja zakończona.');speakNavigation('Dotarłeś do celu.');stopNavigation(false);}
 }
 $('startNavigation').addEventListener('click',startNavigation);
 $('stopNavigation').addEventListener('click',()=>stopNavigation(true));
@@ -3296,7 +3341,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=061',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=062',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
