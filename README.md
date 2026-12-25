@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.64**.
+Aktualna wersja: **0.65**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,15 @@ Aktualna wersja: **0.64**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.65
+
+- Uproszczono ekran planowania na telefonie: usunięto z trybu planowania powtórzony nagłówek i dwa bloki tekstu objaśniającego; pozostaje główny nagłówek „Zaplanuj trasę”.
+- Zmniejszono mapę w trybie planowania do 170–205 px na małych ekranach (zależnie od wysokości ekranu), a na większych do maks. 260 px.
+- Początkowy komunikat „Gotowy do planowania” jest ukryty; komunikaty o wyszukiwaniu, błędach i wyniku nadal pojawiają się w panelu diagnostycznym.
+- Uporządkowano kolejność narzędzi: pola A/B i punkty pośrednie, „Dodaj punkt pośredni”, wybór sposobu podróży, główny przycisk „Wyznacz trasę”, a następnie przyciski czyszczenia.
+- Strona główna zachowuje wcześniejszy układ; zmiany są ograniczone do trybu planowania.
+- Wyszukiwanie adresów, silnik routingu, warianty tras i nawigacja pozostają bez zmian.
 
 ### Informacje o wersji 0.64
 
