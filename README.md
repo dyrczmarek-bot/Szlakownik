@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.61**.
+Aktualna wersja: **0.62**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,17 @@ Aktualna wersja: **0.61**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.62
+
+- Naprawiono regułę CSS trybu pełnoekranowego nawigacji, która była uszkodzona przez powielony selektor. Dodano jawny stan klasy dla panelu mapy i wymuszono pełny wymiar mapy po wejściu w nawigację.
+- Zmieniono pomiar postępu z odległości do najbliższego wierzchołka geometrii na projekcję GPS na najbliższy segment trasy z interpolacją odległości wzdłuż trasy.
+- Ograniczono fałszywe ostrzeżenia GPS: wymagane są trzy kolejne wiarygodne odczyty poza trasą; słaba dokładność GPS nie wywołuje alarmu.
+- Wprowadzono ograniczenie skoku postępu na pojedynczym odczycie GPS i zachowano monotoniczny postęp na trasie.
+- Komunikaty głosowe są generowane na podstawie bieżącej odległości do manewru (etapy około 120 m, 45 m i 15 m), zamiast odtwarzać stały tekst „100 metrów” z poprzedniego komunikatu API.
+- Potwierdzenie dotarcia wymaga dwóch odczytów w pobliżu końcowego punktu trasy i odpowiedniego postępu. Komunikat „Dotarłeś do celu” nie jest anulowany przez procedurę zatrzymania nawigacji.
+- Karta wizualnego manewru pozostaje aktualizowana na podstawie skorygowanego postępu segmentowego.
+- Bez zmian w obliczaniu wariantów tras, wyszukiwaniu adresów, routingu pieszym/rowerowym/samochodowym i katalogu atrakcji.
 
 ### Informacje o wersji 0.61
 
