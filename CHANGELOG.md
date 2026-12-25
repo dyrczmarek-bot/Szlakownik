@@ -1,5 +1,11 @@
 # Historia wersji Szlakownika
 
+## 0.77 — znaczniki środków transportu
+- Zmieniono wyłącznie ikonę bieżącej pozycji podczas nawigacji: pieszo pozostaje wędrowiec, samochodem jest samochód, rowerem rowerzysta.
+- Zachowano ten sam wymiar ikony, punkt zakotwiczenia, cień i sposób aktualizowania współrzędnych GPS.
+- Zmiana ikony jest stosowana przy pierwszym utworzeniu znacznika oraz przy ponownym rozpoczęciu nawigacji po zmianie trybu.
+- Bez zmian w routingu, automatycznym przeliczaniu samochodowym, GPS, głosie, pogodzie, wyszukiwaniu adresów i pozostałych funkcjach.
+
 ## 0.76 — czytelny panel pogody w nawigacji poziomej
 - Usunięto zbyt wąskie ograniczenie szerokości widżetu pogody w poziomie (190 px, a na niskim ekranie 160 px).
 - Rozwijany panel pogody ma teraz do 320 px szerokości, a na bardzo niskim ekranie poziomym do 300 px; przycisk „Pogoda” zachowuje kompaktowy wygląd i położenie.
