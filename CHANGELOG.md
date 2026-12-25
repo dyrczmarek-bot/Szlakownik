@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.74 — automatyczne przeliczanie tras samochodowych i układ poziomy
+- Dodano adaptacyjny układ poziomej nawigacji: ograniczono szerokość statusu GPS, przeniesiono kartę manewru do dolnego lewego rogu i zmniejszono jej elementy, pozostawiając pogodę i wyśrodkowanie przy krawędziach ekranu.
+- Po trzech kolejnych wiarygodnych odczytach GPS potwierdzających zjazd z trasy samochodowej aplikacja automatycznie pyta Valhallę o nowy przebieg od aktualnej lokalizacji do celu.
+- Zachowywane są nieosiągnięte punkty pośrednie; wynik jest wyświetlany bez dopasowania mapy do całej trasy, aby nie zmieniać bieżącego zbliżenia.
+- Zabezpieczenia: pojedyncze aktywne przeliczenie, ograniczenie częstotliwości, narastający odstęp po błędach i identyfikator sesji uniemożliwiający zastosowanie starego wyniku po zatrzymaniu nawigacji.
+- Automatyczne przeliczanie dotyczy tylko samochodu. Zachowano routing pieszy (w tym preferencję najkrótszej trasy z 0.73), routing rowerowy, wyszukiwanie adresów i pozostałe funkcje.
+
 ## 0.73 — krótsze trasy piesze i synchronizacja nawigacji GPS
 - Dla tras pieszych dodano jawne `costing_options.pedestrian.shortest=true`; ranking alternatyw pieszych preferuje najkrótszy przebieg zamiast kompromisu czasu i długości. Trasy samochodowe i rowerowe zachowują dotychczasowe kryteria.
 - Ta sama opcja najkrótszej odległości jest stosowana w każdym odcinku długiej trasy pieszej.
