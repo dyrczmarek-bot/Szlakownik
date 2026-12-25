@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.79 — audyt lokalizacji atrakcji, partia 1
+- Zmieniono kryterium weryfikacji współrzędnych: źródło musi wskazywać ten sam rodzaj punktu, który opisuje `coordinatePoint`; ogólny GPS atrakcji nie potwierdza automatycznie wejścia ani kasy.
+- Białowieski Park Narodowy: pinezka przeniesiona z obszaru Rezerwatu Pokazowego Żubrów do Muzeum Przyrodniczo-Leśnego przy Parku Pałacowym 11 (korekta ok. 3,45 km).
+- Park Mużakowski: pinezka przeniesiona do głównego wejścia od polskiej strony przy skrzyżowaniu ul. Hutniczej i Wybrzeżnej.
+- Łazienki Królewskie: obniżono status jakości do `approximate`; dotychczasowe źródło podawało lokalizację pawilonu toalety przy Pomniku Chopina, a nie dokładnej bramy.
+- Katalog: 80 pozycji, 79 `verified-source`, 1 `approximate`.
+- Pozostałe współrzędne pozostawiono bez zmian do czasu potwierdzenia ich rzeczywistego punktu docelowego.
+
 ## 0.78 — automatyczny obrót mapy według kierunku ruchu
 - Dodano tryb heading-up: mapa obraca się odwrotnie do rzeczywistego kierunku przemieszczania z GPS, aby kierunek ruchu był u góry ekranu.
 - Kurs GPS jest filtrowany według trybu podróży, prędkości i dokładności. Jeśli `coords.heading` jest niedostępny, kierunek jest wyliczany z kilku pozycji zebranych w oknie odległości/czasu.
