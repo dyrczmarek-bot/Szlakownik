@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.68**.
+Aktualna wersja: **0.69**.
 
 ### Działające elementy prototypu
 
@@ -29,8 +29,8 @@ Aktualna wersja: **0.68**.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
-- Panel „Atrakcje w pobliżu”: domyślny promień 50 km od GPS, regulowany zasięg, kategorie i wyszukiwanie. Katalog startowy zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa), a także dotychczasowe miejsca pilotażowe. Plik katalogu jest statyczną częścią aplikacji i jest buforowany przez Service Workera; wyszukiwanie w panelu nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca; na mapie są małe ikony bez dymków.
-- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 7 rekordów mają potwierdzenie w źródłach z podanymi współrzędnymi, a 73 pozycje mają położenie orientacyjne do sprawdzenia na mapie.
+- Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.
+- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 8 rekordów mają potwierdzenie w źródłach z jawnymi wartościami (w tym Panorama Racławicka na podstawie oficjalnych danych MNWr), a 72 pozycje mają położenie orientacyjne do sprawdzenia na mapie.
 - Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa pobiera fotografię z Wikimedia Commons, jeśli znajdzie dopasowany plik z dozwoloną licencją; autor i licencja są wyświetlane przy zdjęciu. Długi opis przewija się niezależnie.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
@@ -60,6 +60,17 @@ Aktualna wersja: **0.68**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.69
+
+- Dodano do filtra zasięgu opcję „Cała Polska — wszystkie atrakcje”. W tym trybie filtr odległości od GPS jest pomijany, a nadal działają kategoria i wyszukiwanie nazwy/opisu.
+- Katalog całej Polski można otworzyć i przeglądać również bez dostępu do GPS. W takim trybie lista pokazuje miejscowość i województwo zamiast odległości.
+- Nagłówek panelu zmienia się na „Katalog atrakcji Polski”. Lista jest sortowana województwem i miejscowością; wybranie pozycji centruje mapę na atrakcji.
+- Aby nie zasłaniać mapy 80 pinezkami jednocześnie, w trybie ogólnopolskim na mapie widoczna jest pinezka aktualnie wybranej atrakcji.
+- Poprawiono lokalizację Panoramy Racławickiej na podstawie oficjalnych współrzędnych opublikowanych przez Muzeum Narodowe we Wrocławiu: N 51°06′38.3″, E 17°02′40.9″. Rekord ma teraz status `verified-source`.
+- Karkonoski Park Narodowy pozostaje reprezentowany przez punkt w okolicy Karpacza; zakres parku obejmuje szerszy obszar Karkonoszy.
+- Liczba lokalizacji potwierdzonych w źródłach z jawnymi współrzędnymi wzrosła do 8; 72 pozostałe rekordy nadal są oznaczone jako orientacyjne.
+- Bez zmian w wyszukiwaniu adresów, routingu, nawigacji i informacjach drogowych.
 
 ### Informacje o wersji 0.68
 
