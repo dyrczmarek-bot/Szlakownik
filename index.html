@@ -2806,15 +2806,15 @@ function normalizeNavigationHeading(angle){return ((Number(angle)%360)+360)%360;
 function updateNavigationHeading(position,here,previousPosition,accuracy,speed,movedMeters){
  const mode=routeSource==='planner'?$('travelMode')?.value:'pedestrian';
  const thresholds=mode==='auto'
-  ?{courseAccuracy:65,moveAccuracy:30,minSpeed:1.4,minMoved:4.0,turnAlpha:.62,normalAlpha:.34,smallAlpha:.18}
+  ?{courseAccuracy:65,moveAccuracy:25,minSpeed:.65,minMoved:5.0,turnAlpha:.62,normalAlpha:.34,smallAlpha:.18}
   :mode==='bicycle'
-   ?{courseAccuracy:35,moveAccuracy:20,minSpeed:.75,minMoved:2.0,turnAlpha:.52,normalAlpha:.30,smallAlpha:.16}
-   :{courseAccuracy:25,moveAccuracy:13,minSpeed:.45,minMoved:2.5,turnAlpha:.46,normalAlpha:.25,smallAlpha:.12};
+   ?{courseAccuracy:30,moveAccuracy:18,minSpeed:.45,minMoved:2.5,turnAlpha:.52,normalAlpha:.30,smallAlpha:.16}
+   :{courseAccuracy:20,moveAccuracy:12,minSpeed:.30,minMoved:2.5,turnAlpha:.46,normalAlpha:.25,smallAlpha:.12};
  let candidate=null;
  const reportedHeading=position.coords.heading;
  if(reportedHeading!==null&&reportedHeading!==undefined&&Number.isFinite(Number(reportedHeading))&&Number(reportedHeading)>=0&&Number(reportedHeading)<360&&speed>=thresholds.minSpeed&&accuracy<=thresholds.courseAccuracy){
   candidate=Number(reportedHeading);
- }else if(previousPosition&&movedMeters>=thresholds.minMoved&&speed>=thresholds.minSpeed&&accuracy<=thresholds.moveAccuracy){
+ }else if(previousPosition&&movedMeters>=Math.max(thresholds.minMoved,mode==='pedestrian'?Math.min(5,accuracy*.5):0)&&speed>=Math.max(thresholds.minSpeed,mode==='pedestrian'?.6:mode==='auto'?1.5:.6)&&accuracy<=thresholds.moveAccuracy){
   candidate=calculateBearing(previousPosition,here);
  }
  if(candidate===null)return;
@@ -2973,7 +2973,7 @@ function startNavigation(){
  // Wyjście z kompaktowego CSS planowania odblokowuje pogodę, kartę manewru i kontrolki nawigacji.
  document.body.classList.remove('route-planner-mode');$('mapPanel').classList.remove('planner-mode');
  navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;
- navigationProgressMeters=0;routeProgressIndex=0;navigationLastPositionTimestamp=0;navigationArrivalStreak=0;navigationHeading=null;renderNavigationMapBearing(0,false);
+ navigationProgressMeters=0;routeProgressIndex=0;navigationLastPositionTimestamp=0;navigationArrivalStreak=0;
  $('navigationRecenter').hidden=false;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;
  routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;step.voiceStage=0;});
  document.body.classList.add('navigation-fullscreen');$('mapPanel').classList.add('navigation-active-panel');
@@ -3083,7 +3083,7 @@ function onNavigationPosition(position){
  const rawSpeed=Number.isFinite(measuredSpeed)&&measuredSpeed>.15?measuredSpeed:movedMeters/elapsedSeconds;
  const estimatedSpeed=Math.max(isCarRoute?0.8:.55,Math.min(isCarRoute?45:3.2,Number.isFinite(rawSpeed)&&rawSpeed>0?rawSpeed:(isCarRoute?8:1.25)));
  navigationLastPositionTimestamp=timestamp;
- updateNavigationHeading(position,here,previousPosition,accuracy,estimatedSpeed,movedMeters);
+ updateNavigationHeading(position,here,previousPosition,accuracy,Number.isFinite(rawSpeed)?Math.max(0,rawSpeed):0,movedMeters);
  const gpsReliable=accuracy===0||accuracy<=(isCarRoute?65:45);
  const expectedAdvance=estimatedSpeed*elapsedSeconds;
  // Ograniczony obszar dopasowania nie pozwala przeskoczyć na bliski, ale dalszy odcinek trasy.
