@@ -16,7 +16,16 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.79**.
+Aktualna wersja: **0.80**.
+
+### Informacje o wersji 0.80
+
+- Dodano przycisk aparatu dostępny wyłącznie podczas aktywnej nawigacji pieszej, po uzyskaniu pierwszej pozycji GPS. Nie pojawia się w nawigacji samochodowej, rowerowej ani podczas nawigacji zapisanej/rysowanej.
+- Po otwarciu przycisku użytkownik wybiera zwykłe zdjęcie; panorama 360° jest widoczna jako funkcja w przygotowaniu.
+- Zwykłe zdjęcie można wykonać aparatem telefonu (preferowany tylny aparat) albo wybrać z galerii. Przed zapisem wyświetlany jest podgląd, opis i lokalizacja GPS z nawigacji.
+- Przy wyborze z galerii wymagane jest potwierdzenie, że zdjęcie wykonano w aktualnie wskazanej lokalizacji; pierwszy prototyp nie odczytuje jeszcze GPS z metadanych EXIF.
+- Zdjęcia można zapisać jako lokalne szkice w IndexedDB na tym urządzeniu. Można je przeglądać na liście szkiców i usuwać.
+- Ważne ograniczenie: w wersji 0.80 nie ma jeszcze wspólnego serwera zdjęć ani publicznej publikacji. Szkice nie są synchronizowane i nie są widoczne dla innych użytkowników. Wspólna galeria wymaga osobnego backendu, bazy danych i magazynu plików.
 
 ### Informacje o wersji 0.79
 
@@ -36,6 +45,7 @@ Aktualna wersja: **0.79**.
 - Punkty pośrednie i alternatywne warianty tras A–B, jeżeli usługa je zwraca.
 - Rysowanie własnych tras, import i eksport GPX.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
+- Prototyp dodawania zwykłych zdjęć z aktywnej nawigacji pieszej: aparat telefonu lub galeria, podgląd, opis i lokalizacja GPS; szkice są zapisywane lokalnie w IndexedDB i nie są jeszcze publicznie synchronizowane.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie. W wersji 0.75 układ poziomy dodatkowo zmniejsza kartę manewru i pasek GPS, ukrywa stały komunikat o pozytywnej blokadzie ekranu oraz pozostawia pogodę przy prawej krawędzi. W wersji 0.77 znacznik bieżącej pozycji podczas nawigacji zmienia symbol zależnie od wybranego trybu: wędrowiec pieszo, samochód w trybie samochodowym, rowerzysta w trybie rowerowym. W wersji 0.78 mapa podczas nawigacji obraca się zgodnie z kierunkiem przemieszczania (heading-up), z wygładzaniem kierunku, filtrem dokładności GPS i zachowaniem ostatniego pewnego azymutu podczas postoju lub słabego sygnału. Przy ręcznym przesuwaniu/zbliżaniu mapa przechodzi tymczasowo na północ u góry; przycisk „Wyśrodkuj” przywraca orientację zgodną z ruchem. Kontrolki, panele i znaczniki nawigacyjne pozostają poziome; obracana jest warstwa mapy. W wersji 0.76 rozwijany panel pogody odzyskuje czytelną szerokość w poziomie, podczas gdy sam przycisk pozostaje kompaktowy.
 - Pogoda oparta na Open-Meteo.
 - Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.

@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.79</title>
+<title>Szlakownik — wersja 0.80</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -417,6 +417,52 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 .weather-attribution a{color:#315b43;text-decoration:underline}
 @media(max-width:420px){.weather-widget{right:12px;width:min(310px,calc(100% - 24px))}.weather-panel{max-height:calc(100dvh - 170px)}}
 
+
+
+/* Zdjęcia z trasy — pierwszy etap: zwykłe fotografie i lokalne szkice. */
+.navigation-photo-button{
+ position:absolute;z-index:1210;right:16px;
+ bottom:calc(max(24px,env(safe-area-inset-bottom)) + 76px);
+ width:56px;height:56px;padding:0;display:grid;place-items:center;
+ border:2px solid #173b2b;border-radius:50%;background:#fff;color:#173b2b;
+ box-shadow:0 3px 14px #0006;white-space:normal;
+}
+.navigation-photo-button svg{width:26px;height:26px;display:block}
+.navigation-photo-button:focus-visible{outline:3px solid #d8b45b;outline-offset:3px}
+.trail-photo-dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.trail-photo-inner{padding:18px}
+.trail-photo-inner h2{margin:0 0 7px}
+.trail-photo-intro{margin:0 0 14px;color:#58665c;font-size:13px;line-height:1.45}
+.trail-photo-choice{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;margin:9px 0;padding:12px 14px;border:1px solid #dfe6dc;border-radius:14px;background:#f8faf7;color:#173b2b;text-align:left;white-space:normal}
+.trail-photo-choice:disabled{opacity:1;background:#f1f3ef;color:#788279;border:1px dashed #cbd4cb;cursor:not-allowed}
+.trail-photo-choice-icon{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#e6eee6;font-size:24px;font-weight:900}
+.trail-photo-choice-copy{display:grid;gap:3px;min-width:0}
+.trail-photo-choice-copy strong{font-size:15px}
+.trail-photo-choice-copy small{font-size:11px;line-height:1.35;color:#66736b;font-weight:400}
+.trail-photo-source-actions{display:grid;gap:9px;margin:14px 0}
+.trail-photo-source-actions button{width:100%;min-height:48px;white-space:normal}
+.trail-photo-preview{display:block;width:100%;max-height:min(42dvh,360px);object-fit:contain;background:#17231c;border-radius:12px;margin:12px 0}
+.trail-photo-location{padding:10px 11px;margin:9px 0;border:1px solid #dfe6dc;border-radius:10px;background:#f7faf6;color:#415348;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.trail-photo-inner label{display:block;margin:11px 0 5px;color:#315b43;font-size:13px;font-weight:750}
+.trail-photo-inner textarea{display:block;width:100%;min-height:76px;resize:vertical;border:1px solid #cbd4cb;border-radius:10px;padding:10px 11px;background:#fff;color:#1d2923;font:inherit}
+.trail-photo-confirm{display:flex!important;align-items:flex-start;gap:8px;margin:10px 0!important;color:#45574b!important;font-size:12px!important;font-weight:500!important}
+.trail-photo-confirm input{flex:0 0 auto;width:18px;height:18px;margin:1px 0 0}
+.trail-photo-status{min-height:18px;margin:9px 0 2px;color:#58665c;font-size:12px;line-height:1.4}
+.trail-photo-status[data-state="error"]{color:#842f1e}
+.trail-photo-status[data-state="success"]{color:#245b36}
+.trail-photo-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:13px}
+.trail-photo-actions button{white-space:normal}
+.trail-photo-drafts{display:grid;gap:8px;margin:12px 0}
+.trail-photo-draft{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px;border:1px solid #e1e8df;border-radius:10px;background:#f9fbf8}
+.trail-photo-draft-copy{min-width:0;display:grid;gap:4px}
+.trail-photo-draft-copy strong{font-size:13px;overflow-wrap:anywhere}
+.trail-photo-draft-copy small{font-size:11px;color:#66736b;line-height:1.35}
+.trail-photo-draft button{flex:0 0 auto;padding:7px 10px;font-size:11px}
+.trail-photo-note{margin:10px 0 0;padding:10px 11px;border-left:4px solid #c99a32;border-radius:5px;background:#faf7ed;color:#5d4c26;font-size:12px;line-height:1.45}
+@media (orientation:landscape) and (max-height:700px){
+ .navigation-photo-button{width:48px;height:48px;right:12px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 68px)}
+}
+
 </style>
 </head>
 <body>
@@ -483,6 +529,10 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
    </div>
   </div>
   <button id="navigationRecenter" class="navigation-recenter" type="button" hidden>◎ Wyśrodkuj</button>
+
+  <button id="navigationPhotoButton" class="navigation-photo-button" type="button" aria-label="Dodaj zdjęcie z trasy" title="Dodaj zdjęcie" hidden>
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+  </button>
   <div id="weatherWidget" class="weather-widget">
    <button id="weatherToggle" class="weather-toggle" type="button" aria-expanded="false" aria-controls="weatherPanel">🌦 Pogoda</button>
    <div id="weatherPanel" class="weather-panel" hidden>
@@ -583,7 +633,64 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.79 • audyt lokalizacji atrakcji — partia 1</footer>
+
+<dialog id="trailPhotoDialog" class="install-dialog trail-photo-dialog" aria-labelledby="trailPhotoTitle">
+ <div class="trail-photo-inner">
+  <section id="trailPhotoStepChoice">
+   <h2 id="trailPhotoTitle">Dodaj zdjęcie z trasy</h2>
+   <p class="trail-photo-intro">Wybierz rodzaj fotografii. Dodawanie zdjęć jest dostępne podczas aktywnej nawigacji pieszej.</p>
+   <button id="trailPhotoChooseStandard" class="trail-photo-choice" type="button">
+    <span class="trail-photo-choice-icon" aria-hidden="true">📷</span>
+    <span class="trail-photo-choice-copy"><strong>Zwykłe zdjęcie</strong><small>Zrób fotografię aparatem telefonu albo wybierz ją z galerii.</small></span>
+   </button>
+   <button id="trailPhotoChoose360" class="trail-photo-choice" type="button" disabled aria-describedby="trailPhoto360Status">
+    <span class="trail-photo-choice-icon" aria-hidden="true">360°</span>
+    <span class="trail-photo-choice-copy"><strong>Panorama sferyczna 360°</strong><small id="trailPhoto360Status">W przygotowaniu — będzie miała własny aparat i obowiązkową kontrolę jakości.</small></span>
+   </button>
+   <div class="trail-photo-actions">
+    <button id="trailPhotoShowDrafts" type="button">Szkice na tym telefonie (0)</button>
+    <button id="trailPhotoClose" class="primary" type="button">Wróć do mapy</button>
+   </div>
+  </section>
+  <section id="trailPhotoStepSource" hidden>
+   <h2>Wybierz źródło zdjęcia</h2>
+   <p class="trail-photo-intro">Najdokładniejszą lokalizację uzyskamy, robiąc zdjęcie bezpośrednio w tym miejscu.</p>
+   <div class="trail-photo-source-actions">
+    <button id="trailPhotoTake" class="primary" type="button">📷 Zrób zdjęcie</button>
+    <button id="trailPhotoGallery" type="button">▧ Wybierz z galerii</button>
+   </div>
+   <div class="trail-photo-actions"><button id="trailPhotoBackToChoice" type="button">Wróć</button></div>
+  </section>
+  <section id="trailPhotoStepPreview" hidden>
+   <h2>Sprawdź zdjęcie</h2>
+   <img id="trailPhotoPreview" class="trail-photo-preview" alt="Podgląd wybranego zdjęcia">
+   <div id="trailPhotoMeta" class="muted"></div>
+   <div id="trailPhotoLocation" class="trail-photo-location" role="status"></div>
+   <label for="trailPhotoDescription">Opis (opcjonalnie, maks. 240 znaków)</label>
+   <textarea id="trailPhotoDescription" maxlength="240" placeholder="Np. Piękny widok na dolinę, warto zatrzymać się tutaj…"></textarea>
+   <label id="trailPhotoGalleryConfirmLabel" class="trail-photo-confirm" hidden>
+    <input id="trailPhotoGalleryConfirm" type="checkbox">
+    <span>Potwierdzam, że zdjęcie z galerii zostało wykonane w miejscu wskazanym przez bieżącą lokalizację GPS.</span>
+   </label>
+   <div id="trailPhotoStatus" class="trail-photo-status" role="status" aria-live="polite"></div>
+   <div class="trail-photo-note">Na tym etapie zdjęcie zapisuje się jako prywatny szkic na tym telefonie. Nie jest jeszcze publikowane ani widoczne dla innych użytkowników — wspólna publikacja wymaga serwera zdjęć.</div>
+   <div class="trail-photo-actions">
+    <button id="trailPhotoRetake" type="button">Wybierz inne</button>
+    <button id="trailPhotoSaveDraft" class="primary" type="button">Zapisz szkic</button>
+   </div>
+  </section>
+  <section id="trailPhotoStepDrafts" hidden>
+   <h2>Szkice na tym telefonie</h2>
+   <p class="trail-photo-intro">To zdjęcia zapisane wyłącznie w pamięci tej przeglądarki na tym urządzeniu.</p>
+   <div id="trailPhotoDraftList" class="trail-photo-drafts" aria-live="polite">Wczytywanie szkiców…</div>
+   <div class="trail-photo-actions"><button id="trailPhotoBackFromDrafts" type="button">Wróć</button></div>
+  </section>
+ </div>
+</dialog>
+<input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
+<input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
+
+<footer>Szlakownik 0.80 • prototyp zdjęć z pieszej nawigacji</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -1159,7 +1266,7 @@ let activePointerId=null,lastDrawPixel=null;
 let lastLongPedestrianSegmentCount=0;
 let lastLongBicycleSegmentCount=0;
 let navigationWatchId=null,navigationMarker=null,navigationActive=false,navigationFirstFix=false,routeProgressIndex=0,navigationProgressMeters=0,routeCumulativeMeters=[],routeSource='planner',lastNavigationLatLng=null;
-let navigationLastPositionTimestamp=0,navigationArrivalStreak=0,navigationSpeechUtterance=null;
+let navigationLastPositionTimestamp=0,navigationLastPositionAccuracy=Infinity,navigationArrivalStreak=0,navigationSpeechUtterance=null;
 let navigationHeading=null,navigationHeadingAnchorLatLng=null,navigationHeadingAnchorTimestamp=0;
 let carReroutePending=false,lastCarRerouteAt=0,carRerouteFailureCount=0,navigationSessionId=0;
 let navigationWakeLock=null,navigationWakeLockPending=false;
@@ -2776,7 +2883,234 @@ function updateNavigationControls(){
  $('stopDrawNavigation').hidden=!navigationActive;
  $('drawRouteMetrics').hidden=!hasRoute||!isDraw;
  $('drawNavigationStatus').hidden=!hasRoute||!isDraw;
+ const photoButton=$('navigationPhotoButton');
+ if(photoButton){
+  const isPedestrianNavigation=navigationActive&&routeSource==='planner'&&$('travelMode')?.value==='pedestrian'&&!!lastNavigationLatLng;
+  photoButton.hidden=!isPedestrianNavigation;
+ }
 }
+
+const TRAIL_PHOTO_DB_NAME='szlakownik_trail_photos_v1';
+let trailPhotoFile=null,trailPhotoPreviewUrl='',trailPhotoCaptureContext=null,trailPhotoSource='camera';
+function setTrailPhotoStep(step){
+ ['Choice','Source','Preview','Drafts'].forEach(name=>{
+  const section=$('trailPhotoStep'+name);
+  if(section)section.hidden=name.toLowerCase()!==step;
+ });
+}
+function openTrailPhotoDatabase(){
+ return new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('Ta przeglądarka nie udostępnia lokalnej bazy szkiców.'));return;}
+  const request=indexedDB.open(TRAIL_PHOTO_DB_NAME,1);
+  request.onupgradeneeded=()=>{
+   const db=request.result;
+   if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:'id'});
+  };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Nie udało się otworzyć lokalnej bazy zdjęć.'));
+  request.onblocked=()=>reject(new Error('Lokalna baza zdjęć jest zablokowana przez inną kartę aplikacji.'));
+ });
+}
+async function getTrailPhotoDrafts(){
+ const db=await openTrailPhotoDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction('drafts','readonly');
+  const request=transaction.objectStore('drafts').getAll();
+  request.onsuccess=()=>resolve(Array.isArray(request.result)?request.result:[]);
+  request.onerror=()=>reject(request.error||new Error('Nie udało się odczytać szkiców.'));
+  transaction.oncomplete=()=>db.close();
+  transaction.onerror=()=>{db.close();reject(transaction.error||new Error('Nie udało się odczytać szkiców.'));};
+ });
+}
+async function saveTrailPhotoDraft(record){
+ const db=await openTrailPhotoDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction('drafts','readwrite');
+  transaction.objectStore('drafts').put(record);
+  transaction.oncomplete=()=>{db.close();resolve(true);};
+  transaction.onerror=()=>{db.close();reject(transaction.error||new Error('Nie udało się zapisać szkicu.'));};
+  transaction.onabort=()=>{db.close();reject(transaction.error||new Error('Zapis szkicu został przerwany.'));};
+ });
+}
+async function deleteTrailPhotoDraft(id){
+ const db=await openTrailPhotoDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction('drafts','readwrite');
+  transaction.objectStore('drafts').delete(id);
+  transaction.oncomplete=()=>{db.close();resolve(true);};
+  transaction.onerror=()=>{db.close();reject(transaction.error||new Error('Nie udało się usunąć szkicu.'));};
+  transaction.onabort=()=>{db.close();reject(transaction.error||new Error('Usuwanie szkicu zostało przerwane.'));};
+ });
+}
+function formatTrailPhotoSize(bytes){
+ const size=Number(bytes)||0;
+ if(size<1024)return size+' B';
+ if(size<1024*1024)return (size/1024).toFixed(0)+' KB';
+ return (size/1024/1024).toFixed(1)+' MB';
+}
+function formatTrailPhotoDate(value){
+ try{return new Intl.DateTimeFormat('pl-PL',{dateStyle:'short',timeStyle:'short'}).format(new Date(value));}
+ catch(_){return new Date(value).toLocaleString('pl-PL');}
+}
+async function refreshTrailPhotoDraftCount(){
+ try{
+  const drafts=await getTrailPhotoDrafts();
+  $('trailPhotoShowDrafts').textContent='Szkice na tym telefonie ('+drafts.length+')';
+ }catch(_){
+  $('trailPhotoShowDrafts').textContent='Szkice na tym telefonie';
+ }
+}
+async function renderTrailPhotoDrafts(){
+ const list=$('trailPhotoDraftList');
+ list.textContent='Wczytywanie szkiców…';
+ try{
+  const drafts=(await getTrailPhotoDrafts()).sort((a,b)=>Number(b.savedAt||0)-Number(a.savedAt||0));
+  $('trailPhotoShowDrafts').textContent='Szkice na tym telefonie ('+drafts.length+')';
+  if(!drafts.length){list.innerHTML='<p class="muted">Nie zapisano jeszcze żadnych zdjęć.</p>';return;}
+  list.innerHTML=drafts.map(item=>{
+   const title=String(item.description||item.name||'Zdjęcie bez opisu');
+   const coordinates=Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lng))
+    ?Number(item.lat).toFixed(5)+', '+Number(item.lng).toFixed(5):'Brak GPS';
+   return '<article class="trail-photo-draft"><div class="trail-photo-draft-copy"><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(formatTrailPhotoDate(item.savedAt))+' • '+escapeHtml(coordinates)+' • '+escapeHtml(formatTrailPhotoSize(item.size))+'</small></div><button type="button" data-trail-photo-delete="'+escapeHtml(item.id)+'">Usuń</button></article>';
+  }).join('');
+ }catch(error){
+  list.textContent=error&&error.message?error.message:'Nie udało się wczytać lokalnych szkiców.';
+ }
+}
+function openTrailPhotoDialog(){
+ if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='pedestrian'||!lastNavigationLatLng)return;
+ setTrailPhotoStep('choice');
+ $('trailPhotoDialog').showModal();
+ refreshTrailPhotoDraftCount();
+}
+function prepareTrailPhotoPicker(source){
+ if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='pedestrian')return;
+ if(!lastNavigationLatLng){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Nie ma jeszcze wiarygodnej pozycji GPS. Poczekaj na ustalenie lokalizacji i spróbuj ponownie.';
+  setTrailPhotoStep('preview');
+  return;
+ }
+ trailPhotoSource=source;
+ trailPhotoCaptureContext={
+  lat:Number(lastNavigationLatLng.lat),lng:Number(lastNavigationLatLng.lng),
+  accuracy:Number(navigationLastPositionAccuracy),capturedAt:Date.now(),source:source
+ };
+ const input=$(source==='camera'?'trailPhotoCameraInput':'trailPhotoGalleryInput');
+ input.value='';
+ input.click();
+}
+function showTrailPhotoPreview(file){
+ if(!file)return;
+ if(!file.type||!file.type.toLowerCase().startsWith('image/')){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Wybrany plik nie wygląda na obsługiwany obraz.';
+  setTrailPhotoStep('preview');return;
+ }
+ if(file.size>25*1024*1024){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Zdjęcie ma ponad 25 MB. Wybierz mniejszy plik.';
+  setTrailPhotoStep('preview');return;
+ }
+ if(trailPhotoPreviewUrl)URL.revokeObjectURL(trailPhotoPreviewUrl);
+ trailPhotoFile=file;trailPhotoPreviewUrl=URL.createObjectURL(file);
+ $('trailPhotoPreview').src=trailPhotoPreviewUrl;
+ $('trailPhotoMeta').textContent=(file.name||'Zdjęcie')+' • '+formatTrailPhotoSize(file.size)+' • '+(file.type||'typ nierozpoznany');
+ const context=trailPhotoCaptureContext;
+ if(context){
+  const accuracy=Number.isFinite(context.accuracy)?' • dokładność GPS ok. ±'+Math.round(context.accuracy)+' m':' • dokładność GPS nieznana';
+  const point='GPS: '+context.lat.toFixed(5)+', '+context.lng.toFixed(5)+accuracy;
+  $('trailPhotoLocation').textContent=trailPhotoSource==='gallery'
+   ?point+' • pozycja z chwili wyboru z galerii; potwierdź, że zdjęcie wykonano tutaj.'
+   :point+' • pozycja zapamiętana przed uruchomieniem aparatu.';
+ }else{
+  $('trailPhotoLocation').textContent='Nie udało się przypisać lokalizacji GPS.';
+ }
+ $('trailPhotoDescription').value='';
+ $('trailPhotoGalleryConfirm').checked=false;
+ $('trailPhotoGalleryConfirmLabel').hidden=trailPhotoSource!=='gallery';
+ $('trailPhotoStatus').dataset.state='info';
+ $('trailPhotoStatus').textContent='Obejrzyj zdjęcie i sprawdź lokalizację przed zapisaniem szkicu.';
+ $('trailPhotoSaveDraft').disabled=false;
+ setTrailPhotoStep('preview');
+}
+function releaseTrailPhotoPreview(){
+ if(trailPhotoPreviewUrl){URL.revokeObjectURL(trailPhotoPreviewUrl);trailPhotoPreviewUrl='';}
+ $('trailPhotoPreview').removeAttribute('src');
+ trailPhotoFile=null;trailPhotoCaptureContext=null;
+}
+$('navigationPhotoButton').addEventListener('click',openTrailPhotoDialog);
+$('trailPhotoChooseStandard').addEventListener('click',()=>setTrailPhotoStep('source'));
+$('trailPhotoChoose360').addEventListener('click',()=>{});
+$('trailPhotoTake').addEventListener('click',()=>prepareTrailPhotoPicker('camera'));
+$('trailPhotoGallery').addEventListener('click',()=>prepareTrailPhotoPicker('gallery'));
+$('trailPhotoBackToChoice').addEventListener('click',()=>setTrailPhotoStep('choice'));
+$('trailPhotoRetake').addEventListener('click',()=>{
+ if(trailPhotoPreviewUrl){URL.revokeObjectURL(trailPhotoPreviewUrl);trailPhotoPreviewUrl='';}
+ trailPhotoFile=null;trailPhotoCaptureContext=null;
+ $('trailPhotoPreview').removeAttribute('src');$('trailPhotoStatus').textContent='';$('trailPhotoStatus').dataset.state='info';
+ setTrailPhotoStep('source');
+});
+$('trailPhotoShowDrafts').addEventListener('click',async()=>{setTrailPhotoStep('drafts');await renderTrailPhotoDrafts();});
+$('trailPhotoBackFromDrafts').addEventListener('click',()=>setTrailPhotoStep('choice'));
+$('trailPhotoClose').addEventListener('click',()=>$('trailPhotoDialog').close());
+$('trailPhotoDialog').addEventListener('close',releaseTrailPhotoPreview);
+$('trailPhotoCameraInput').addEventListener('change',event=>{
+ const file=event.target.files&&event.target.files[0];event.target.value='';
+ if(file)showTrailPhotoPreview(file);
+});
+$('trailPhotoGalleryInput').addEventListener('change',event=>{
+ const file=event.target.files&&event.target.files[0];event.target.value='';
+ if(file)showTrailPhotoPreview(file);
+});
+$('trailPhotoSaveDraft').addEventListener('click',async()=>{
+ if(!trailPhotoFile||!trailPhotoCaptureContext){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Brakuje zdjęcia lub lokalizacji GPS. Wybierz fotografię ponownie.';
+  return;
+ }
+ if(trailPhotoSource==='gallery'&&!$('trailPhotoGalleryConfirm').checked){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Potwierdź, że zdjęcie z galerii wykonano w miejscu wskazanym przez GPS.';
+  return;
+ }
+ const button=$('trailPhotoSaveDraft');button.disabled=true;button.textContent='Zapisywanie…';
+ try{
+  const record={
+   id:'photo-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9),
+   savedAt:Date.now(),name:String(trailPhotoFile.name||'zdjecie').slice(0,160),
+   mime:String(trailPhotoFile.type||'application/octet-stream'),size:Number(trailPhotoFile.size)||0,
+   blob:trailPhotoFile.slice(0,trailPhotoFile.size,trailPhotoFile.type||'application/octet-stream'),
+   description:String($('trailPhotoDescription').value||'').trim().slice(0,240),
+   lat:trailPhotoCaptureContext.lat,lng:trailPhotoCaptureContext.lng,
+   accuracy:Number.isFinite(trailPhotoCaptureContext.accuracy)?trailPhotoCaptureContext.accuracy:null,
+   locationSource:trailPhotoSource==='camera'?'navigation-gps-before-camera':'navigation-gps-gallery-confirmed',
+   capturedAt:trailPhotoCaptureContext.capturedAt,status:'local-draft'
+  };
+  await saveTrailPhotoDraft(record);
+  $('trailPhotoStatus').dataset.state='success';
+  $('trailPhotoStatus').textContent='Szkic zapisany na tym telefonie. Nie został opublikowany i nie jest widoczny dla innych użytkowników.';
+  button.textContent='Szkic zapisany';
+  await refreshTrailPhotoDraftCount();
+ }catch(error){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent=(error&&error.message?error.message:'Nie udało się zapisać szkicu.')+' Sprawdź wolne miejsce w telefonie.';
+  button.disabled=false;button.textContent='Zapisz szkic';
+ }
+});
+$('trailPhotoDraftList').addEventListener('click',async event=>{
+ const button=event.target.closest('button[data-trail-photo-delete]');
+ if(!button)return;
+ button.disabled=true;
+ try{
+  await deleteTrailPhotoDraft(button.dataset.trailPhotoDelete);
+  await renderTrailPhotoDrafts();
+ }catch(error){
+  button.disabled=false;
+  window.alert(error&&error.message?error.message:'Nie udało się usunąć szkicu.');
+ }
+});
+
 function speakNavigation(text,{interrupt=false}={}){
  if(!voiceEnabled||!('speechSynthesis' in window))return false;
  const synth=window.speechSynthesis;
@@ -2989,7 +3323,7 @@ function startNavigation(){
  // Wyjście z kompaktowego CSS planowania odblokowuje pogodę, kartę manewru i kontrolki nawigacji.
  document.body.classList.remove('route-planner-mode');$('mapPanel').classList.remove('planner-mode');
  navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;
- navigationProgressMeters=0;routeProgressIndex=0;navigationLastPositionTimestamp=0;navigationArrivalStreak=0;
+ navigationProgressMeters=0;routeProgressIndex=0;navigationLastPositionTimestamp=0;navigationLastPositionAccuracy=Infinity;navigationArrivalStreak=0;
  $('navigationRecenter').hidden=false;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;
  routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;step.voiceStage=0;});
  document.body.classList.add('navigation-fullscreen');$('mapPanel').classList.add('navigation-active-panel');
@@ -3098,7 +3432,7 @@ function onNavigationPosition(position){
  const measuredSpeed=Number(position.coords.speed);
  const rawSpeed=Number.isFinite(measuredSpeed)&&measuredSpeed>.15?measuredSpeed:movedMeters/elapsedSeconds;
  const estimatedSpeed=Math.max(isCarRoute?0.8:.55,Math.min(isCarRoute?45:3.2,Number.isFinite(rawSpeed)&&rawSpeed>0?rawSpeed:(isCarRoute?8:1.25)));
- navigationLastPositionTimestamp=timestamp;
+ navigationLastPositionTimestamp=timestamp;navigationLastPositionAccuracy=accuracy;updateNavigationControls();
  updateNavigationHeading(position,here,accuracy,Number.isFinite(rawSpeed)?Math.max(0,rawSpeed):0);
  const gpsReliable=accuracy===0||accuracy<=(isCarRoute?65:45);
  const expectedAdvance=estimatedSpeed*elapsedSeconds;
@@ -3734,7 +4068,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=079',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=080',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });

@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.80 — prototyp zdjęć z pieszej nawigacji
+- Dodano mały przycisk aparatu w pełnoekranowej nawigacji; jest widoczny wyłącznie dla aktywnej trasy pieszej z planera, po uzyskaniu pozycji GPS. Nie zmieniono routingu ani logiki nawigacji.
+- Panel aparatu pozwala wybrać zwykłe zdjęcie; pozycja „Panorama sferyczna 360°” jest pokazana jako „w przygotowaniu”, bez uruchamiania niegotowego modułu.
+- Zwykłą fotografię można zrobić tylnym aparatem telefonu przez wejście plikowe Androida albo wybrać z galerii. Dodano podgląd, opis do 240 znaków i lokalizację z ostatniego odczytu GPS nawigacji.
+- Przy zdjęciu wybranym z galerii użytkownik musi potwierdzić, że fotografia została wykonana w bieżącym miejscu; odczyt EXIF i ręczna korekta pinezki pozostają na kolejny etap.
+- Dodano lokalne szkice w IndexedDB wraz z listą i usuwaniem. Ograniczenie do 25 MB na plik chroni pamięć urządzenia.
+- Publiczna publikacja i wspólna mapa zdjęć nie są jeszcze dostępne. Wymagają zaprojektowania i uruchomienia backendu, bazy danych i magazynu zdjęć; nie wysyłamy fotografii do zewnętrznej usługi.
+- Bez zmian w geokodowaniu, katalogu atrakcji, routingu pieszym/samochodowym/rowerowym, nawigacji GPS, głosie, warstwach drogowych i GPX.
+
 ## 0.79 — audyt lokalizacji atrakcji, partia 1
 - Zmieniono kryterium weryfikacji współrzędnych: źródło musi wskazywać ten sam rodzaj punktu, który opisuje `coordinatePoint`; ogólny GPS atrakcji nie potwierdza automatycznie wejścia ani kasy.
 - Białowieski Park Narodowy: pinezka przeniesiona z obszaru Rezerwatu Pokazowego Żubrów do Muzeum Przyrodniczo-Leśnego przy Parku Pałacowym 11 (korekta ok. 3,45 km).
