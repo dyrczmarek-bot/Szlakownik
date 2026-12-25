@@ -2698,7 +2698,7 @@ async function rerouteCarFromCurrentPosition(here,accuracy=0){
  const targets=[...remainingWaypoints.map(point=>point.latlng),destinationPoint];
  const locations=[{
   lat:here.lat,lon:here.lng,type:'break',
-  radius:Math.max(25,Math.min(55,(Number(accuracy)||0)+10))
+  radius:Math.max(30,Math.min(80,(Number(accuracy)||0)+12))
  }];
  targets.forEach((point,index)=>{
   locations.push({
@@ -2987,7 +2987,8 @@ function onNavigationPosition(position){
  const rawSpeed=Number.isFinite(measuredSpeed)&&measuredSpeed>.15?measuredSpeed:movedMeters/elapsedSeconds;
  const estimatedSpeed=Math.max(.55,Math.min(3.2,Number.isFinite(rawSpeed)&&rawSpeed>0?rawSpeed:1.25));
  navigationLastPositionTimestamp=timestamp;
- const gpsReliable=accuracy===0||accuracy<=45;
+ const isCarRoute=routeSource==='planner'&&$('travelMode')?.value==='auto';
+ const gpsReliable=accuracy===0||accuracy<=(isCarRoute?65:45);
  const expectedAdvance=estimatedSpeed*elapsedSeconds;
  // Ograniczony obszar dopasowania nie pozwala przeskoczyć na bliski, ale dalszy odcinek trasy.
  const lookBehind=Math.max(12,Math.min(32,accuracy*1.1));
@@ -2997,7 +2998,9 @@ function onNavigationPosition(position){
  const preferredAlong=Math.min(maxAlong,navigationProgressMeters+expectedAdvance);
  const projection=routePointMeasure(here.lat,here.lng,minAlong,maxAlong,preferredAlong);
  const best=projection.distanceMeters,total=routeCumulativeMeters[routeCumulativeMeters.length-1]||0;
- const offRouteThreshold=Math.max(32,Math.min(65,accuracy>0?accuracy*2.0:32));
+ const offRouteThreshold=isCarRoute
+  ?Math.max(45,Math.min(85,accuracy>0?accuracy*1.35:45))
+  :Math.max(32,Math.min(65,accuracy>0?accuracy*2.0:32));
  const offRoute=gpsReliable&&best>offRouteThreshold;
  if(offRoute)offRouteStreak++;
  else if(!gpsReliable||best<offRouteThreshold*.72)offRouteStreak=0;
@@ -3009,8 +3012,8 @@ function onNavigationPosition(position){
  }
  const progressMeters=navigationProgressMeters,remaining=Math.max(0,total-progressMeters);
  const remainingText=remaining>=1000?(remaining/1000).toFixed(1)+' km':Math.round(remaining)+' m';
- const confirmedOffRoute=offRouteStreak>=3;
- const isCarRoute=routeSource==='planner'&&$('travelMode')?.value==='auto';
+ const requiredOffRouteFixes=isCarRoute&&accuracy>45?4:3;
+ const confirmedOffRoute=offRouteStreak>=requiredOffRouteFixes;
  const statusPrefix=carReroutePending?'Przeliczam trasę od aktualnej lokalizacji GPS. ':confirmedOffRoute?'Uwaga: pozycja jest około '+Math.round(best)+' m od trasy. ':(!gpsReliable?'Słaba dokładność GPS — sprawdzam pozycję. ':'Na trasie. ');
  setNavigationStatus(statusPrefix+'Do końca około '+remainingText+'. Dokładność GPS: ±'+Math.round(accuracy)+' m.');
  updateNavigationManeuver(progressMeters,confirmedOffRoute&&!carReroutePending);
