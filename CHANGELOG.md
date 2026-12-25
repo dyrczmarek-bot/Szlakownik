@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.75 — bardziej kompaktowa nawigacja pozioma
+- Zmniejszono kartę manewru w poziomie (do 310 px / 34% szerokości), zmniejszono ikonę, tekst i odstępy; karta jest przypięta 8 px od dolnej krawędzi.
+- Pasek statusu GPS ograniczono do maksymalnie 420 px / 44% szerokości, a przycisk zakończenia nawigacji zmniejszono.
+- Ukryto stały pozytywny komunikat o utrzymaniu ekranu włączonego; ostrzeżenia o zwolnionej blokadzie nadal są widoczne.
+- W poziomie ukryto dodatkową nazwę ulicy pod treścią manewru. Pogoda pozostaje po prawej stronie poniżej górnych kontrolek, a przycisk wyśrodkowania przy dolnej prawej krawędzi.
+- Zmiany dotyczą wyłącznie poziomego układu. Widok pionowy, automatyczne przeliczanie tras samochodowych z 0.74 i routing pieszy/rowerowy pozostają bez zmian.
+
 ## 0.74 — automatyczne przeliczanie tras samochodowych i układ poziomy
 - Dodano adaptacyjny układ poziomej nawigacji: ograniczono szerokość statusu GPS, przeniesiono kartę manewru do dolnego lewego rogu i zmniejszono jej elementy, pozostawiając pogodę i wyśrodkowanie przy krawędziach ekranu.
 - Po trzech kolejnych wiarygodnych odczytach GPS potwierdzających zjazd z trasy samochodowej aplikacja automatycznie pyta Valhallę o nowy przebieg od aktualnej lokalizacji do celu; przy dokładności gorszej niż ±45 m wymaga czterech potwierdzeń, a dopuszczalny próg GPS dla auta rozszerzono do ±65 m.
