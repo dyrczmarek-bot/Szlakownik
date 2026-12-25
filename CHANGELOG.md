@@ -1,5 +1,11 @@
 # Historia wersji Szlakownika
 
+## 0.76 — czytelny panel pogody w nawigacji poziomej
+- Usunięto zbyt wąskie ograniczenie szerokości widżetu pogody w poziomie (190 px, a na niskim ekranie 160 px).
+- Rozwijany panel pogody ma teraz do 320 px szerokości, a na bardzo niskim ekranie poziomym do 300 px; przycisk „Pogoda” zachowuje kompaktowy wygląd i położenie.
+- Ograniczono maksymalną wysokość panelu i włączono przewijanie jego zawartości wewnątrz, aby prognoza pozostała dostępna.
+- Zmiany dotyczą tylko orientacji poziomej. Widok pionowy i pozostałe poprawki nawigacji pozostają bez zmian.
+
 ## 0.75 — bardziej kompaktowa nawigacja pozioma
 - Zmniejszono kartę manewru w poziomie (do 310 px / 34% szerokości), zmniejszono ikonę, tekst i odstępy; karta jest przypięta 8 px od dolnej krawędzi.
 - Pasek statusu GPS ograniczono do maksymalnie 420 px / 44% szerokości, a przycisk zakończenia nawigacji zmniejszono.
