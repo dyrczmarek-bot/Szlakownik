@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.65**.
+Aktualna wersja: **0.66**.
 
 ### Działające elementy prototypu
 
@@ -60,6 +60,14 @@ Aktualna wersja: **0.65**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.66
+
+- Przeniesiono istniejący przycisk rozpoczęcia nawigacji bezpośrednio obok przycisku „Wyznacz trasę”.
+- Etykietę skrócono do „Nawiguj”, aby była czytelna na ekranie telefonu.
+- Przycisk pozostaje ukryty, dopóki nie zostanie poprawnie wyznaczona trasa; widoczność nadal kontroluje istniejąca funkcja `updateNavigationControls()`.
+- Przycisk jest ukrywany podczas aktywnej nawigacji; istniejące sterowanie „Zakończ nawigację” i „Włącz głos” pozostaje niżej w panelu.
+- Nie zmieniano obliczania tras, wyboru wariantów, geokodowania ani działania nawigacji GPS.
 
 ### Informacje o wersji 0.65
 
