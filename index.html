@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.66</title>
+<title>Szlakownik — wersja 0.67</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -263,6 +263,21 @@ body.navigation-fullscreen #mapPanel>.map-tools,
 body.navigation-fullscreen #mapPanel>#mapStatus,
 body.navigation-fullscreen #mapPanel>#roadInfoWidget{display:none!important}
 body.navigation-fullscreen #mapPanel>#map{position:absolute!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;border-radius:0!important}
+
+/* Nawigacja startuje z trybu planowania, ale zachowuje wszystkie kontrolki prowadzenia. */
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationOverlay,
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationManeuverCard,
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationWakeIndicator,
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationRecenter{display:flex!important}
+body.navigation-fullscreen #mapPanel.planner-mode>#weatherWidget{display:block!important}
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationManeuverCard[hidden],
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationWakeIndicator[hidden],
+body.navigation-fullscreen #mapPanel.planner-mode>#navigationRecenter[hidden]{display:none!important}
+body.navigation-fullscreen #mapPanel>.weather-widget{display:block!important;top:max(76px,calc(env(safe-area-inset-top) + 64px));right:12px;width:min(290px,calc(100vw - 24px));z-index:6100}
+body.navigation-fullscreen #mapPanel>#navigationManeuverCard{bottom:max(88px,calc(env(safe-area-inset-bottom) + 76px));z-index:6190}
+body.navigation-fullscreen #mapPanel>#navigationRecenter{display:block!important;right:14px;bottom:max(22px,env(safe-area-inset-bottom));z-index:6210}
+body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:block!important}
+
 body.navigation-fullscreen #mapPanel>#navigationOverlay,
 body.navigation-fullscreen #mapPanel>#navigationManeuverCard,
 body.navigation-fullscreen #mapPanel>#navigationWakeIndicator,
@@ -488,7 +503,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.66 • przycisk nawigacji przy trasie</footer>
+<footer>Szlakownik 0.67 • pełne kontrolki nawigacji i grupowanie RedLight</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -2394,22 +2409,68 @@ function routeEnforcementObjectUrl(type,id){return 'https://www.openstreetmap.or
 function addRouteEnforcementMarker(item){
  const symbol=item.type==='opp'?'⏱':item.type==='redlight'?'🚦':'📷',css=item.type==='opp'?'opp':item.type==='redlight'?'redlight':'speed';
  const icon=L.divIcon({className:'route-device-icon '+css,html:'<span aria-hidden="true">'+symbol+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
+ const cameraCount=Math.max(1,Number(item.cameraCount)||1);
  const popup='<div><strong>'+escapeHtml(item.label)+'</strong><br>Od początku trasy: '+(item.alongMeters/1000).toFixed(1).replace('.',',')+' km<br>Od linii trasy: '+Math.round(item.distanceMeters)+' m'+
+  (item.type==='redlight'?'<br>Urządzenia zgrupowane przy skrzyżowaniu: '+cameraCount:'')+
   (item.operator?'<br>Operator: '+escapeHtml(item.operator):'')+(item.ref?'<br>Kod: '+escapeHtml(item.ref):'')+
   '<p style="margin:7px 0 0"><a href="'+routeEnforcementObjectUrl(item.objectType,item.objectId)+'" target="_blank" rel="noopener noreferrer">Obiekt w OpenStreetMap ↗</a></p>'+
+  (Array.isArray(item.relatedObjects)&&item.relatedObjects.length>1?'<small>Połączone obiekty OSM: '+item.relatedObjects.map(id=>escapeHtml(id)).join(', ')+'</small><br>':'')+
   '<small>Dane społecznościowe OSM. Lokalizację należy zweryfikować z oficjalną mapą CANARD.</small></div>';
  L.marker([item.lat,item.lon],{icon,pane:'routeEnforcementPane',zIndexOffset:500}).bindPopup(popup,{maxWidth:290}).addTo(routeEnforcementLayer);
+}
+function groupRedLightMarkers(markers,radiusMeters=55,maxAlongMeters=110){
+ const ordinary=markers.filter(item=>item.type!=='redlight');
+ const redlight=markers.filter(item=>item.type==='redlight');
+ const parent=redlight.map((_,index)=>index);
+ const find=index=>{
+  let root=index;
+  while(parent[root]!==root)root=parent[root];
+  while(parent[index]!==index){const next=parent[index];parent[index]=root;index=next;}
+  return root;
+ };
+ const join=(a,b)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA;};
+ for(let i=0;i<redlight.length;i++){
+  for(let j=i+1;j<redlight.length;j++){
+   const a=redlight[i],b=redlight[j];
+   const spatialDistance=L.latLng(a.lat,a.lon).distanceTo(L.latLng(b.lat,b.lon));
+   const alongDifference=Math.abs(Number(a.alongMeters||0)-Number(b.alongMeters||0));
+   if(spatialDistance<=radiusMeters&&alongDifference<=maxAlongMeters)join(i,j);
+  }
+ }
+ const components=new Map();
+ redlight.forEach((item,index)=>{
+  const root=find(index);
+  if(!components.has(root))components.set(root,[]);
+  components.get(root).push(item);
+ });
+ const grouped=[...components.values()].map(items=>{
+  const representative=items.slice().sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];
+  const cameraCount=items.reduce((sum,item)=>sum+Math.max(1,Number(item.cameraCount)||1),0);
+  const relatedObjects=[...new Set(items.flatMap(item=>[
+   ...(item.relatedObjects||[]),String(item.objectId||'')
+  ]).filter(Boolean))];
+  const operators=[...new Set(items.map(item=>item.operator).filter(Boolean))];
+  const refs=[...new Set(items.map(item=>item.ref).filter(Boolean))];
+  return {
+   ...representative,label:'RedLight — skrzyżowanie',cameraCount,relatedObjects,
+   operator:operators.join(', '),ref:refs.join(', '),
+   distanceMeters:Math.min(...items.map(item=>item.distanceMeters)),
+   alongMeters:Math.min(...items.map(item=>item.alongMeters))
+  };
+ });
+ return ordinary.concat(grouped).sort((a,b)=>a.alongMeters-b.alongMeters);
 }
 function formatRouteDeviceDistance(meters){return (meters/1000).toFixed(1).replace('.',',')+' km od początku trasy';}
 function renderRouteEnforcementResults(markers,oppCount,serverTimestamp,partialWarning=''){
  const panel=$('routeEnforcementPanel');if(!panel)return;
  const counts={speed:markers.filter(x=>x.type==='speed').length,opp:markers.filter(x=>x.type==='opp').length,redlight:markers.filter(x=>x.type==='redlight').length};
+ const redlightCameras=markers.filter(x=>x.type==='redlight').reduce((sum,item)=>sum+Math.max(1,Number(item.cameraCount)||1),0);
  const total=markers.length,timestamp=serverTimestamp?' Stan bazy OSM: '+escapeHtml(serverTimestamp)+'.':'';
  let content='<div class="route-enforcement-title">Urządzenia w pobliżu wybranej trasy</div>';
  if(!total&&!oppCount)content+='<div>W pobranych danych OpenStreetMap nie znaleziono oznaczonych urządzeń w korytarzu tej trasy.</div>';
  else{
-  content+='<div>Fotoradary: '+counts.speed+' • punkty OPP: '+counts.opp+' • RedLight: '+counts.redlight+(oppCount?' • odcinki OPP: '+oppCount:'')+'.</div>';
-  content+='<ul class="route-enforcement-list">'+markers.slice().sort((a,b)=>a.alongMeters-b.alongMeters).map(item=>'<li><strong>'+escapeHtml(item.label)+'</strong> — '+formatRouteDeviceDistance(item.alongMeters)+' <a href="'+routeEnforcementObjectUrl(item.objectType,item.objectId)+'" target="_blank" rel="noopener noreferrer">szczegóły ↗</a></li>').join('')+'</ul>';
+  content+='<div>Fotoradary: '+counts.speed+' • punkty OPP: '+counts.opp+' • RedLight: '+counts.redlight+' skrzyżowań ('+redlightCameras+' urządzeń)'+(oppCount?' • odcinki OPP: '+oppCount:'')+'.</div>';
+  content+='<ul class="route-enforcement-list">'+markers.slice().sort((a,b)=>a.alongMeters-b.alongMeters).map(item=>'<li><strong>'+escapeHtml(item.label)+'</strong>'+(item.type==='redlight'?' ('+Math.max(1,Number(item.cameraCount)||1)+' urządzeń)':'')+' — '+formatRouteDeviceDistance(item.alongMeters)+' <a href="'+routeEnforcementObjectUrl(item.objectType,item.objectId)+'" target="_blank" rel="noopener noreferrer">szczegóły ↗</a></li>').join('')+'</ul>';
  }
  if(partialWarning)content+='<div><strong>Uwaga:</strong> '+escapeHtml(partialWarning)+'</div>';
  content+='<p class="route-enforcement-note">Źródło: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors (ODbL)</a>, dane społecznościowe. To nie jest kompletna ani oficjalna baza CANARD; brak znacznika nie oznacza braku urządzenia. Zweryfikuj lokalizacje na <a href="https://canard.gitd.gov.pl/mapa" target="_blank" rel="noopener noreferrer">oficjalnej mapie CANARD ↗</a>.'+timestamp+'</p>';
@@ -2451,8 +2512,15 @@ async function refreshRouteEnforcementForSelectedRoute(){
   const matchedMarkers=[],matchedOsmIds=new Set(),matchedRelationIds=new Set();let matchedOppSegments=0;
   const addMarker=item=>{
    const key=item.type+':'+item.lat.toFixed(5)+':'+item.lon.toFixed(5);
-   if(matchedOsmIds.has(key))return;
-   matchedOsmIds.add(key);matchedMarkers.push(item);addRouteEnforcementMarker(item);
+   const existing=matchedMarkers.find(candidate=>candidate.type===item.type&&candidate.lat.toFixed(5)===item.lat.toFixed(5)&&candidate.lon.toFixed(5)===item.lon.toFixed(5));
+   if(existing){
+    if(item.type==='redlight'){
+     existing.cameraCount=Math.max(1,Number(existing.cameraCount)||1)+Math.max(1,Number(item.cameraCount)||1);
+     existing.relatedObjects=[...new Set([...(existing.relatedObjects||[]),...(item.relatedObjects||[]),String(item.objectId||'')].filter(Boolean))];
+    }
+    return;
+   }
+   matchedOsmIds.add(key);matchedMarkers.push(item);
   };
   for(const relation of elements.filter(el=>el.type==='relation')){
    const tags=relation.tags||{},kind=String(tags.enforcement||'');
@@ -2481,11 +2549,21 @@ async function refreshRouteEnforcementForSelectedRoute(){
     {member:{role:'from',type:'way',ref:sectionMembers[0]?.ref},point:sectionPaths[0][0],measure:routePointMeasure(sectionPaths[0][0][0],sectionPaths[0][0][1])},
     {member:{role:'to',type:'way',ref:sectionMembers[0]?.ref},point:sectionPaths[0][sectionPaths[0].length-1],measure:routePointMeasure(sectionPaths[0][sectionPaths[0].length-1][0],sectionPaths[0][sectionPaths[0].length-1][1])}
    ]:[]);
-   usable.forEach((entry,index)=>{
-    const role=String(entry.member.role||''),node=entry.member.type==='node'?nodeIndex.get(Number(entry.member.ref)):null;
-    const endLabel=role==='from'?' — początek':role==='to'?' — koniec':usable.length>1?' — punkt '+(index+1):'';
-    addMarker({type,label:labelBase+endLabel,lat:entry.point[0],lon:entry.point[1],distanceMeters:entry.measure.distanceMeters,alongMeters:entry.measure.alongMeters,operator:tags.operator||node?.tags?.operator||'',ref:tags.ref||node?.tags?.ref||'',objectType:'relation',objectId:relation.id});
-   });
+   if(type==='redlight'&&usable.length){
+    const representative=usable.slice().sort((a,b)=>a.measure.distanceMeters-b.measure.distanceMeters)[0];
+    const operators=[...new Set(usable.map(entry=>nodeIndex.get(Number(entry.member.ref))?.tags?.operator).filter(Boolean))];
+    const refs=[...new Set(usable.map(entry=>nodeIndex.get(Number(entry.member.ref))?.tags?.ref).filter(Boolean))];
+    addMarker({type,label:'RedLight — skrzyżowanie',lat:representative.point[0],lon:representative.point[1],
+     distanceMeters:representative.measure.distanceMeters,alongMeters:representative.measure.alongMeters,
+     operator:tags.operator||operators.join(', '),ref:tags.ref||refs.join(', '),cameraCount:usable.length,
+     objectType:'relation',objectId:relation.id});
+   }else{
+    usable.forEach((entry,index)=>{
+     const role=String(entry.member.role||''),node=entry.member.type==='node'?nodeIndex.get(Number(entry.member.ref)):null;
+     const endLabel=role==='from'?' — początek':role==='to'?' — koniec':usable.length>1?' — punkt '+(index+1):'';
+     addMarker({type,label:labelBase+endLabel,lat:entry.point[0],lon:entry.point[1],distanceMeters:entry.measure.distanceMeters,alongMeters:entry.measure.alongMeters,operator:tags.operator||node?.tags?.operator||'',ref:tags.ref||node?.tags?.ref||'',objectType:'relation',objectId:relation.id});
+    });
+   }
   }
   for(const node of elements.filter(el=>el.type==='node')){
    const tags=node.tags||{},type=routeDeviceType(tags);if(!type)continue;
@@ -2495,7 +2573,9 @@ async function refreshRouteEnforcementForSelectedRoute(){
    addMarker({type,label:type==='speed'?'Fotoradar':'Kamera RedLight',lat:Number(node.lat),lon:Number(node.lon),distanceMeters:measure.distanceMeters,alongMeters:measure.alongMeters,operator:tags.operator||'',ref:tags.ref||'',objectType:'node',objectId:node.id});
   }
   if(requestId!==routeEnforcementRequestId)return;
-  renderRouteEnforcementResults(matchedMarkers,matchedOppSegments,osmTimestamp,partialWarning);
+  const displayMarkers=groupRedLightMarkers(matchedMarkers,55,110);
+  displayMarkers.forEach(addRouteEnforcementMarker);
+  renderRouteEnforcementResults(displayMarkers,matchedOppSegments,osmTimestamp,partialWarning);
  }catch(error){
   if(requestId!==routeEnforcementRequestId)return;
   setRouteEnforcementStatus('Nie udało się pobrać danych o urządzeniach na trasie. '+(error?.message||'Sprawdź połączenie internetowe. Swoją trasę nadal możesz zweryfikować na oficjalnej mapie CANARD.'),'error');
@@ -2658,7 +2738,7 @@ map.on('zoomstart',enterNavigationBrowseMode);
 $('navigationRecenter').addEventListener('click',()=>{
  if(!navigationActive||!lastNavigationLatLng)return;
  navigationBrowseMode=false;
- $('navigationRecenter').hidden=true;
+ $('navigationRecenter').hidden=false;
  navigationProgrammaticMapChange=true;
  map.setView(lastNavigationLatLng,map.getZoom(),{animate:true,duration:.35});
  setTimeout(()=>{navigationProgrammaticMapChange=false;},450);
@@ -2775,9 +2855,12 @@ function startNavigation(){
  if(routeGeometry.length<2){setPlannerStatus('Najpierw wyznacz trasę lub zakończ jej rysowanie.');return;}
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
- closeNearbyAttractions();navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;
+ closeNearbyAttractions();
+ // Wyjście z kompaktowego CSS planowania odblokowuje pogodę, kartę manewru i kontrolki nawigacji.
+ document.body.classList.remove('route-planner-mode');$('mapPanel').classList.remove('planner-mode');
+ navigationActive=true;requestNavigationWakeLock();navigationFirstFix=true;navigationBrowseMode=false;
  navigationProgressMeters=0;routeProgressIndex=0;navigationLastPositionTimestamp=0;navigationArrivalStreak=0;
- $('navigationRecenter').hidden=true;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;
+ $('navigationRecenter').hidden=false;nextGuidanceIndex=0;lastOffRouteAnnouncement=0;offRouteStreak=0;lastNavigationLatLng=null;
  routeGuidance.forEach(step=>{step.advanceAnnounced=false;step.turnAnnounced=false;step.voiceStage=0;});
  document.body.classList.add('navigation-fullscreen');$('mapPanel').classList.add('navigation-active-panel');
  $('navigationOverlay').hidden=false;updateNavigationControls();setTimeout(()=>map.invalidateSize({pan:false}),180);
@@ -2787,7 +2870,9 @@ function startNavigation(){
 function stopNavigation(showMessage=true,preserveSpeech=false){
  if(navigationWatchId!==null&&'geolocation' in navigator)navigator.geolocation.clearWatch(navigationWatchId);
  navigationWatchId=null;navigationActive=false;releaseNavigationWakeLock();$('navigationWakeIndicator').hidden=true;navigationBrowseMode=false;$('navigationRecenter').hidden=true;$('navigationManeuverCard').hidden=true;
- document.body.classList.remove('navigation-fullscreen');$('mapPanel').classList.remove('navigation-active-panel');$('navigationOverlay').hidden=true;setTimeout(()=>map.invalidateSize({pan:false}),180);
+ document.body.classList.remove('navigation-fullscreen');$('mapPanel').classList.remove('navigation-active-panel');$('navigationOverlay').hidden=true;
+ if(!$('routePlanner').hidden){document.body.classList.add('route-planner-mode');$('mapPanel').classList.add('planner-mode');}
+ setTimeout(()=>map.invalidateSize({pan:false}),180);
  if(!preserveSpeech&&'speechSynthesis' in window)window.speechSynthesis.cancel();
  updateNavigationControls();if(showMessage&&routeGeometry.length)setNavigationStatus('Nawigacja została zakończona.');
 }
@@ -3453,7 +3538,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=066',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=067',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
