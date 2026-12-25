@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.78 — automatyczny obrót mapy według kierunku ruchu
+- Dodano tryb heading-up: mapa obraca się odwrotnie do rzeczywistego kierunku przemieszczania z GPS, aby kierunek ruchu był u góry ekranu.
+- Kurs GPS jest filtrowany według trybu podróży, prędkości i dokładności. Jeśli `coords.heading` jest niedostępny, kierunek jest wyliczany z kilku pozycji zebranych w oknie odległości/czasu.
+- Wygładzanie wykorzystuje najkrótszą różnicę kątową i szybszą reakcję na duży skręt. W czasie postoju lub słabego sygnału mapa zachowuje ostatni prawidłowy kierunek.
+- Obracany jest tylko kontener warstw mapy; kontrolki, przyciski i panele pozostają poziome, a znacznik pozycji jest kontr-obracany wokół kotwicy GPS.
+- Ręczne przeciąganie/zbliżanie przełącza widok na północ u góry; „Wyśrodkuj” przywraca nawigację heading-up.
+- Działa dla trybu pieszego, rowerowego i samochodowego. Nie zmieniono logiki tras, głosu, GPS, automatycznego przeliczania, pogody ani wyszukiwania.
+- Kafelki podkładu OSM są rastrowe — ich napisy i symbole obracają się razem z mapą.
+
 ## 0.77 — znaczniki środków transportu
 - Zmieniono wyłącznie ikonę bieżącej pozycji podczas nawigacji: pieszo pozostaje wędrowiec, samochodem jest samochód, rowerem rowerzysta.
 - Zachowano ten sam wymiar ikony, punkt zakotwiczenia, cień i sposób aktualizowania współrzędnych GPS.
