@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.76</title>
+<title>Szlakownik — wersja 0.77</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -582,7 +582,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.76 • poprawiony panel pogody w poziomie</footer>
+<footer>Szlakownik 0.77 • znaczniki środków transportu</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -2922,6 +2922,7 @@ function startNavigation(){
  if(!('geolocation' in navigator)){setNavigationStatus('Ta przeglądarka nie udostępnia GPS.');return;}
  if(navigationActive)return;
  navigationSessionId++;carReroutePending=false;carRerouteFailureCount=0;lastCarRerouteAt=0;
+ if(navigationMarker)navigationMarker.setIcon(makeNavigationPositionIcon());
  closeNearbyAttractions();
  // Wyjście z kompaktowego CSS planowania odblokowuje pogodę, kartę manewru i kontrolki nawigacji.
  document.body.classList.remove('route-planner-mode');$('mapPanel').classList.remove('planner-mode');
@@ -2974,6 +2975,45 @@ function makeHikerIcon(){
  </svg></div>`;
  return L.divIcon({className:'hiker-gps-icon',html:art,iconSize:[54,66],iconAnchor:[27,58]});
 }
+function makeTransportIcon(mode){
+ const carArt=`<div class="hiker-gps-art">
+ <svg xmlns="http://www.w3.org/2000/svg" width="54" height="66" viewBox="0 0 54 66" aria-hidden="true">
+  <ellipse cx="27" cy="58" rx="19" ry="5" fill="#087bd8" opacity=".28"/>
+  <rect x="7" y="21" width="6" height="14" rx="2.5" fill="#26343d" stroke="#111d24" stroke-width="1.2"/>
+  <rect x="41" y="21" width="6" height="14" rx="2.5" fill="#26343d" stroke="#111d24" stroke-width="1.2"/>
+  <rect x="7" y="40" width="6" height="12" rx="2.5" fill="#26343d" stroke="#111d24" stroke-width="1.2"/>
+  <rect x="41" y="40" width="6" height="12" rx="2.5" fill="#26343d" stroke="#111d24" stroke-width="1.2"/>
+  <path d="M15 12 Q27 6 39 12 L44 25 L46 43 Q45 51 38 53 L16 53 Q9 51 8 43 L10 25Z" fill="#e24a27" stroke="#612719" stroke-width="2"/>
+  <path d="M17 16 Q27 11 37 16 L40 27 H14Z" fill="#185b87" stroke="#132b3a" stroke-width="1.8"/>
+  <path d="M14 30 H40 L41 41 Q40 44 37 45 H17 Q14 44 13 41Z" fill="#174d7b" stroke="#132b3a" stroke-width="1.6"/>
+  <path d="M17 31 L37 31 L36 39 H18Z" fill="#d8e8ed" opacity=".92"/>
+  <path d="M11 25 L15 24 M43 25 L39 24" stroke="#ffb24c" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="12" y="46" width="5" height="3" rx="1" fill="#ffe2a0"/>
+  <rect x="37" y="46" width="5" height="3" rx="1" fill="#ffe2a0"/>
+ </svg></div>`;
+ const bicycleArt=`<div class="hiker-gps-art">
+ <svg xmlns="http://www.w3.org/2000/svg" width="54" height="66" viewBox="0 0 54 66" aria-hidden="true">
+  <ellipse cx="27" cy="58" rx="20" ry="5" fill="#087bd8" opacity=".28"/>
+  <circle cx="12" cy="45" r="10" fill="none" stroke="#26343d" stroke-width="3"/>
+  <circle cx="42" cy="45" r="10" fill="none" stroke="#26343d" stroke-width="3"/>
+  <path d="M12 45 L25 45 L34 28 L42 45 L12 45 M25 45 L20 29 L34 28" fill="none" stroke="#e24a27" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 28 L23 28 M32 27 L38 25" stroke="#26343d" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M20 30 L27 23 L35 28" fill="none" stroke="#e24a27" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="12" r="6" fill="#e9b18a" stroke="#5b342b" stroke-width="1.4"/>
+  <path d="M18 12 Q19 4 27 5 Q33 7 32 13 L27 12Z" fill="#185b87" stroke="#132b3a" stroke-width="1.6"/>
+  <path d="M24 19 L32 23 L37 28" fill="none" stroke="#e24a27" stroke-width="5" stroke-linecap="round"/>
+  <path d="M24 19 L19 28 L20 29" fill="none" stroke="#e24a27" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M26 23 L20 29 L13 43 M30 24 L25 43 L39 44" fill="none" stroke="#27343d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M37 27 L40 24 M17 27 L15 25" stroke="#26343d" stroke-width="2" stroke-linecap="round"/>
+ </svg></div>`;
+ const art=mode==='auto'?carArt:bicycleArt;
+ return L.divIcon({className:'hiker-gps-icon',html:art,iconSize:[54,66],iconAnchor:[27,58]});
+}
+function makeNavigationPositionIcon(){
+ const mode=routeSource==='planner'?$('travelMode')?.value:'pedestrian';
+ if(mode==='auto'||mode==='bicycle')return makeTransportIcon(mode);
+ return makeHikerIcon();
+}
 function calculateBearing(from,to){
  const rad=Math.PI/180,lat1=from.lat*rad,lat2=to.lat*rad,dLon=(to.lng-from.lng)*rad;
  const y=Math.sin(dLon)*Math.cos(lat2),x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
@@ -2989,7 +3029,7 @@ function onNavigationPosition(position){
  const here=L.latLng(position.coords.latitude,position.coords.longitude);
  const previousPosition=lastNavigationLatLng;
  lastNavigationLatLng=here;rememberWeatherPosition(here);
- if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeHikerIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
+ if(!navigationMarker){navigationMarker=L.marker(here,{icon:makeNavigationPositionIcon(),zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Twoja lokalizacja');}
  else navigationMarker.setLatLng(here);
  const movedMeters=previousPosition?previousPosition.distanceTo(here):0;
  const isCarRoute=routeSource==='planner'&&$('travelMode')?.value==='auto';
@@ -3631,7 +3671,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=076',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=077',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
