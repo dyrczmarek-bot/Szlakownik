@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.64 — bezpośredni dostęp do narzędzi planowania
+- Panel A–B został przeniesiony bezpośrednio pod mapę wewnątrz panelu mapy.
+- W trybie planowania mapa jest kompaktowa, a pod nią od razu widać przycisk lokalizacji oraz formularz punktów A/B, punktów pośrednich, wybór trybu podróży i wyznaczenie trasy.
+- Pozostałe narzędzia i widgety strony głównej są ukrywane tylko w trybie planowania.
+- Strona główna zachowuje dotychczasowy układ.
+- Naprawiono markup komunikatu diagnostycznego planowania.
+- Bez zmian w geokodowaniu, routingu, wariantach tras i nawigacji GPS.
+
 ## 0.63 — poprawa rozpoznawania adresów
 - Obsługa numeru przed nazwą ulicy, numeru doklejonego na końcu oraz prefiksu „ul.”.
 - Nieudane rozpoznanie sklejonej miejscowości nie blokuje lokalnego wyszukiwania w pobliżu GPS/mapy.
