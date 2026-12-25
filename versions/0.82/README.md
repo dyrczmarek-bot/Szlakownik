@@ -16,15 +16,14 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
+Aktualna wersja: **0.82**.
+
 ### Fundament galerii zdjęć — wersja 0.82
 
 - Przygotowano niezależny od dostawcy klient REST galerii zdjęć oraz projekt migracji PostgreSQL/PostGIS.
 - Zaprojektowano osobne rekordy użytkowników i zewnętrznych tożsamości logowania, metadane zdjęć z punktem GPS, obiekty plików, kontrolę jakości panoram 360° i zgłoszenia.
 - Oryginały i publiczne warianty zdjęć są rozdzielone logicznie; baza przechowuje klucze obiektów, a nie adresy konkretnego dostawcy.
 - **To wyłącznie fundament techniczny.** Klient API nie jest jeszcze podłączony do interfejsu, migracja SQL nie została uruchomiona, nie ma konta Supabase ani publicznej galerii. Dotychczasowe lokalne szkice IndexedDB działają bez zmian.
-
-
-Aktualna wersja: **0.82**.
 
 ### Informacje o wersji 0.81
 

@@ -16,7 +16,7 @@ export class PhotoGalleryHttpError extends Error {
 
 function requireId(value, label) {
   const id = String(value ?? '').trim();
-  if (!id || id.includes('/')) throw new TypeError(label + ' is invalid.');
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new TypeError(label + ' is invalid.');
   return encodeURIComponent(id);
 }
 
@@ -129,6 +129,10 @@ export function createPhotoGalleryClient(options = {}) {
         throw new TypeError('A supported pedestrian GPS source is required.');
       }
       const photoType = input.photoType ?? 'ordinary';
+      const accuracy = input.accuracyM == null ? null : Number(input.accuracyM);
+      if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0)) {
+        throw new TypeError('GPS accuracy must be a non-negative number.');
+      }
       if (!['ordinary', 'panorama_360'].includes(photoType)) {
         throw new TypeError('Unsupported photo type.');
       }
@@ -139,7 +143,7 @@ export function createPhotoGalleryClient(options = {}) {
           caption: validateCaption(input.caption),
           capture_mode: 'pedestrian',
           location: point,
-          gps_accuracy_m: Number.isFinite(Number(input.accuracyM)) ? Number(input.accuracyM) : null,
+          gps_accuracy_m: accuracy,
           location_source: source,
           captured_at: input.capturedAt ? new Date(input.capturedAt).toISOString() : null,
           route_context: input.routeContext ?? null

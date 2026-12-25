@@ -67,6 +67,19 @@ test('non-pedestrian capture and unsupported location source are rejected', asyn
   }), /GPS source/);
 });
 
+test('unsafe identifiers and negative GPS accuracy are rejected', async () => {
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    fetchImpl: async () => response({})
+  });
+  await assert.rejects(client.deleteOwnPhoto('../escape'), /Photo ID is invalid/);
+  await assert.rejects(client.createDraft({
+    latitude: 50, longitude: 16,
+    accuracyM: -2,
+    locationSource: 'navigation-gps-before-camera'
+  }), /GPS accuracy must be/);
+});
+
 test('HTTP API errors are returned as typed errors', async () => {
   const client = createPhotoGalleryClient({
     baseUrl: 'https://api.example.test',
