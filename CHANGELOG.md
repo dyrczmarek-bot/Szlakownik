@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.72 — audyt i weryfikacja ostatnich 11 lokalizacji
+- Zweryfikowano pozostałe 11 współrzędnych atrakcji na podstawie źródeł publikujących jawne GPS lub geometrię konkretnych obiektów.
+- Wszystkie 80 rekordów katalogu ma teraz status `verified-source`; liczba wpisów `approximate` wynosi 0.
+- Każdy zweryfikowany rekord zawiera `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`.
+- Pinezki wskazują konkretne budynki, terminal, komorę śluzy albo punkt wejściowy. Dla KPN wybrano bramę przy Wang; dla Łazienek pawilon z oficjalnym GPS w rejonie bramy przy Pomniku Chopina; dla Słowińskiego Parku Narodowego punkt dojazdowy i wejściowy w Rąbce na szlak do Wydmy Łąckiej.
+- Zaktualizowano numer katalogu, stopkę aplikacji oraz wersję Service Workera/cache do 0.72.
+- Zachowano pozostałe funkcje aplikacji. Bez zmian w logice geokodowania, wyszukiwania adresów, routingu pieszym/samochodowym/rowerowym i nawigacji GPS.
+
 ## 0.71 — kolejna korekta 25 pinezek katalogu atrakcji
 - Poprawiono 25 kolejnych lokalizacji na podstawie jawnych współrzędnych GPS lub współrzędnych obiektów.
 - Dla każdej nowej lokalizacji zapisano `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`.
