@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.70**.
+Aktualna wersja: **0.71**.
 
 ### Działające elementy prototypu
 
@@ -30,7 +30,7 @@ Aktualna wersja: **0.70**.
 - Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy.
 - Pogoda oparta na Open-Meteo.
 - Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.
-- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 44 rekordów mają potwierdzenie w źródłach publikujących jawne wartości GPS lub współrzędne obiektu; 36 pozycji pozostaje oznaczonych jako orientacyjne do dalszej kontroli. Każdy z 44 potwierdzonych rekordów zawiera teraz opis punktu i link do źródła współrzędnych.
+- Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Współrzędne 69 rekordów mają potwierdzenie w źródłach publikujących jawne wartości GPS lub współrzędne obiektu; 11 pozycji pozostaje oznaczonych jako orientacyjne do dalszej kontroli. Każdy potwierdzony rekord zawiera opis punktu i link do źródła współrzędnych.
 - Dodawanie propozycji atrakcji przez użytkownika z GPS lub wskazaniem punktu na mapie; wpisy mają status niezweryfikowanych i mogą być przekazywane linkiem. Karta szczegółowa pobiera fotografię z Wikimedia Commons, jeśli znajdzie dopasowany plik z dozwoloną licencją; autor i licencja są wyświetlane przy zdjęciu. Długi opis przewija się niezależnie.
 - Warstwa utrudnień drogowych GDDKiA z oficjalnej usługi WMS Geoportalu; po wyznaczeniu trasy samochodowej aplikacja sprawdza punkty przebiegu przez GetFeatureInfo i pokazuje znalezione opisy na mapie oraz listę z kilometrażem.
 - Po wyznaczeniu trasy samochodowej aplikacja dzieli jej przebieg na mniejsze fragmenty i pobiera oznaczone w OpenStreetMap fotoradary, relacje OPP i kamery RedLight z wąskiego korytarza drogi. Dane są scalane i dopasowywane do geometrii trasy. Przy awarii jednego fragmentu aplikacja pokazuje ostrzeżenie o niepełnych wynikach zamiast ukrywać błąd.
@@ -61,6 +61,15 @@ Aktualna wersja: **0.70**.
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
 
+### Informacje o wersji 0.71
+
+- Skorygowano kolejne 25 pinezek na podstawie jawnych współrzędnych GPS lub współrzędnych obiektów.
+- Poprawki objęły m.in. Rynek w Kazimierzu Dolnym, Księży Młyn, Park romantyczny w Arkadii, Morskie Oko, Krupówki, Sanktuarium na Górze Świętej Anny, zaporę w Solinie, Połoninę Wetlińską, Białowieski Park Narodowy, Zamek w Malborku, Westerplatte, Jasną Górę, Pszczynę, Ogrodzieniec, Rynek w Sandomierzu, Frombork, Muzeum Bitwy pod Grunwaldem, Stary Rynek w Poznaniu, katedrę w Gnieźnie, Zamek Książąt Pomorskich w Szczecinie, latarnię w Kołobrzegu, Muzeum Przyrodnicze WPN w Międzyzdrojach, molo w Międzyzdrojach i latarnię w Świnoujściu.
+- Dla obiektów rozległych opisano konkretne miejsce wskazywane przez pinezkę: np. wejście, bramę, muzeum przyrodnicze, punkt na zaporze lub reprezentacyjny punkt placu.
+- Każdy z 69 rekordów `verified-source` ma pola `coordinatePoint`, `coordinateSource` i `coordinateSourceUrl`.
+- Łącznie 69 z 80 rekordów ma jawne współrzędne źródłowe; 11 pozycji nadal pozostaje oznaczonych jako orientacyjne.
+- Nie zmieniano logiki mapy, filtrowania, zdjęć, geokodowania, routingu ani nawigacji.
+
 ### Informacje o wersji 0.70
 
 - Skorygowano 38 lokalizacji atrakcji na podstawie źródeł publikujących jawne współrzędne GPS lub współrzędne obiektu.
@@ -78,7 +87,7 @@ Aktualna wersja: **0.70**.
 - Aby nie zasłaniać mapy 80 pinezkami jednocześnie, w trybie ogólnopolskim na mapie widoczna jest pinezka aktualnie wybranej atrakcji.
 - Poprawiono lokalizację Panoramy Racławickiej na podstawie oficjalnych współrzędnych opublikowanych przez Muzeum Narodowe we Wrocławiu: N 51°06′38.3″, E 17°02′40.9″. Rekord ma teraz status `verified-source`.
 - Karkonoski Park Narodowy pozostaje reprezentowany przez punkt w okolicy Karpacza; zakres parku obejmuje szerszy obszar Karkonoszy.
-- W wersji 0.70 poprawiono 38 kolejnych pinezek; łącznie 44 rekordy mają jawne współrzędne źródłowe, a 36 pozostaje oznaczonych jako orientacyjne.
+- W wersji 0.70 poprawiono 38 pinezek, a w 0.71 kolejne 25. Łącznie 69 rekordów ma jawne współrzędne źródłowe; 11 nadal pozostaje oznaczonych jako orientacyjne.
 - Bez zmian w wyszukiwaniu adresów, routingu, nawigacji i informacjach drogowych.
 
 ### Informacje o wersji 0.68
