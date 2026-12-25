@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.67 — kontrolki nawigacji i pojedyncze znaczniki RedLight
+- Przy uruchomieniu nawigacji zdejmowane są klasy kompaktowego planowania, które wygrywały kaskadę CSS i ukrywały kartę manewru, pogodę oraz przycisk wyśrodkowania.
+- Po zakończeniu nawigacji przywracany jest tryb planowania, jeśli nadal jest aktywny.
+- Podczas nawigacji widoczne są karta strzałki/manewru, pogoda, wskaźnik ekranu i stale dostępny przycisk „Wyśrodkuj”.
+- Relacja OSM RedLight tworzy jeden znacznik skrzyżowania, a nie osobne znaczniki dla każdego urządzenia z relacji.
+- Bliskie znaczniki RedLight są grupowane w promieniu 55 m przy zbliżonym położeniu wzdłuż trasy. Dymek prezentuje liczbę urządzeń i powiązane obiekty OSM.
+- Podsumowanie pokazuje liczbę skrzyżowań i łączną liczbę elementów RedLight; fotoradary i OPP pozostają oddzielne.
+- Bez zmian w logice geokodowania, routingu i nawigacji głosowej.
+
 ## 0.66 — przycisk Nawiguj obok wyznaczania trasy
 - Przeniesiono istniejący przycisk startu GPS obok „Wyznacz trasę” i skrócono etykietę do „Nawiguj”.
 - Przycisk pozostaje ukryty do chwili poprawnego wyznaczenia trasy; nadal korzysta z istniejącego handlera `startNavigation` i kontroli widoczności.
