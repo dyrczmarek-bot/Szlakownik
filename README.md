@@ -16,7 +16,7 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.74**.
+Aktualna wersja: **0.75**.
 
 ### Działające elementy prototypu
 
@@ -27,7 +27,7 @@ Aktualna wersja: **0.74**.
 - Punkty pośrednie i alternatywne warianty tras A–B, jeżeli usługa je zwraca.
 - Rysowanie własnych tras, import i eksport GPX.
 - Lokalna biblioteka tras GPX i własnych zapisów na urządzeniu.
-- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie. W poziomym układzie mapy nakładki są mniejsze i ustawione przy krawędziach, aby nie zasłaniać centrum mapy.
+- Nawigacja GPS, komunikaty głosowe i wizualne, tryb pełnoekranowy, blokada wygaszania ekranu oraz swobodne przeglądanie mapy. Postęp jest dopasowywany do lokalnego odcinka trasy z ograniczeniem skoku między odczytami GPS; zapowiedzi głosowe mają wcześniejsze progi i nie przerywają zwykłego komunikatu przy każdym kolejnym etapie. W wersji 0.75 układ poziomy dodatkowo zmniejsza kartę manewru i pasek GPS, ukrywa stały komunikat o pozytywnej blokadzie ekranu oraz pozostawia pogodę przy prawej krawędzi.
 - Pogoda oparta na Open-Meteo.
 - Panel atrakcji: domyślny promień 50 km od GPS, zasięgi 10/25/50/100 km lub „Cała Polska — wszystkie atrakcje”, filtr kategorii i wyszukiwanie nazw/opisów. W trybie całej Polski katalog można przeglądać także bez GPS; wybór miejsca centruje mapę na danej atrakcji, a mapa pokazuje tylko wybraną pinezkę. Katalog zawiera 80 redakcyjnie wybranych atrakcji (po 5 z każdego województwa) oraz dotychczasowe miejsca pilotażowe. Statyczny plik jest buforowany przez Service Workera; panel nie wykonuje zapytań do Overpass. Tryb atrakcji dzieli ekran na górną mapę i dolną kartę wybranego miejsca.
 - Ogólnopolski katalog podstawowy znajduje się w `data/attractions-poland.json`: 80 wybranych miejsc z 16 województw, po pięć na region. Plik jest dołączony do Service Workera i pobierany z tego samego hosta co aplikacja; katalog nie odpytuje Overpass podczas korzystania z panelu. Sześć atrakcji Gór Sowich pozostaje jako zestaw pilotażowy. Wszystkie 80 rekordów ma status `verified-source` i zawiera opis wskazywanego punktu, źródło współrzędnych oraz link do tego źródła. Nie pozostały wpisy `approximate`. Każdy potwierdzony rekord zawiera opis punktu i link do źródła współrzędnych.
@@ -60,6 +60,14 @@ Aktualna wersja: **0.74**.
 - **GDDKiA — mapa utrudnień**: https://kpd.gddkia.gov.pl/index.php/pl/mapa-utrudnien/
 - **Geoportal GUGiK — WMS „Utrudnienia drogowe GDDKiA”**: https://mapy.geoportal.gov.pl/wss/service/utrudnienia
 - **Open-Meteo** — prognoza pogody: https://open-meteo.com/
+
+### Informacje o wersji 0.75
+
+- Dalsze zmniejszenie nakładek w poziomym układzie telefonu/tabletu: karta manewru ma maksymalnie 310 px i jest przypięta 8 px od dolnej krawędzi, z mniejszą ikoną, tekstem i odstępami.
+- Pasek statusu GPS jest ograniczony do maksymalnie 420 px i 44% szerokości ekranu; przycisk zakończenia nawigacji ma mniejsze wymiary.
+- Stały komunikat o pozytywnej blokadzie ekranu jest ukryty w poziomie, aby nie zajmował kolejnego fragmentu mapy. Ostrzeżenie o nieaktywnej blokadzie nadal pozostaje widoczne.
+- Wskaźnik manewru nie wyświetla w poziomie dodatkowej nazwy ulicy pod treścią polecenia. Pogoda pozostaje po prawej, pod górnym paskiem, a przycisk wyśrodkowania przy dolnej prawej krawędzi.
+- Zmiany dotyczą wyłącznie orientacji poziomej. Widok pionowy oraz mechanizm automatycznego przeliczania samochodowego z wersji 0.74 pozostają bez zmian.
 
 ### Informacje o wersji 0.74
 

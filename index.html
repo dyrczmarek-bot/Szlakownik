@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.74</title>
+<title>Szlakownik — wersja 0.75</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -317,74 +317,81 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 
 
 
-/* Układ poziomy: kontrolki nie zasłaniają środka mapy. */
+/* Układ poziomy: podpowiedzi zajmują minimalny obszar mapy. */
 @media (orientation:landscape) and (max-height:700px){
  #mapPanel.navigation-active-panel>#navigationOverlay{
-  top:max(8px,env(safe-area-inset-top));
+  top:max(6px,env(safe-area-inset-top));
   left:max(8px,env(safe-area-inset-left));
   right:max(8px,env(safe-area-inset-right));
-  gap:8px;
+  gap:7px;
   align-items:flex-start;
  }
  #navigationOverlayStatus{
-  flex:0 1 min(60vw,640px);
-  max-width:min(60vw,640px);
-  padding:8px 10px;
-  font-size:12px;
-  line-height:1.25;
+  flex:0 1 min(44vw,420px);
+  max-width:min(44vw,420px);
+  padding:6px 8px;
+  font-size:11px;
+  line-height:1.2;
  }
  #exitFullscreenNavigation{
   flex:0 0 auto;
-  padding:8px 11px;
-  font-size:13px;
+  padding:7px 9px;
+  font-size:12px;
   white-space:nowrap;
  }
  #mapPanel.navigation-active-panel>#navigationManeuverCard{
-  left:max(10px,env(safe-area-inset-left));
+  left:max(8px,env(safe-area-inset-left));
   right:auto;
-  bottom:max(10px,env(safe-area-inset-bottom));
-  width:min(420px,46vw);
-  max-width:46vw;
+  bottom:8px!important;
+  width:min(310px,34vw);
+  max-width:34vw;
   margin:0;
-  padding:8px 10px;
-  gap:8px;
+  padding:7px 8px;
+  gap:7px;
+  border-left-width:4px;
+  border-radius:12px;
  }
- .navigation-maneuver-symbol{width:48px;height:48px;flex:0 0 48px}
- .navigation-maneuver-arrow{font-size:38px}
- .navigation-maneuver-symbol svg{width:44px;height:44px}
- #navigationManeuverDistance{font-size:19px}
- #navigationManeuverText{font-size:13px}
- #navigationManeuverStreet{font-size:10px}
- #mapPanel.navigation-active-panel>#navigationWakeIndicator{
-  top:max(66px,calc(env(safe-area-inset-top) + 58px));
-  left:max(10px,env(safe-area-inset-left));
+ .navigation-maneuver-symbol{width:36px;height:36px;flex:0 0 36px;border-radius:9px}
+ .navigation-maneuver-arrow{font-size:30px}
+ .navigation-maneuver-symbol svg{width:34px;height:34px}
+ .navigation-maneuver-label{font-size:8px;letter-spacing:.7px}
+ #navigationManeuverDistance{font-size:17px}
+ #navigationManeuverText{font-size:12px;line-height:1.2}
+ #navigationManeuverStreet{display:none}
+ /* Informacja o blokadzie ekranu jest stała — w poziomie chowamy tylko stan pozytywny. */
+ #mapPanel.navigation-active-panel>#navigationWakeIndicator:not(.is-warning){display:none!important}
+ #mapPanel.navigation-active-panel>#navigationWakeIndicator.is-warning{
+  top:max(54px,calc(env(safe-area-inset-top) + 46px));
+  left:max(8px,env(safe-area-inset-left));
   right:auto;
-  max-width:min(420px,48vw);
-  padding:5px 8px;
-  font-size:10px;
+  max-width:min(270px,32vw);
+  padding:4px 7px;
+  font-size:9px;
+  line-height:1.15;
  }
  body.navigation-fullscreen #mapPanel>.weather-widget{
-  top:max(66px,calc(env(safe-area-inset-top) + 58px));
+  top:max(58px,calc(env(safe-area-inset-top) + 50px));
   right:max(12px,env(safe-area-inset-right));
-  width:min(220px,28vw);
+  width:min(190px,24vw);
  }
  #mapPanel.navigation-active-panel>#navigationRecenter{
-  right:max(12px,env(safe-area-inset-right));
-  bottom:max(10px,env(safe-area-inset-bottom));
-  padding:10px 14px;
-  font-size:14px;
+  right:max(10px,env(safe-area-inset-right));
+  bottom:8px!important;
+  padding:8px 11px;
+  font-size:12px;
  }
 }
 @media (orientation:landscape) and (max-height:420px){
- #navigationOverlayStatus{flex-basis:min(54vw,500px);max-width:min(54vw,500px);font-size:11px;padding:6px 8px}
- #exitFullscreenNavigation{font-size:12px;padding:6px 8px}
- #mapPanel.navigation-active-panel>#navigationManeuverCard{width:min(350px,40vw);max-width:40vw;bottom:max(6px,env(safe-area-inset-bottom))}
- .navigation-maneuver-symbol{width:40px;height:40px;flex-basis:40px}
- .navigation-maneuver-arrow{font-size:32px}
- .navigation-maneuver-symbol svg{width:38px;height:38px}
- #navigationManeuverDistance{font-size:17px}
- #navigationManeuverText{font-size:12px}
- #mapPanel.navigation-active-panel>#navigationWakeIndicator{top:max(56px,calc(env(safe-area-inset-top) + 48px));font-size:9px}
+ #navigationOverlayStatus{flex-basis:min(42vw,340px);max-width:min(42vw,340px);font-size:10px;padding:5px 7px}
+ #exitFullscreenNavigation{font-size:11px;padding:5px 7px}
+ #mapPanel.navigation-active-panel>#navigationManeuverCard{width:min(270px,32vw);max-width:32vw;padding:5px 6px;bottom:6px!important}
+ .navigation-maneuver-symbol{width:30px;height:30px;flex-basis:30px}
+ .navigation-maneuver-arrow{font-size:25px}
+ .navigation-maneuver-symbol svg{width:28px;height:28px}
+ #navigationManeuverDistance{font-size:15px}
+ #navigationManeuverText{font-size:10px}
+ #mapPanel.navigation-active-panel>#navigationWakeIndicator.is-warning{top:max(44px,calc(env(safe-area-inset-top) + 36px));font-size:8px}
+ body.navigation-fullscreen #mapPanel>.weather-widget{width:min(160px,22vw)}
 }
 
 #mapPanel{position:relative}
@@ -573,7 +580,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <div class="row"><button id="closeInstallDialog" class="primary" type="button">Rozumiem</button></div>
  </div>
 </dialog>
-<footer>Szlakownik 0.74 • automatyczne przeliczanie tras samochodowych i układ poziomy</footer>
+<footer>Szlakownik 0.75 • bardziej kompaktowa nawigacja pozioma</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -3622,7 +3629,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=074',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=075',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
