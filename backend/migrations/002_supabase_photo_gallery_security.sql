@@ -20,15 +20,20 @@ BEGIN
     RAISE EXCEPTION 'Run backend/migrations/001_photo_gallery.sql before migration 002.';
   END IF;
 END;
-$$;
+$;
+
+-- Keep all SECURITY DEFINER routines in a schema that must never be exposed through the Data API.
+CREATE SCHEMA IF NOT EXISTS photo_gallery_private;
+REVOKE ALL ON SCHEMA photo_gallery_private FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA photo_gallery_private TO anon, authenticated;
 
 -- Map Supabase Auth identities to Szlakownik's vendor-neutral app_users.
-CREATE OR REPLACE FUNCTION photo_gallery.current_app_user_id()
+CREATE OR REPLACE FUNCTION photo_gallery_private.current_app_user_id()
 RETURNS uuid
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
   SELECT ui.app_user_id
   FROM photo_gallery.user_identities AS ui
@@ -39,14 +44,14 @@ AS $$
   LIMIT 1;
 $$;
 
-REVOKE ALL ON FUNCTION photo_gallery.current_app_user_id() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION photo_gallery.current_app_user_id() TO anon, authenticated;
+REVOKE ALL ON FUNCTION photo_gallery_private.current_app_user_id() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.current_app_user_id() TO anon, authenticated;
 
-CREATE OR REPLACE FUNCTION photo_gallery.provision_supabase_user()
+CREATE OR REPLACE FUNCTION photo_gallery_private.provision_supabase_user()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 DECLARE
   v_app_user_id uuid;
@@ -84,13 +89,13 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION photo_gallery.provision_supabase_user() FROM PUBLIC;
+REVOKE ALL ON FUNCTION photo_gallery_private.provision_supabase_user() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS szlakownik_photo_gallery_auth_user_created ON auth.users;
 CREATE TRIGGER szlakownik_photo_gallery_auth_user_created
 AFTER INSERT ON auth.users
 FOR EACH ROW
-EXECUTE FUNCTION photo_gallery.provision_supabase_user();
+EXECUTE FUNCTION photo_gallery_private.provision_supabase_user();
 
 -- Backfill existing Supabase Auth users without changing existing app_users.
 DO $$
@@ -138,7 +143,7 @@ $$;
 CREATE OR REPLACE FUNCTION photo_gallery.touch_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = pg_catalog
+SET search_path = ''
 AS $$
 BEGIN
   NEW.updated_at := now();
@@ -162,12 +167,12 @@ FOR EACH ROW EXECUTE FUNCTION photo_gallery.touch_updated_at();
 CREATE OR REPLACE FUNCTION photo_gallery.prepare_photo_insert()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 DECLARE
   v_app_user_id uuid;
 BEGIN
-  v_app_user_id := photo_gallery.current_app_user_id();
+  v_app_user_id := photo_gallery_private.current_app_user_id();
   IF v_app_user_id IS NULL THEN
     RAISE EXCEPTION 'An active Szlakownik account is required to create a photo.';
   END IF;
@@ -200,12 +205,12 @@ FOR EACH ROW EXECUTE FUNCTION photo_gallery.prepare_photo_insert();
 CREATE OR REPLACE FUNCTION photo_gallery.prepare_report_insert()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 DECLARE
   v_app_user_id uuid;
 BEGIN
-  v_app_user_id := photo_gallery.current_app_user_id();
+  v_app_user_id := photo_gallery_private.current_app_user_id();
   IF v_app_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign-in is required to report a photo.';
   END IF;
@@ -226,11 +231,11 @@ BEFORE INSERT ON photo_gallery.photo_reports
 FOR EACH ROW EXECUTE FUNCTION photo_gallery.prepare_report_insert();
 
 -- Retaking an asset after a rejected panorama review reopens author review.
-CREATE OR REPLACE FUNCTION photo_gallery.reopen_panorama_review_after_asset_insert()
+CREATE OR REPLACE FUNCTION photo_gallery_private.reopen_panorama_review_after_asset_insert()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 BEGIN
   UPDATE photo_gallery.photos
@@ -243,20 +248,20 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION photo_gallery.reopen_panorama_review_after_asset_insert() FROM PUBLIC;
+REVOKE ALL ON FUNCTION photo_gallery_private.reopen_panorama_review_after_asset_insert() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS photo_assets_reopen_panorama_review ON photo_gallery.photo_assets;
 CREATE TRIGGER photo_assets_reopen_panorama_review
 AFTER INSERT ON photo_gallery.photo_assets
-FOR EACH ROW EXECUTE FUNCTION photo_gallery.reopen_panorama_review_after_asset_insert();
+FOR EACH ROW EXECUTE FUNCTION photo_gallery_private.reopen_panorama_review_after_asset_insert();
 
 -- Helpers used by Supabase Storage RLS. They expose only a boolean result.
-CREATE OR REPLACE FUNCTION photo_gallery.can_read_storage_key(p_storage_key text)
+CREATE OR REPLACE FUNCTION photo_gallery_private.can_read_storage_key(p_storage_key text)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
   SELECT EXISTS (
     SELECT 1
@@ -264,7 +269,7 @@ AS $$
     JOIN photo_gallery.photos AS p ON p.id = pa.photo_id
     WHERE pa.storage_key = p_storage_key
       AND (
-        p.owner_user_id = photo_gallery.current_app_user_id()
+        p.owner_user_id = photo_gallery_private.current_app_user_id()
         OR (
           p.publication_status = 'published'
           AND pa.asset_role <> 'source'
@@ -273,30 +278,30 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION photo_gallery.can_write_storage_key(p_storage_key text)
+CREATE OR REPLACE FUNCTION photo_gallery_private.can_write_storage_key(p_storage_key text)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
   SELECT EXISTS (
     SELECT 1
     FROM photo_gallery.photo_assets AS pa
     JOIN photo_gallery.photos AS p ON p.id = pa.photo_id
     WHERE pa.storage_key = p_storage_key
-      AND p.owner_user_id = photo_gallery.current_app_user_id()
+      AND p.owner_user_id = photo_gallery_private.current_app_user_id()
       AND p.publication_status = 'draft'
   );
 $$;
 
-REVOKE ALL ON FUNCTION photo_gallery.can_read_storage_key(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION photo_gallery.can_write_storage_key(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION photo_gallery.can_read_storage_key(text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION photo_gallery.can_write_storage_key(text) TO authenticated;
+REVOKE ALL ON FUNCTION photo_gallery_private.can_read_storage_key(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION photo_gallery_private.can_write_storage_key(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.can_read_storage_key(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.can_write_storage_key(text) TO authenticated;
 
 -- Author review is recorded as a database event, not as a freely editable status field.
-CREATE OR REPLACE FUNCTION photo_gallery.review_own_panorama(
+CREATE OR REPLACE FUNCTION photo_gallery_private.review_own_panorama(
   p_photo_id uuid,
   p_outcome text,
   p_note text DEFAULT NULL,
@@ -305,7 +310,7 @@ CREATE OR REPLACE FUNCTION photo_gallery.review_own_panorama(
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 DECLARE
   v_app_user_id uuid;
@@ -316,7 +321,7 @@ DECLARE
   v_decision text;
   v_last_recapture_at timestamptz;
 BEGIN
-  v_app_user_id := photo_gallery.current_app_user_id();
+  v_app_user_id := photo_gallery_private.current_app_user_id();
   IF v_app_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign-in is required to review a panorama.';
   END IF;
@@ -452,17 +457,17 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION photo_gallery.publish_own_photo(p_photo_id uuid)
+CREATE OR REPLACE FUNCTION photo_gallery_private.publish_own_photo(p_photo_id uuid)
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 DECLARE
   v_app_user_id uuid;
   v_photo photo_gallery.photos%ROWTYPE;
 BEGIN
-  v_app_user_id := photo_gallery.current_app_user_id();
+  v_app_user_id := photo_gallery_private.current_app_user_id();
   IF v_app_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign-in is required to publish a photo.';
   END IF;
@@ -545,17 +550,17 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION photo_gallery.delete_own_photo(p_photo_id uuid)
+CREATE OR REPLACE FUNCTION photo_gallery_private.delete_own_photo(p_photo_id uuid)
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery
+SET search_path = ''
 AS $$
 DECLARE
   v_app_user_id uuid;
   v_owner_user_id uuid;
 BEGIN
-  v_app_user_id := photo_gallery.current_app_user_id();
+  v_app_user_id := photo_gallery_private.current_app_user_id();
   IF v_app_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign-in is required to delete a photo.';
   END IF;
@@ -579,12 +584,12 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION photo_gallery.review_own_panorama(uuid, text, text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION photo_gallery.publish_own_photo(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION photo_gallery.delete_own_photo(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION photo_gallery.review_own_panorama(uuid, text, text, jsonb) TO authenticated;
-GRANT EXECUTE ON FUNCTION photo_gallery.publish_own_photo(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION photo_gallery.delete_own_photo(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION photo_gallery_private.review_own_panorama(uuid, text, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION photo_gallery_private.publish_own_photo(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION photo_gallery_private.delete_own_photo(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.review_own_panorama(uuid, text, text, jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.publish_own_photo(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.delete_own_photo(uuid) TO authenticated;
 
 -- Enable row-level security on every gallery table.
 ALTER TABLE photo_gallery.app_users ENABLE ROW LEVEL SECURITY;
@@ -629,14 +634,14 @@ DROP POLICY IF EXISTS app_users_select_self ON photo_gallery.app_users;
 CREATE POLICY app_users_select_self
 ON photo_gallery.app_users
 FOR SELECT TO authenticated
-USING (id = photo_gallery.current_app_user_id());
+USING (id = photo_gallery_private.current_app_user_id());
 
 DROP POLICY IF EXISTS app_users_update_self ON photo_gallery.app_users;
 CREATE POLICY app_users_update_self
 ON photo_gallery.app_users
 FOR UPDATE TO authenticated
-USING (id = photo_gallery.current_app_user_id())
-WITH CHECK (id = photo_gallery.current_app_user_id());
+USING (id = photo_gallery_private.current_app_user_id())
+WITH CHECK (id = photo_gallery_private.current_app_user_id());
 
 -- No direct API access to the identity mapping table; the SECURITY DEFINER helper owns that lookup.
 -- There are deliberately no policies for user_identities.
@@ -653,7 +658,7 @@ ON photo_gallery.photos
 FOR SELECT TO authenticated
 USING (
   publication_status = 'published'
-  OR owner_user_id = photo_gallery.current_app_user_id()
+  OR owner_user_id = photo_gallery_private.current_app_user_id()
 );
 
 DROP POLICY IF EXISTS photos_insert_own_draft ON photo_gallery.photos;
@@ -661,7 +666,7 @@ CREATE POLICY photos_insert_own_draft
 ON photo_gallery.photos
 FOR INSERT TO authenticated
 WITH CHECK (
-  owner_user_id = photo_gallery.current_app_user_id()
+  owner_user_id = photo_gallery_private.current_app_user_id()
   AND publication_status = 'draft'
   AND published_at IS NULL
   AND deleted_at IS NULL
@@ -677,11 +682,11 @@ CREATE POLICY photos_update_own_draft_caption
 ON photo_gallery.photos
 FOR UPDATE TO authenticated
 USING (
-  owner_user_id = photo_gallery.current_app_user_id()
+  owner_user_id = photo_gallery_private.current_app_user_id()
   AND publication_status = 'draft'
 )
 WITH CHECK (
-  owner_user_id = photo_gallery.current_app_user_id()
+  owner_user_id = photo_gallery_private.current_app_user_id()
   AND publication_status = 'draft'
 );
 
@@ -707,7 +712,7 @@ USING (
     SELECT 1 FROM photo_gallery.photos AS p
     WHERE p.id = photo_assets.photo_id
       AND (
-        p.owner_user_id = photo_gallery.current_app_user_id()
+        p.owner_user_id = photo_gallery_private.current_app_user_id()
         OR (
           p.publication_status = 'published'
           AND photo_assets.asset_role <> 'source'
@@ -724,7 +729,7 @@ WITH CHECK (
   EXISTS (
     SELECT 1 FROM photo_gallery.photos AS p
     WHERE p.id = photo_assets.photo_id
-      AND p.owner_user_id = photo_gallery.current_app_user_id()
+      AND p.owner_user_id = photo_gallery_private.current_app_user_id()
       AND p.publication_status = 'draft'
   )
 );
@@ -737,7 +742,7 @@ USING (
   EXISTS (
     SELECT 1 FROM photo_gallery.photos AS p
     WHERE p.id = photo_assets.photo_id
-      AND p.owner_user_id = photo_gallery.current_app_user_id()
+      AND p.owner_user_id = photo_gallery_private.current_app_user_id()
       AND p.publication_status = 'draft'
   )
 );
@@ -746,7 +751,7 @@ DROP POLICY IF EXISTS photo_quality_reviews_read_own ON photo_gallery.photo_qual
 CREATE POLICY photo_quality_reviews_read_own
 ON photo_gallery.photo_quality_reviews
 FOR SELECT TO authenticated
-USING (author_user_id = photo_gallery.current_app_user_id());
+USING (author_user_id = photo_gallery_private.current_app_user_id());
 
 DROP POLICY IF EXISTS photo_quality_review_items_read_own ON photo_gallery.photo_quality_review_items;
 CREATE POLICY photo_quality_review_items_read_own
@@ -757,7 +762,7 @@ USING (
     SELECT 1
     FROM photo_gallery.photo_quality_reviews AS qr
     WHERE qr.id = photo_quality_review_items.review_id
-      AND qr.author_user_id = photo_gallery.current_app_user_id()
+      AND qr.author_user_id = photo_gallery_private.current_app_user_id()
   )
 );
 
@@ -765,14 +770,14 @@ DROP POLICY IF EXISTS photo_reports_read_own ON photo_gallery.photo_reports;
 CREATE POLICY photo_reports_read_own
 ON photo_gallery.photo_reports
 FOR SELECT TO authenticated
-USING (reporter_user_id = photo_gallery.current_app_user_id());
+USING (reporter_user_id = photo_gallery_private.current_app_user_id());
 
 DROP POLICY IF EXISTS photo_reports_insert_own ON photo_gallery.photo_reports;
 CREATE POLICY photo_reports_insert_own
 ON photo_gallery.photo_reports
 FOR INSERT TO authenticated
 WITH CHECK (
-  reporter_user_id = photo_gallery.current_app_user_id()
+  reporter_user_id = photo_gallery_private.current_app_user_id()
   AND report_status = 'open'
   AND reviewed_by_user_id IS NULL
   AND reviewed_at IS NULL
@@ -824,7 +829,7 @@ ON storage.objects AS RESTRICTIVE
 FOR SELECT TO public
 USING (
   bucket_id <> 'szlakownik-photo-gallery'
-  OR photo_gallery.can_read_storage_key(name)
+  OR photo_gallery_private.can_read_storage_key(name)
 );
 
 DROP POLICY IF EXISTS szlakownik_gallery_select ON storage.objects;
@@ -833,7 +838,7 @@ ON storage.objects
 FOR SELECT TO anon, authenticated
 USING (
   bucket_id = 'szlakownik-photo-gallery'
-  AND photo_gallery.can_read_storage_key(name)
+  AND photo_gallery_private.can_read_storage_key(name)
 );
 
 DROP POLICY IF EXISTS szlakownik_gallery_insert_guard ON storage.objects;
@@ -842,7 +847,7 @@ ON storage.objects AS RESTRICTIVE
 FOR INSERT TO public
 WITH CHECK (
   bucket_id <> 'szlakownik-photo-gallery'
-  OR photo_gallery.can_write_storage_key(name)
+  OR photo_gallery_private.can_write_storage_key(name)
 );
 
 DROP POLICY IF EXISTS szlakownik_gallery_insert ON storage.objects;
@@ -851,7 +856,7 @@ ON storage.objects
 FOR INSERT TO authenticated
 WITH CHECK (
   bucket_id = 'szlakownik-photo-gallery'
-  AND photo_gallery.can_write_storage_key(name)
+  AND photo_gallery_private.can_write_storage_key(name)
 );
 
 DROP POLICY IF EXISTS szlakownik_gallery_update_guard ON storage.objects;
@@ -867,7 +872,7 @@ ON storage.objects AS RESTRICTIVE
 FOR DELETE TO public
 USING (
   bucket_id <> 'szlakownik-photo-gallery'
-  OR photo_gallery.can_write_storage_key(name)
+  OR photo_gallery_private.can_write_storage_key(name)
 );
 
 DROP POLICY IF EXISTS szlakownik_gallery_delete ON storage.objects;
@@ -876,14 +881,14 @@ ON storage.objects
 FOR DELETE TO authenticated
 USING (
   bucket_id = 'szlakownik-photo-gallery'
-  AND photo_gallery.can_write_storage_key(name)
+  AND photo_gallery_private.can_write_storage_key(name)
 );
 
-COMMENT ON FUNCTION photo_gallery.current_app_user_id() IS
+COMMENT ON FUNCTION photo_gallery_private.current_app_user_id() IS
   'Maps auth.uid() to the internal Szlakownik user ID; returns NULL for anonymous or inactive accounts.';
-COMMENT ON FUNCTION photo_gallery.review_own_panorama(uuid, text, text, jsonb) IS
+COMMENT ON FUNCTION photo_gallery_private.review_own_panorama(uuid, text, text, jsonb) IS
   'Records explicit author acceptance or selected retakes; panorama publication remains blocked until accepted.';
-COMMENT ON FUNCTION photo_gallery.publish_own_photo(uuid) IS
+COMMENT ON FUNCTION photo_gallery_private.publish_own_photo(uuid) IS
   'Publishes only the current user own photo after required database records and Storage objects exist.';
 COMMENT ON TABLE photo_gallery.user_identities IS
   'Private identity mapping; direct anon/authenticated table access is intentionally revoked.';
