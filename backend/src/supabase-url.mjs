@@ -22,7 +22,7 @@ export function normalizeSupabaseProjectUrl(value) {
     throw new Error('SUPABASE_URL must not contain credentials, query parameters, or a fragment.');
   }
 
-  const path = url.pathname.replace(/\\/+$/, '');
+  const path = url.pathname.replace(/\/+$/, '');
   if (path === '/rest/v1') {
     // Accept the Dashboard's Data API URL and reduce it to the project root.
     return url.origin;
