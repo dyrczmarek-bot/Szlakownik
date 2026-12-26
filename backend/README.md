@@ -52,6 +52,18 @@ Health check: `GET /health`. Private operator diagnostics: open `/operator-check
 
 All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`, except the one-time upload URL returned by an authenticated upload-intent request. Upload URLs are random, single-use, expire after 10 minutes and accept only JPEG, PNG or WebP up to 50 MB. Uploaded originals remain in the private bucket.
 
+## Private draft gallery (v0.86)
+
+Open `/operator-gallery` on the Render service and enter the operator token. The page lists up to 100 ordinary and panorama draft records owned by the configured operator. It does not show exact GPS coordinates, source files, storage keys, or publish controls.
+
+For ordinary drafts with processed derivatives, thumbnails load through authenticated `GET /v1/photos/{photoId}/private-preview/thumbnail` requests. The operator can request the display-size WebP through the authenticated display endpoint. Images are delivered with `Cache-Control: private, no-store` and held in Blob URLs only for the current page session. The page clears the token and revokes Blob URLs when disconnected or when the page is left.
+
+The authenticated `GET /v1/operator/drafts` endpoint returns only the operator's draft metadata and readiness flags; it never returns coordinates or object paths.
+
+The page also offers a source metadata check. The authenticated `GET /v1/photos/{photoId}/source-metadata-check` endpoint reads the private original on the server and reports whether EXIF, GPS coordinates, IPTC, XMP and ICC data are present. It never returns GPS values. The original itself is not served to the browser. This check is diagnostic only; the original remains private and may contain GPS metadata.
+
+This is still a single-operator private test gallery, not multi-user access or a public gallery. There are no publication, delete, report, or moderation controls in this version.
+
 ## Private operator preview (v0.85)
 
 Open `/operator-preview` on the Render service to verify and view one processed draft. Enter the photo UUID and the operator token locally. The token is sent only in the HTTPS Authorization header, cleared from the form immediately, and is not stored.
