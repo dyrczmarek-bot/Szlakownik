@@ -56,14 +56,13 @@ All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`,
 
 Open `/operator-preview` on the Render service to verify and view one processed draft. Enter the photo UUID and the operator token locally. The token is sent only in the HTTPS Authorization header, cleared from the form immediately, and is not stored.
 
-The authenticated `GET /v1/photos/{photoId}/private-preview` endpoint:
-- accepts only an ordinary draft belonging to the configured operator;
-- never returns or signs the original source object;
-- downloads the stored display and thumbnail objects from the private bucket;
-- verifies their actual WebP format, dimensions, byte size, SHA-256, and absence of EXIF/IPTC/XMP/ICC metadata;
-- returns signed preview links valid for 180 seconds only after every check passes.
+The authenticated endpoints:
+- `GET /v1/photos/{photoId}/private-preview` checks an ordinary draft belonging to the configured operator. It downloads both stored WebP variants and verifies actual format, dimensions, byte size, SHA-256, and absence of EXIF/IPTC/XMP/ICC metadata.
+- `GET /v1/photos/{photoId}/private-preview/display` and `/thumbnail` deliver only the corresponding verified WebP bytes after a separate operator-token check.
 
-The operator page displays only those two derived variants. It does not publish photos, change bucket visibility, create public URLs, or create Storage access policies. Treat signed preview links as temporary bearer links and do not share them. The original source remains private and may still contain EXIF/GPS metadata.
+The image endpoints return `Cache-Control: private, no-store`, and the derivatives are uploaded with zero cache age. The page fetches images with the operator Authorization header and displays them through in-memory Blob URLs. It creates no signed or shareable Storage URL and never returns or signs the original source object.
+
+The preview does not publish photos, change bucket visibility, create public URLs, or create Storage access policies. The original source remains private and may still contain EXIF/GPS metadata.
 
 ## Ordinary photo processing (v0.84 backend test)
 
