@@ -858,6 +858,113 @@ async function handle(req, res) {
     return json(res, ok ? 200 : 503, { ok, checks });
   }
 
+  if (req.method === 'GET' && path === '/v1/operator/drafts') {
+    const { data: photos, error: photosError } = await db.from('photos')
+      .select('id,photo_type,publication_status,quality_review_status,caption,gps_accuracy_m,capture_mode,created_at,captured_at,route_name_snapshot')
+      .eq('owner_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('publication_status', 'draft')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (photosError) throw photosError;
+
+    const photoIds = (photos || []).map(photo => photo.id);
+    let assets = [];
+    if (photoIds.length) {
+      const { data, error } = await db.from('photo_assets')
+        .select('photo_id,asset_role,mime_type,width_px,height_px,byte_size')
+        .in('photo_id', photoIds)
+        .in('asset_role', ['display', 'thumbnail']);
+      if (error) throw error;
+      assets = data || [];
+    }
+
+    const assetsByPhoto = new Map();
+    for (const asset of assets) {
+      if (!assetsByPhoto.has(asset.photo_id)) assetsByPhoto.set(asset.photo_id, new Set());
+      assetsByPhoto.get(asset.photo_id).add(asset.asset_role);
+    }
+
+    return json(res, 200, {
+      items: (photos || []).map(photo => {
+        const roles = assetsByPhoto.get(photo.id) || new Set();
+        return {
+          id: photo.id,
+          photo_type: photo.photo_type,
+          publication_status: photo.publication_status,
+          quality_review_status: photo.quality_review_status,
+          caption: photo.caption,
+          gps_accuracy_m: photo.gps_accuracy_m,
+          capture_mode: photo.capture_mode,
+          created_at: photo.created_at,
+          captured_at: photo.captured_at,
+          route_name_snapshot: photo.route_name_snapshot,
+          display_ready: roles.has('display'),
+          thumbnail_ready: roles.has('thumbnail')
+        };
+      }),
+      limit: 100
+    });
+  }
+
+  const sourceMetadataMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/source-metadata-check$/i);
+  if (req.method === 'GET' && sourceMetadataMatch) {
+    const photoId = sourceMetadataMatch[1];
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,photo_type,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Source metadata can only be checked for a private draft.' });
+    }
+
+    const { data: source, error: sourceError } = await db.from('photo_assets')
+      .select('id,photo_id,asset_role,storage_key,mime_type,byte_size')
+      .eq('photo_id', photoId)
+      .eq('asset_role', 'source')
+      .maybeSingle();
+    if (sourceError) throw sourceError;
+    if (!source || typeof source.storage_key !== 'string' ||
+        !source.storage_key.startsWith('source/' + photoId + '/')) {
+      return json(res, 404, { error: 'Private source image not found.' });
+    }
+
+    const { data: blob, error: downloadError } = await supabase.storage
+      .from(PHOTO_GALLERY_BUCKET)
+      .download(source.storage_key);
+    if (downloadError) throw downloadError;
+    if (!blob || typeof blob.arrayBuffer !== 'function') {
+      throw Object.assign(new Error('Could not read the private source image.'), { status: 500 });
+    }
+    const bytes = Buffer.from(await blob.arrayBuffer());
+    if (bytes.length !== Number(source.byte_size)) {
+      throw Object.assign(new Error('Source image size does not match its database record.'), { status: 422 });
+    }
+
+    const inspected = await inspectSourceMetadata(bytes, source.mime_type);
+    return json(res, 200, {
+      photo_id: photoId,
+      source: {
+        mime_type: inspected.mimeType,
+        byte_size: inspected.byteSize,
+        width_px: inspected.width,
+        height_px: inspected.height
+      },
+      metadata: {
+        exif_present: inspected.exifPresent,
+        gps_parse_succeeded: inspected.gpsParseSucceeded,
+        gps_coordinates_present: inspected.gpsCoordinatesPresent,
+        iptc_present: inspected.iptcPresent,
+        xmp_present: inspected.xmpPresent,
+        icc_present: inspected.iccPresent
+      },
+      privacy: 'GPS coordinates are not returned by this diagnostic endpoint.'
+    });
+  }
+
   const privatePreviewAssetMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/private-preview\/(display|thumbnail)$/i);
   if (req.method === 'GET' && privatePreviewAssetMatch) {
     const photoId = privatePreviewAssetMatch[1];
