@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.81</title>
+<title>Szlakownik — wersja 0.83</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -450,6 +450,14 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 .trail-photo-status{min-height:18px;margin:9px 0 2px;color:#58665c;font-size:12px;line-height:1.4}
 .trail-photo-status[data-state="error"]{color:#842f1e}
 .trail-photo-status[data-state="success"]{color:#245b36}
+.trail-photo-access{margin:12px 0;padding:12px;border:1px solid #dfe6dc;border-radius:12px;background:#f8faf7}
+.trail-photo-access>strong{display:block;color:#244a35;font-size:13px}
+.trail-photo-access>p{margin:5px 0 8px;color:#58665c;font-size:11px;line-height:1.4}
+.trail-photo-access input{display:block;width:100%;min-width:0;margin:6px 0 8px;padding:10px;border:1px solid #cbd4cb;border-radius:9px;background:#fff;color:#1d2923}
+.trail-photo-access-actions{display:flex;flex-wrap:wrap;gap:8px}
+.trail-photo-access-actions button{white-space:normal}
+.trail-photo-access .trail-photo-status{margin-top:8px}
+
 .trail-photo-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:13px}
 .trail-photo-actions button{white-space:normal}
 .trail-photo-drafts{display:grid;gap:8px;margin:12px 0}
@@ -675,6 +683,17 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <section id="trailPhotoStepChoice">
    <h2 id="trailPhotoTitle">Dodaj zdjęcie z trasy</h2>
    <p class="trail-photo-intro">Wybierz rodzaj fotografii. Dodawanie zdjęć jest dostępne podczas aktywnej nawigacji pieszej.</p>
+   <section class="trail-photo-access" aria-label="Połączenie z prywatnym serwerem zdjęć">
+    <strong>Prywatne połączenie z serwerem</strong>
+    <p>Wklej token operatora z Render. Jest używany tylko w tej karcie, przechowywany w pamięci i usuwany po odłączeniu lub zamknięciu strony. Nie zapisujemy go w pamięci telefonu ani w kodzie aplikacji.</p>
+    <label for="trailPhotoOperatorToken">Token operatora</label>
+    <input id="trailPhotoOperatorToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Wklej PHOTO_GALLERY_OPERATOR_TOKEN">
+    <div class="trail-photo-access-actions">
+     <button id="trailPhotoApiConnect" class="primary" type="button">Sprawdź połączenie</button>
+     <button id="trailPhotoApiLock" type="button" hidden>Odłącz</button>
+    </div>
+    <div id="trailPhotoApiStatus" class="trail-photo-status" role="status" aria-live="polite" data-state="info">Serwer nie jest połączony. Zapis lokalny na telefonie działa bez połączenia.</div>
+   </section>
    <button id="trailPhotoChooseStandard" class="trail-photo-choice" type="button">
     <span class="trail-photo-choice-icon" aria-hidden="true">📷</span>
     <span class="trail-photo-choice-copy"><strong>Zwykłe zdjęcie</strong><small>Zrób fotografię aparatem telefonu albo wybierz ją z galerii.</small></span>
@@ -709,11 +728,12 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
     <span>Potwierdzam, że zdjęcie z galerii zostało wykonane w miejscu wskazanym przez bieżącą lokalizację GPS.</span>
    </label>
    <div id="trailPhotoStatus" class="trail-photo-status" role="status" aria-live="polite"></div>
-   <div class="trail-photo-note">Na tym etapie zdjęcie zapisuje się jako prywatny szkic na tym telefonie. Nie jest jeszcze publikowane ani widoczne dla innych użytkowników — wspólna publikacja wymaga serwera zdjęć.</div>
+   <div class="trail-photo-note">„Zapisz tylko na telefonie” przechowuje zdjęcie lokalnie. „Wyślij prywatny szkic na serwer” przesyła oryginał do prywatnego magazynu — zdjęcie nadal nie jest publikowane ani widoczne dla innych użytkowników. Publikacja pozostaje wyłączona do czasu bezpiecznego przetworzenia obrazu.</div>
    <div class="trail-photo-actions">
     <button id="trailPhotoRetake" type="button">Wybierz inne</button>
     <button id="trailPhotoDone" type="button" hidden>Wróć do mapy</button>
-    <button id="trailPhotoSaveDraft" class="primary" type="button">Zapisz szkic</button>
+    <button id="trailPhotoSaveDraft" class="primary" type="button">Zapisz tylko na telefonie</button>
+    <button id="trailPhotoUploadPrivate" class="gold" type="button" disabled>Wyślij prywatny szkic na serwer</button>
    </div>
   </section>
   <section id="trailPhotoStepDrafts" hidden>
@@ -727,7 +747,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.82 • fundament galerii zdjęć</footer>
+<footer>Szlakownik 0.83 • prywatny zapis zdjęć</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -2928,6 +2948,9 @@ function updateNavigationControls(){
 }
 
 const TRAIL_PHOTO_DB_NAME='szlakownik_trail_photos_v1';
+const PHOTO_GALLERY_API_BASE_URL='https://szlakownik.onrender.com';
+let photoGalleryOperatorToken='',photoGalleryClient=null;
+let pendingPhotoServerDraftId='',pendingPhotoServerAssetId='';
 let trailPhotoFile=null,trailPhotoPreviewUrl='',trailPhotoCaptureContext=null,trailPhotoSource='camera';
 function setTrailPhotoStep(step){
  ['Choice','Source','Preview','Drafts'].forEach(name=>{
@@ -3017,6 +3040,7 @@ async function renderTrailPhotoDrafts(){
 function openTrailPhotoDialog(){
  if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='pedestrian'||!lastNavigationLatLng)return;
  setTrailPhotoStep('choice');
+ updatePhotoGalleryUploadButton();
  $('trailPhotoDialog').showModal();
  refreshTrailPhotoDraftCount();
 }
@@ -3050,6 +3074,9 @@ function showTrailPhotoPreview(file){
   setTrailPhotoStep('preview');return;
  }
  if(trailPhotoPreviewUrl)URL.revokeObjectURL(trailPhotoPreviewUrl);
+ pendingPhotoServerDraftId='';pendingPhotoServerAssetId='';
+ const uploadButton=$('trailPhotoUploadPrivate');
+ if(uploadButton){uploadButton.dataset.completed='false';uploadButton.textContent='Wyślij prywatny szkic na serwer';}
  trailPhotoFile=file;trailPhotoPreviewUrl=URL.createObjectURL(file);
  $('trailPhotoPreview').src=trailPhotoPreviewUrl;
  $('trailPhotoMeta').textContent=(file.name||'Zdjęcie')+' • '+formatTrailPhotoSize(file.size)+' • '+(file.type||'typ nierozpoznany');
@@ -3079,6 +3106,8 @@ function releaseTrailPhotoPreview(){
  if(trailPhotoPreviewUrl){URL.revokeObjectURL(trailPhotoPreviewUrl);trailPhotoPreviewUrl='';}
  $('trailPhotoPreview').removeAttribute('src');
  trailPhotoFile=null;trailPhotoCaptureContext=null;
+ const uploadButton=$('trailPhotoUploadPrivate');
+ if(uploadButton)uploadButton.disabled=true;
 }
 $('navigationPhotoButton').addEventListener('click',openTrailPhotoDialog);
 $('trailPhotoChooseStandard').addEventListener('click',()=>setTrailPhotoStep('source'));
@@ -3097,6 +3126,74 @@ $('trailPhotoBackFromDrafts').addEventListener('click',()=>setTrailPhotoStep('ch
 $('trailPhotoClose').addEventListener('click',()=>$('trailPhotoDialog').close());
 $('trailPhotoDone').addEventListener('click',()=>$('trailPhotoDialog').close());
 $('trailPhotoDialog').addEventListener('close',releaseTrailPhotoPreview);
+
+function updatePhotoGalleryUploadButton(){
+ const button=$('trailPhotoUploadPrivate');
+ if(button)button.disabled=!photoGalleryOperatorToken||!trailPhotoFile||!trailPhotoCaptureContext||button.dataset.completed==='true';
+}
+function setPhotoGalleryApiStatus(message,state='info'){
+ const status=$('trailPhotoApiStatus');
+ if(!status)return;
+ status.dataset.state=state;
+ status.textContent=message;
+}
+$('trailPhotoApiConnect').addEventListener('click',async()=>{
+ const input=$('trailPhotoOperatorToken');
+ const connectButton=$('trailPhotoApiConnect');
+ const lockButton=$('trailPhotoApiLock');
+ const token=String(input.value||'').trim();
+ if(token.length<32){
+  setPhotoGalleryApiStatus('Token jest pusty albo za krótki. Sprawdź, czy kopiujesz PHOTO_GALLERY_OPERATOR_TOKEN z Render.','error');
+  return;
+ }
+ connectButton.disabled=true;
+ setPhotoGalleryApiStatus('Sprawdzam połączenie z prywatnym API…','info');
+ try{
+  const response=await fetch(PHOTO_GALLERY_API_BASE_URL+'/v1/operator/status',{
+   method:'GET',
+   headers:{Accept:'application/json',Authorization:'Bearer '+token},
+   cache:'no-store',credentials:'omit',mode:'cors'
+  });
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok||!payload||payload.ok!==true||!payload.checks||Object.values(payload.checks).some(value=>value!==true)){
+   throw new Error(payload&&payload.error?payload.error:'Serwer nie potwierdził wszystkich kontroli. HTTP '+response.status+'.');
+  }
+  const module=await import('./services/photo-gallery-client.mjs');
+  photoGalleryClient=module.createPhotoGalleryClient({
+   baseUrl:PHOTO_GALLERY_API_BASE_URL,
+   getAccessToken:()=>photoGalleryOperatorToken
+  });
+  photoGalleryOperatorToken=token;
+  input.value='';
+  input.hidden=true;
+  connectButton.hidden=true;
+  lockButton.hidden=false;
+  setPhotoGalleryApiStatus('Połączono. Wszystkie kontrole backendu są poprawne. Token pozostaje tylko w pamięci tej karty.','success');
+  updatePhotoGalleryUploadButton();
+ }catch(error){
+  photoGalleryOperatorToken='';
+  photoGalleryClient=null;
+  input.value='';
+  setPhotoGalleryApiStatus((error&&error.message?error.message:'Nie udało się połączyć z serwerem.')+' Sprawdź token lub konfigurację CORS.','error');
+  updatePhotoGalleryUploadButton();
+ }finally{
+  connectButton.disabled=false;
+ }
+});
+$('trailPhotoApiLock').addEventListener('click',()=>{
+ photoGalleryOperatorToken='';
+ photoGalleryClient=null;
+ $('trailPhotoOperatorToken').value='';
+ $('trailPhotoOperatorToken').hidden=false;
+ $('trailPhotoApiConnect').hidden=false;
+ $('trailPhotoApiLock').hidden=true;
+ setPhotoGalleryApiStatus('Odłączono. Token usunięto z pamięci aplikacji.','info');
+ updatePhotoGalleryUploadButton();
+});
+window.addEventListener('pagehide',()=>{
+ photoGalleryOperatorToken='';
+ photoGalleryClient=null;
+});
 $('trailPhotoCameraInput').addEventListener('change',event=>{
  const file=event.target.files&&event.target.files[0];event.target.value='';
  if(file)showTrailPhotoPreview(file);
@@ -3104,6 +3201,73 @@ $('trailPhotoCameraInput').addEventListener('change',event=>{
 $('trailPhotoGalleryInput').addEventListener('change',event=>{
  const file=event.target.files&&event.target.files[0];event.target.value='';
  if(file)showTrailPhotoPreview(file);
+});
+$('trailPhotoUploadPrivate').addEventListener('click',async()=>{
+ if(!photoGalleryClient||!photoGalleryOperatorToken){
+  setPhotoGalleryApiStatus('Najpierw połącz prywatny serwer w poprzednim ekranie.','error');
+  return;
+ }
+ if(!trailPhotoFile||!trailPhotoCaptureContext){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Brakuje zdjęcia lub lokalizacji GPS. Wybierz fotografię ponownie.';
+  return;
+ }
+ if(trailPhotoSource==='gallery'&&!$('trailPhotoGalleryConfirm').checked){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Potwierdź, że zdjęcie z galerii wykonano w miejscu wskazanym przez GPS.';
+  return;
+ }
+ const mime=String(trailPhotoFile.type||'').toLowerCase();
+ if(!['image/jpeg','image/png','image/webp'].includes(mime)){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent='Prywatny serwer testowy przyjmuje obecnie tylko JPEG, PNG i WebP. Wybierz zdjęcie w jednym z tych formatów.';
+  return;
+ }
+ const button=$('trailPhotoUploadPrivate');
+ button.disabled=true;
+ button.textContent='Wysyłanie do prywatnego magazynu…';
+ $('trailPhotoStatus').dataset.state='info';
+ $('trailPhotoStatus').textContent='Przesyłam zdjęcie jako prywatny szkic. Nie zamykaj teraz okna.';
+ try{
+  if(!pendingPhotoServerDraftId){
+   const draft=await photoGalleryClient.createDraft({
+    latitude:trailPhotoCaptureContext.lat,
+    longitude:trailPhotoCaptureContext.lng,
+    locationSource:trailPhotoSource==='camera'?'navigation-gps-before-camera':'navigation-gps-gallery-confirmed',
+    caption:String($('trailPhotoDescription').value||'').trim().slice(0,240),
+    captureMode:'pedestrian',
+    accuracyM:Number.isFinite(trailPhotoCaptureContext.accuracy)?trailPhotoCaptureContext.accuracy:null,
+    capturedAt:new Date(trailPhotoCaptureContext.capturedAt).toISOString(),
+    routeContext:null
+   });
+   if(!draft||!draft.id)throw new Error('Serwer nie zwrócił identyfikatora szkicu.');
+   pendingPhotoServerDraftId=draft.id;
+  }
+  if(!pendingPhotoServerAssetId){
+   const intent=await photoGalleryClient.createUploadIntent(pendingPhotoServerDraftId,{
+    assetRole:'source',
+    fileName:String(trailPhotoFile.name||'zdjecie').slice(0,160),
+    mimeType:mime,
+    byteSize:Number(trailPhotoFile.size)
+   });
+   if(!intent||!intent.asset_id)throw new Error('Serwer nie utworzył bezpiecznego linku do wysyłki.');
+   await photoGalleryClient.uploadAsset(intent,trailPhotoFile);
+   pendingPhotoServerAssetId=intent.asset_id;
+  }
+  const completed=await photoGalleryClient.completeUpload(pendingPhotoServerDraftId,pendingPhotoServerAssetId);
+  if(!completed||completed.complete!==true)throw new Error('Serwer nie potwierdził zakończenia wysyłki.');
+  pendingPhotoServerDraftId='';
+  pendingPhotoServerAssetId='';
+  button.dataset.completed='true';
+  button.textContent='Prywatny szkic wysłany';
+  $('trailPhotoStatus').dataset.state='success';
+  $('trailPhotoStatus').textContent='Zdjęcie trafiło do prywatnego magazynu Szlakownika. Pozostaje szkicem — nie zostało opublikowane i nie jest widoczne dla innych użytkowników.';
+ }catch(error){
+  $('trailPhotoStatus').dataset.state='error';
+  $('trailPhotoStatus').textContent=(error&&error.message?error.message:'Nie udało się wysłać zdjęcia.')+' Możesz ponowić próbę, pozostając w tym oknie.';
+  button.textContent=pendingPhotoServerAssetId?'Dokończ zapis na serwerze':'Ponów wysyłanie na serwer';
+  button.disabled=!photoGalleryOperatorToken;
+ }
 });
 $('trailPhotoSaveDraft').addEventListener('click',async()=>{
  if(!trailPhotoFile||!trailPhotoCaptureContext){
@@ -4111,7 +4275,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=082',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=083',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
