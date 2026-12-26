@@ -34,7 +34,9 @@ Funkcje `SECURITY DEFINER` znajdują się w schemacie `photo_gallery_private`, k
 - Funkcja `photo_gallery_private.review_own_panorama` wymaga podglądu, manifestu i kafli panoramy.
 - Autor musi jawnie oznaczyć każdy kafel jako `keep` albo `retake`; decyzja jest zapisywana w tabelach historii kontroli jakości.
 - Publikacja panoramy wymaga stanu `approved_by_author`.
-- Po decyzji `needs_recapture` trzeba najpierw wycofać poprzedni podgląd, manifest i wszystkie stare kafle, a następnie wgrać nowy podgląd, manifest i kompletny zestaw kafli przed ponowną kontrolą.
+- Po decyzji `needs_recapture` trzeba wycofać poprzedni podgląd i manifest, a następnie wgrać ich nowe wersje.
+- Wymieniane są tylko kafle oznaczone `retake`: stary kafel należy wycofać, a nowy wgrać z tym samym numerem sekwencji. Kafle oznaczone `keep` pozostają aktywne i nie trzeba ich fotografować ponownie.
+- Przed ponowną kontrolą baza sprawdza, czy każdy kafel oznaczony `retake` ma nowy odpowiednik, a kafle `keep` nie zostały wycofane.
 - Rekordy wycofanych plików pozostają w bazie, dzięki czemu wcześniejsze decyzje `keep`/`retake` zachowują historię.
 - Po zakończeniu wysyłania zwykłego zdjęcia lub zaakceptowanej panoramy funkcja `photo_gallery_private.publish_own_photo` sprawdza wymagane rekordy i obecność plików w Storage.
 
@@ -43,7 +45,7 @@ Bucket jest prywatny. Oryginały (`source`) są dostępne wyłącznie właścici
 
 **Ważne:** bucketu nie tworzymy ani nie modyfikujemy przez SQL. Tabela `storage` jest zarządzana przez Supabase. Przed migracją 002 utwórz w panelu Supabase prywatny bucket `szlakownik-photo-gallery` z limitem **50 MiB** i dokładnie tymi typami MIME: `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/heic`, `application/json`. Migracja tylko odczyta konfigurację i przerwie się, jeśli jej nie będzie albo będzie niezgodna.
 
-Wymiana pliku w szkicu odbywa się w tej kolejności: usuń stary obiekt przez Storage API, oznacz jego rekord `retired_at`, a następnie dodaj nowy rekord i prześlij plik pod nowym, unikalnym kluczem. Nie używaj `upsert` ani nadpisywania istniejącej ścieżki. Storage ma blokadę aktualizacji obiektów w tym bucketcie; nowy plik musi dostać nową nazwę. Nie usuwaj rekordu `photo_assets`, bo jest częścią historii kontroli jakości.
+Wymiana pliku w szkicu odbywa się w tej kolejności: usuń stary obiekt przez Storage API, oznacz jego rekord `retired_at`, a następnie dodaj nowy rekord i prześlij plik pod nowym, unikalnym kluczem. Przy panoramie 360° podgląd i manifest trzeba wygenerować ponownie po każdej decyzji `needs_recapture`; kafle wymienia się tylko wtedy, gdy autor oznaczył je `retake`, zachowując ich dotychczasowe numery sekwencji. Nie używaj `upsert` ani nadpisywania istniejącej ścieżki. Storage ma blokadę aktualizacji obiektów w tym bucketcie; nowy plik musi dostać nową nazwę. Nie usuwaj rekordu `photo_assets`, bo jest częścią historii kontroli jakości.
 
 ## Co nadal musi zrobić backend/API
 
@@ -81,7 +83,7 @@ Migracja wymaga testu w osobnym projekcie Supabase:
 - bucket nie istnieje lub ma inny limit/typy MIME: migracja 002 przerywa się przed założeniem polityk;
 - panorama bez akceptacji: publikacja odrzucona;
 - panorama zaakceptowana przez autora: publikacja możliwa po obecności wymaganych plików;
-- panorama odrzucona: ponowna akceptacja wymaga nowego podglądu, manifestu i kafli;
+- panorama odrzucona: ponowna akceptacja wymaga nowego podglądu i manifestu, nowych kafli dla wszystkich pozycji `retake` oraz zachowania aktywnych kafli `keep`;
 - zgłoszenie: autor zgłoszenia może odczytać własne zgłoszenie, ale nie może zmienić wyniku moderacji.
 
 Ta zmiana nie uruchamia migracji na żadnej bazie danych. To wersjonowany plik do przeglądu i testu w środowisku testowym.
