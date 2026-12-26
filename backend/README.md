@@ -7,20 +7,40 @@ This is a single-operator private test service. It is not a public gallery and d
 - Node.js 20+
 - A Supabase project with migrations 001, 002 and 003 applied
 - A private Storage bucket named `szlakownik-photo-gallery`
+- The custom schema `photo_gallery` added to Supabase Dashboard → Project Settings → API → Exposed schemas. Do not grant `anon` or `authenticated` table access; migration 002/003 deliberately withhold it.
+
+## Render deployment (private test)
+
+Create a **Web Service** from this repository in Render:
+- Repository: `dyrczmarek-bot/Szlakownik`
+- Branch: `security/photo-gallery-private-test`
+- Root Directory: `backend`
+- Runtime: Node
+- Build Command: `npm install`
+- Start Command: `npm start`
+- Instance Type: `Free` for initial testing only
+- Health Check Path: `/health`
+
+The server binds to `0.0.0.0` and uses Render's `PORT` environment variable.
+
+Free Render services sleep after 15 minutes without inbound traffic and can take about a minute to wake. They have no persistent local disk and are not intended for production. This API stores files in Supabase Storage, not on the Render filesystem. Check current usage and limits in Render before relying on the free tier.
 
 ## Environment
 
-Set these variables in the hosting provider's secret/environment settings. Never put them in the PWA or commit them:
+Set these variables in the Render service's Environment settings. Never put them in the PWA or commit them:
 
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` — server-side only
-- `PHOTO_GALLERY_OPERATOR_TOKEN` — generate a random secret of at least 32 characters
-- `PHOTO_GALLERY_OWNER_ID` — a stable UUID for the one test operator
+- `SUPABASE_SERVICE_ROLE_KEY` — server-side only; never paste it into GitHub files or the PWA
+- `PHOTO_GALLERY_OPERATOR_TOKEN` — random secret, at least 32 characters
+- `PHOTO_GALLERY_OWNER_ID` — stable UUID for the one test operator
+- `PUBLIC_API_BASE_URL` — public HTTPS URL assigned to the Render service
+- `APP_ORIGIN` — exact HTTPS origin of the Szlakownik PWA (origin only, no path)
 - `PHOTO_GALLERY_BUCKET` — optional, defaults to `szlakownik-photo-gallery`
-- `PUBLIC_API_BASE_URL` — public HTTPS URL of this API, ending with optional slash
-- `PORT` — optional, defaults to 8787
+- `PORT` — optional; Render supplies this automatically
 
-## Run
+The API allows browser requests only from the exact `APP_ORIGIN` and answers preflight requests for the PWA's Authorization header. Do not use a wildcard origin.
+
+## Run locally
 
 ```sh
 npm install
@@ -36,8 +56,8 @@ All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`,
 - Creates private photo drafts from pedestrian-navigation GPS context.
 - Creates one-time upload intents and stores source files privately.
 - Lists only already-published nearby photos through a PostGIS RPC.
-- Publishing is deliberately disabled until a media processor creates EXIF-stripped display and thumbnail assets.
-- Panorama 360 review and public publication are not enabled in this first backend increment.
+- Publishing is deliberately disabled until a safe image-processing step creates EXIF-stripped display and thumbnail assets.
+- Panorama 360 review, deletion/report endpoints, media processing and public publication are not enabled in this first backend increment.
 - This service is not yet deployed and the PWA is not yet connected to it.
 
-Before deploying, configure HTTPS, secrets, request limits and backups. Do not expose the Supabase service-role key to the browser.
+Before any public release, implement and test the remaining API endpoints, image signature validation and media processing, rate limits, monitoring, backups, privacy controls and production hosting. Do not expose the Supabase service-role key to the browser.
