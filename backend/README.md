@@ -29,7 +29,7 @@ Free Render services sleep after 15 minutes without inbound traffic and can take
 
 Set the required variables in Render before the first deploy. `PUBLIC_API_BASE_URL` and `APP_ORIGIN` may be added after Render provides the service URL and the exact PWA origin is confirmed. Never put secrets in the PWA or commit them:
 
-- `SUPABASE_URL`
+- `SUPABASE_URL` — the Supabase **Project URL** root, for example `https://<project-ref>.supabase.co`. Do not paste the Data API endpoint ending in `/rest/v1`; the server accepts that suffix and removes it automatically, but the root URL is preferred.
 - `SUPABASE_SECRET_KEY` — current Supabase server-side secret key (`sb_secret_...`), server-side only; never paste it into the PWA or commit it. The code temporarily accepts the legacy `SUPABASE_SERVICE_ROLE_KEY` variable name as a fallback.
 - `PHOTO_GALLERY_OPERATOR_TOKEN` — random secret, at least 32 characters
 - `PHOTO_GALLERY_OWNER_ID` — stable UUID for the one test operator
