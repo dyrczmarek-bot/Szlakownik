@@ -401,17 +401,34 @@ BEGIN
     v_asset_id := (v_item ->> 'asset_id')::uuid;
     v_decision := v_item ->> 'decision';
 
-    IF v_decision NOT IN ('keep', 'retake') THEN
+    IF v_decision IS NULL OR v_decision NOT IN ('keep', 'retake') THEN
       RAISE EXCEPTION 'Invalid asset review decision.';
     END IF;
     IF NOT EXISTS (
       SELECT 1
       FROM photo_gallery.photo_assets
-      WHERE id = v_asset_id AND photo_id = p_photo_id
+      WHERE id = v_asset_id
+        AND photo_id = p_photo_id
+        AND asset_role = 'panorama_tile'
     ) THEN
-      RAISE EXCEPTION 'A review decision references an asset outside this panorama.';
+      RAISE EXCEPTION 'A review decision must reference a panorama tile belonging to this photo.';
     END IF;
   END LOOP;
+
+  -- Every panorama tile must receive an explicit keep/retake decision.
+  IF EXISTS (
+    SELECT 1
+    FROM photo_gallery.photo_assets AS pa
+    WHERE pa.photo_id = p_photo_id
+      AND pa.asset_role = 'panorama_tile'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(p_decisions) AS d(value)
+        WHERE (d.value ->> 'asset_id')::uuid = pa.id
+      )
+  ) THEN
+    RAISE EXCEPTION 'Review every panorama tile by marking it keep or retake.';
+  END IF;
 
   IF p_outcome = 'approved_by_author'
      AND EXISTS (
