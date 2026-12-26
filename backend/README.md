@@ -27,14 +27,14 @@ Free Render services sleep after 15 minutes without inbound traffic and can take
 
 ## Environment
 
-Set these variables in the Render service's Environment settings. Never put them in the PWA or commit them:
+Set the required variables in Render before the first deploy. `PUBLIC_API_BASE_URL` and `APP_ORIGIN` may be added after Render provides the service URL and the exact PWA origin is confirmed. Never put secrets in the PWA or commit them:
 
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` — server-side only; never paste it into GitHub files or the PWA
+- `SUPABASE_SECRET_KEY` — current Supabase server-side secret key (`sb_secret_...`), server-side only; never paste it into the PWA or commit it. The code temporarily accepts the legacy `SUPABASE_SERVICE_ROLE_KEY` variable name as a fallback.
 - `PHOTO_GALLERY_OPERATOR_TOKEN` — random secret, at least 32 characters
 - `PHOTO_GALLERY_OWNER_ID` — stable UUID for the one test operator
-- `PUBLIC_API_BASE_URL` — public HTTPS URL assigned to the Render service
-- `APP_ORIGIN` — exact HTTPS origin of the Szlakownik PWA (origin only, no path)
+- `PUBLIC_API_BASE_URL` — public HTTPS URL assigned to the Render service; required before upload-intent requests can be used
+- `APP_ORIGIN` — exact HTTPS origin of the Szlakownik PWA (origin only, no path); required before browser requests from the PWA are allowed
 - `PHOTO_GALLERY_BUCKET` — optional, defaults to `szlakownik-photo-gallery`
 - `PORT` — optional; Render supplies this automatically
 
@@ -60,4 +60,4 @@ All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`,
 - Panorama 360 review, deletion/report endpoints, media processing and public publication are not enabled in this first backend increment.
 - This service is not yet deployed and the PWA is not yet connected to it.
 
-Before any public release, implement and test the remaining API endpoints, image signature validation and media processing, rate limits, monitoring, backups, privacy controls and production hosting. Do not expose the Supabase service-role key to the browser.
+Before any public release, implement and test the remaining API endpoints, image signature validation and media processing, rate limits, monitoring, backups, privacy controls and production hosting. Do not expose the Supabase secret/service-role key to the browser.
