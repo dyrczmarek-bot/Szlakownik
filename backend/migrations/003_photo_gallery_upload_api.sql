@@ -44,20 +44,20 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, photo_gallery, public
+SET search_path = pg_catalog, photo_gallery, extensions
 AS $$
     SELECT
         p.id,
         p.photo_type,
         p.caption,
-        ST_Y(p.location::geometry) AS latitude,
+        ST_Y(p.location::extensions.geometry) AS latitude,
         ST_X(p.location::geometry) AS longitude,
         p.published_at
     FROM photo_gallery.photos p
     WHERE p.publication_status = 'published'
       AND ST_DWithin(
           p.location,
-          ST_SetSRID(ST_MakePoint(p_longitude, p_latitude), 4326)::geography,
+          ST_SetSRID(ST_MakePoint(p_longitude, p_latitude), 4326)::extensions.geography,
           p_radius_m
       )
     ORDER BY p.location <-> ST_SetSRID(ST_MakePoint(p_longitude, p_latitude), 4326)::geography
