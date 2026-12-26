@@ -19,6 +19,8 @@ Migracja `002_supabase_photo_gallery_security.sql` dodaje warstwę specyficzną 
 ### Tożsamość
 Po utworzeniu konta Supabase Auth trigger tworzy wewnętrzny rekord Szlakownika i mapowanie identyfikatora Supabase. Migracja uzupełnia też mapowania dla istniejących kont Auth. Aplikacja nie może samodzielnie wybierać `owner_user_id`.
 
+Funkcje `SECURITY DEFINER` znajdują się w schemacie `photo_gallery_private`, który nie może być dodany do Supabase **Exposed schemas**. Mają pusty `search_path`, a odwołania do obiektów są kwalifikowane nazwami schematów. To ogranicza ryzyko wynikające z udostępniania funkcji uprzywilejowanych przez Data API.
+
 ### Dostęp do zdjęć
 - Niezalogowany użytkownik może odczytać wyłącznie opublikowane zdjęcia i ich warianty pochodne.
 - Zalogowany autor może odczytać własne szkice i wszystkie własne pliki, w tym oryginał.
@@ -28,11 +30,11 @@ Po utworzeniu konta Supabase Auth trigger tworzy wewnętrzny rekord Szlakownika 
 
 ### Panorama 360°
 - Nowa panorama zaczyna jako szkic oczekujący na kontrolę autora.
-- Funkcja `photo_gallery.review_own_panorama` wymaga podglądu, manifestu i co najmniej jednego kafla panoramy.
-- Decyzja autora jest zapisywana w tabelach historii kontroli jakości.
+- Funkcja `photo_gallery_private.review_own_panorama` wymaga podglądu, manifestu i kafli panoramy.
+- Autor musi jawnie oznaczyć każdy kafel jako `keep` albo `retake`; decyzja jest zapisywana w tabelach historii kontroli jakości.
 - Publikacja panoramy wymaga stanu `approved_by_author`.
 - Po decyzji `needs_recapture` trzeba wgrać nowy podgląd, manifest i zestaw kafli przed ponowną kontrolą.
-- Po zakończeniu wysyłania zwykłego zdjęcia lub zaakceptowanej panoramy funkcja `photo_gallery.publish_own_photo` sprawdza wymagane rekordy i obecność plików w Storage.
+- Po zakończeniu wysyłania zwykłego zdjęcia lub zaakceptowanej panoramy funkcja `photo_gallery_private.publish_own_photo` sprawdza wymagane rekordy i obecność plików w Storage.
 
 ### Magazyn plików
 Bucket jest prywatny. Oryginały (`source`) są dostępne wyłącznie właścicielowi. Warianty pochodne mogą być pobierane przez wszystkich dopiero po publikacji zdjęcia. Polityki ograniczające są również dodane jako polityki RLS typu RESTRICTIVE, aby inne ogólne polityki Storage nie rozszerzyły dostępu do tego konkretnego bucketu.
@@ -52,7 +54,7 @@ SQL nie potwierdza, że obraz jest prawidłową sferą 360° ani że jego jakoś
 
 ## Ustawienie Supabase Dashboard
 
-Schemat `photo_gallery` nie powinien być dodawany do **Project Settings → API → Exposed schemas**, dopóki aplikacja nie jest gotowa do korzystania z jego tabel i RPC. Gdy nastąpi integracja, można go dodać; ograniczone uprawnienia i RLS z migracji pozostają obowiązkowe.
+Schemat `photo_gallery` można dodać do **Project Settings → API → Exposed schemas** dopiero wtedy, gdy klient ma korzystać z jego tabel przez Data API. Schemat `photo_gallery_private` musi pozostać niewystawiony na stałe. Wywołania uprzywilejowanych funkcji powinny przechodzić przez zaufane API Szlakownika, a nie bezpośrednio z przeglądarki. Ograniczone uprawnienia i RLS z migracji pozostają obowiązkowe.
 
 Nigdy nie umieszczać klucza `service_role` w aplikacji przeglądarkowej ani mobilnej. Klucz ten omija RLS. Operacje administracyjne i moderacyjne muszą pozostać po stronie zaufanego serwera.
 
