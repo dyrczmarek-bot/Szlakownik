@@ -262,7 +262,7 @@ figcaption{font-weight:650;margin:8px 0}
 </body>
 </html>`;
 
-const OPERATOR_GALLERY_HTML = \`<!doctype html>
+const OPERATOR_GALLERY_HTML = `<!doctype html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
@@ -489,7 +489,7 @@ button:disabled{opacity:.5;cursor:default}
 })();
 </script>
 </body>
-</html>\`;
+</html>`;
 
 async function inspectStoredVariant(asset, photoId, expectedRole) {
   const validKey = typeof asset.storage_key === 'string' &&
