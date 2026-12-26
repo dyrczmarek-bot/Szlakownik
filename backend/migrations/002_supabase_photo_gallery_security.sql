@@ -344,10 +344,29 @@ AS $$
   );
 $$;
 
+CREATE OR REPLACE FUNCTION photo_gallery_private.can_delete_storage_key(p_storage_key text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM photo_gallery.photo_assets AS pa
+    JOIN photo_gallery.photos AS p ON p.id = pa.photo_id
+    WHERE pa.storage_key = p_storage_key
+      AND p.owner_user_id = photo_gallery_private.current_app_user_id()
+      AND p.publication_status = 'draft'
+  );
+$;
+
 REVOKE ALL ON FUNCTION photo_gallery_private.can_read_storage_key(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION photo_gallery_private.can_write_storage_key(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION photo_gallery_private.can_delete_storage_key(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION photo_gallery_private.can_read_storage_key(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION photo_gallery_private.can_write_storage_key(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION photo_gallery_private.can_delete_storage_key(text) TO authenticated;
 
 -- Author review is recorded as a database event, not as a freely editable status field.
 CREATE OR REPLACE FUNCTION photo_gallery_private.review_own_panorama(
@@ -992,7 +1011,7 @@ ON storage.objects AS RESTRICTIVE
 FOR DELETE TO public
 USING (
   bucket_id <> 'szlakownik-photo-gallery'
-  OR photo_gallery_private.can_write_storage_key(name)
+  OR photo_gallery_private.can_delete_storage_key(name)
 );
 
 DROP POLICY IF EXISTS szlakownik_gallery_delete ON storage.objects;
@@ -1001,7 +1020,7 @@ ON storage.objects
 FOR DELETE TO authenticated
 USING (
   bucket_id = 'szlakownik-photo-gallery'
-  AND photo_gallery_private.can_write_storage_key(name)
+  AND photo_gallery_private.can_delete_storage_key(name)
 );
 
 COMMENT ON FUNCTION photo_gallery_private.current_app_user_id() IS
