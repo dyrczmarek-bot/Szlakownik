@@ -70,6 +70,7 @@ const OPERATOR_CHECK_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Szlakownik — test prywatnego API</title>
 <style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif}
@@ -174,7 +175,7 @@ figcaption{font-weight:650;margin:8px 0}
 <figcaption>Miniatura — WebP</figcaption>
 <img id="thumbnail-image" alt="Prywatna miniatura zdjęcia">
 </figure>
-<p class="note">Linki podglądu wygasają automatycznie po 3 minutach. Nie udostępniaj ich. Bucket pozostaje prywatny, zdjęcie pozostaje szkicem.</p>
+<p class="note">Obrazy są pobierane wyłącznie przez uwierzytelnione żądania operatora i nie otrzymują udostępnialnych linków. Bucket pozostaje prywatny, zdjęcie pozostaje szkicem.</p>
 </section>
 </main>
 <script>
@@ -187,6 +188,8 @@ figcaption{font-weight:650;margin:8px 0}
   var preview=document.getElementById('preview');
   var display=document.getElementById('display-image');
   var thumbnail=document.getElementById('thumbnail-image');
+  var displayObjectUrl=null;
+  var thumbnailObjectUrl=null;
   form.addEventListener('submit',async function(event){
     event.preventDefault();
     var photoId=idInput.value.trim();
@@ -203,16 +206,31 @@ figcaption{font-weight:650;margin:8px 0}
     button.disabled=true;
     result.textContent='Sprawdzam zapisane kopie w prywatnym magazynie...';
     try{
+      var headers={'Authorization':'Bearer '+token,'Accept':'application/json'};
       var response=await fetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview',{
         method:'GET',
-        headers:{'Authorization':'Bearer '+token,'Accept':'application/json'},
+        headers:headers,
         cache:'no-store',
         credentials:'same-origin'
       });
       var data=await response.json();
       if(!response.ok || !data.ok) throw new Error(data.error || 'Nie udało się potwierdzić kopii zdjęcia.');
-      display.src=data.preview_urls.display;
-      thumbnail.src=data.preview_urls.thumbnail;
+      var displayResponse=await fetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview/display',{
+        method:'GET',headers:headers,cache:'no-store',credentials:'same-origin'
+      });
+      if(!displayResponse.ok) throw new Error('Nie udało się pobrać zweryfikowanej kopii display.');
+      var thumbnailResponse=await fetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview/thumbnail',{
+        method:'GET',headers:headers,cache:'no-store',credentials:'same-origin'
+      });
+      if(!thumbnailResponse.ok) throw new Error('Nie udało się pobrać zweryfikowanej miniatury.');
+      var displayBlob=await displayResponse.blob();
+      var thumbnailBlob=await thumbnailResponse.blob();
+      if(displayObjectUrl) URL.revokeObjectURL(displayObjectUrl);
+      if(thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+      displayObjectUrl=URL.createObjectURL(displayBlob);
+      thumbnailObjectUrl=URL.createObjectURL(thumbnailBlob);
+      display.src=displayObjectUrl;
+      thumbnail.src=thumbnailObjectUrl;
       preview.hidden=false;
       result.textContent='Weryfikacja poprawna. Dwie kopie WebP zostały ponownie odczytane z Supabase. EXIF, IPTC, XMP i ICC: brak. SHA-256 i rozmiary: zgodne. Zdjęcie nadal ma status draft.';
     }catch(error){
@@ -222,9 +240,13 @@ figcaption{font-weight:650;margin:8px 0}
       button.disabled=false;
     }
   });
+  window.addEventListener('pagehide',function(){
+    if(displayObjectUrl) URL.revokeObjectURL(displayObjectUrl);
+    if(thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+  });
   [display,thumbnail].forEach(function(img){
     img.addEventListener('error',function(){
-      result.textContent='Weryfikacja przeszła, ale tymczasowy link podglądu wygasł lub obraz nie może zostać pobrany. Uruchom podgląd ponownie.';
+      result.textContent='Nie udało się wyświetlić zweryfikowanej kopii. Uruchom podgląd ponownie.';
       preview.hidden=true;
     });
   });
@@ -289,7 +311,8 @@ async function inspectStoredVariant(asset, photoId, expectedRole) {
     width_px: metadata.width,
     height_px: metadata.height,
     byte_size: bytes.length,
-    checks
+    checks,
+    bytes
   };
 }
 
@@ -452,7 +475,7 @@ async function processUploadedPhoto(photoId, assetId) {
     const displayUpload = await supabase.storage.from(PHOTO_GALLERY_BUCKET).upload(
       displayKey,
       processed.display.buffer,
-      { contentType: 'image/webp', cacheControl: '31536000', upsert: false }
+      { contentType: 'image/webp', cacheControl: '0', upsert: false }
     );
     if (displayUpload.error) throw displayUpload.error;
     uploadedKeys.push(displayKey);
@@ -460,7 +483,7 @@ async function processUploadedPhoto(photoId, assetId) {
     const thumbnailUpload = await supabase.storage.from(PHOTO_GALLERY_BUCKET).upload(
       thumbnailKey,
       processed.thumbnail.buffer,
-      { contentType: 'image/webp', cacheControl: '31536000', upsert: false }
+      { contentType: 'image/webp', cacheControl: '0', upsert: false }
     );
     if (thumbnailUpload.error) throw thumbnailUpload.error;
     uploadedKeys.push(thumbnailKey);
@@ -596,6 +619,47 @@ async function handle(req, res) {
     return json(res, ok ? 200 : 503, { ok, checks });
   }
 
+  const privatePreviewAssetMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/private-preview\/(display|thumbnail)$/i);
+  if (req.method === 'GET' && privatePreviewAssetMatch) {
+    const photoId = privatePreviewAssetMatch[1];
+    const role = privatePreviewAssetMatch[2];
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,photo_type,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.photo_type !== 'ordinary' || photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Private preview is available only for ordinary draft photos.' });
+    }
+
+    const { data: asset, error: assetError } = await db.from('photo_assets')
+      .select('id,photo_id,asset_role,storage_key,mime_type,byte_size,width_px,height_px,sha256')
+      .eq('photo_id', photoId)
+      .eq('asset_role', role)
+      .maybeSingle();
+    if (assetError) throw assetError;
+    if (!asset) return json(res, 404, { error: 'Processed preview asset not found.' });
+
+    const inspected = await inspectStoredVariant(asset, photoId, role);
+    if (!inspected.ok) {
+      const { bytes, ...summary } = inspected;
+      return json(res, 409, { ok: false, error: 'Stored image verification failed.', checks: summary });
+    }
+    res.writeHead(200, {
+      'content-type': 'image/webp',
+      'content-length': inspected.bytes.length,
+      'cache-control': 'private, no-store, max-age=0',
+      'pragma': 'no-cache',
+      'x-content-type-options': 'nosniff',
+      'content-disposition': 'inline; filename="szlakownik-preview.webp"',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(inspected.bytes);
+  }
+
   const privatePreviewMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/private-preview$/i);
   if (req.method === 'GET' && privatePreviewMatch) {
     const photoId = privatePreviewMatch[1];
@@ -631,26 +695,14 @@ async function handle(req, res) {
       return json(res, 409, { ok: false, error: 'Stored image verification failed.', checks });
     }
 
-    const [displaySigned, thumbnailSigned] = await Promise.all([
-      supabase.storage.from(PHOTO_GALLERY_BUCKET).createSignedUrl(displayAsset.storage_key, 180),
-      supabase.storage.from(PHOTO_GALLERY_BUCKET).createSignedUrl(thumbnailAsset.storage_key, 180)
-    ]);
-    if (displaySigned.error) throw displaySigned.error;
-    if (thumbnailSigned.error) throw thumbnailSigned.error;
-    if (!displaySigned.data?.signedUrl || !thumbnailSigned.data?.signedUrl) {
-      throw Object.assign(new Error('Could not create temporary private preview links.'), { status: 503 });
-    }
+    const { bytes: displayBytes, ...displaySummary } = displayCheck;
+    const { bytes: thumbnailBytes, ...thumbnailSummary } = thumbnailCheck;
 
     return json(res, 200, {
       ok: true,
       photo_id: photoId,
       publication_status: 'draft',
-      expires_in: 180,
-      checks,
-      preview_urls: {
-        display: displaySigned.data.signedUrl,
-        thumbnail: thumbnailSigned.data.signedUrl
-      }
+      checks: { display: displaySummary, thumbnail: thumbnailSummary }
     });
   }
 
