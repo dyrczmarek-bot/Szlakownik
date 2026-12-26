@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
+import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
@@ -260,6 +261,235 @@ figcaption{font-weight:650;margin:8px 0}
 </script>
 </body>
 </html>`;
+
+const OPERATOR_GALLERY_HTML = \`<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Szlakownik — moja prywatna galeria</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:900px;margin:20px auto;padding:0 14px;line-height:1.45}
+main{border:1px solid #8886;border-radius:16px;padding:18px}
+h1{font-size:1.45rem;margin:0 0 8px}
+.intro,.note{opacity:.82}
+label{display:block;font-weight:650;margin:14px 0 6px}
+input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #8888;border-radius:9px;font:inherit}
+button{border:0;border-radius:9px;padding:11px 14px;margin:8px 8px 0 0;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#14513f;color:#fff}
+#status{margin:14px 0;padding:12px;border-radius:9px;background:#8882;white-space:pre-wrap;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
+.photo-card{border:1px solid #8886;border-radius:12px;padding:12px;min-width:0}
+.photo-card h2{font-size:1.08rem;margin:0 0 6px;overflow-wrap:anywhere}
+.photo-meta{font-size:.92rem;opacity:.82;white-space:pre-line}
+.photo-image{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;background:#7772;border-radius:8px;margin-top:10px}
+.photo-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.photo-actions button{margin:0}
+.source-check{font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;padding:8px;border-radius:8px;background:#8882}
+.empty{padding:18px;text-align:center;border:1px dashed #8888;border-radius:12px}
+[hidden]{display:none!important}
+@media(min-width:700px){main{padding:24px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Moja prywatna galeria</h1>
+<p class="intro">Twoje prywatne szkice ze Szlakownika. Zdjęcia są widoczne wyłącznie po podaniu tokenu operatora. Nie ma tu publikacji ani udostępniania zdjęć.</p>
+<form id="gallery-form">
+<label for="token">Token operatora</label>
+<input id="token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required>
+<div class="toolbar">
+<button class="primary" id="load-button" type="submit">Pobierz moje szkice</button>
+<button id="clear-button" type="button">Odłącz i wyczyść</button>
+</div>
+</form>
+<div id="status" role="status" aria-live="polite">Podaj token operatora, aby pobrać prywatne szkice.</div>
+<section id="gallery" aria-label="Prywatne szkice zdjęć"></section>
+<p class="note">Podgląd korzysta z uwierzytelnionych żądań i pamięci bieżącej karty. Oryginały nie są wyświetlane. Wszystkie zdjęcia pozostają szkicami w prywatnym magazynie.</p>
+</main>
+<script>
+(function(){
+  var form=document.getElementById('gallery-form');
+  var tokenInput=document.getElementById('token');
+  var loadButton=document.getElementById('load-button');
+  var clearButton=document.getElementById('clear-button');
+  var status=document.getElementById('status');
+  var gallery=document.getElementById('gallery');
+  var accessToken='';
+  var objectUrls=[];
+
+  function revokeImages(){
+    objectUrls.forEach(function(url){URL.revokeObjectURL(url);});
+    objectUrls=[];
+    gallery.querySelectorAll('img').forEach(function(img){img.removeAttribute('src');});
+  }
+  function clearGallery(message){
+    revokeImages();
+    gallery.replaceChildren();
+    accessToken='';
+    tokenInput.value='';
+    status.textContent=message||'Odłączono. Token i podglądy zostały wyczyszczone z pamięci karty.';
+  }
+  function makeText(tag, text, className){
+    var node=document.createElement(tag);
+    node.textContent=text;
+    if(className) node.className=className;
+    return node;
+  }
+  async function authorizedFetch(path){
+    var response=await fetch(path,{
+      method:'GET',
+      headers:{'Authorization':'Bearer '+accessToken,'Accept':'application/json'},
+      cache:'no-store',
+      credentials:'same-origin'
+    });
+    return response;
+  }
+  async function loadImage(photoId, role){
+    var response=await authorizedFetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview/'+role);
+    if(!response.ok) throw new Error('Nie udało się pobrać kopii '+role+' (HTTP '+response.status+').');
+    var blob=await response.blob();
+    if(blob.type!=='image/webp') throw new Error('Serwer nie zwrócił pliku WebP.');
+    var url=URL.createObjectURL(blob);
+    objectUrls.push(url);
+    return url;
+  }
+  function renderPhoto(photo){
+    var card=document.createElement('article');
+    card.className='photo-card';
+    card.appendChild(makeText('h2',photo.caption||'Zdjęcie bez opisu'));
+    var date=photo.captured_at||photo.created_at;
+    var lines=[
+      'Status: prywatny szkic',
+      'Tryb: '+(photo.capture_mode||'—'),
+      date?'Data: '+new Date(date).toLocaleString():'',
+      photo.gps_accuracy_m!=null?'Dokładność GPS: ±'+photo.gps_accuracy_m+' m':'',
+      photo.route_name_snapshot?'Trasa: '+photo.route_name_snapshot:'',
+      photo.photo_type==='ordinary'?'Typ: zwykłe zdjęcie':'Typ: panorama 360° — obsługa w przygotowaniu'
+    ].filter(Boolean);
+    card.appendChild(makeText('p',lines.join('\n'),'photo-meta'));
+
+    var image=document.createElement('img');
+    image.className='photo-image';
+    image.alt='Prywatny podgląd zdjęcia';
+    image.hidden=true;
+    card.appendChild(image);
+
+    var actions=document.createElement('div');
+    actions.className='photo-actions';
+    if(photo.thumbnail_ready){
+      var thumbButton=makeText('button','Pokaż miniaturę');
+      thumbButton.type='button';
+      thumbButton.addEventListener('click',async function(){
+        thumbButton.disabled=true;
+        try{
+          image.src=await loadImage(photo.id,'thumbnail');
+          image.hidden=false;
+        }catch(error){status.textContent=error.message;}
+        finally{thumbButton.disabled=false;}
+      });
+      actions.appendChild(thumbButton);
+    }
+
+    if(photo.display_ready){
+      var displayButton=makeText('button','Pokaż pełne zdjęcie');
+      displayButton.type='button';
+      displayButton.addEventListener('click',async function(){
+        displayButton.disabled=true;
+        try{
+          image.src=await loadImage(photo.id,'display');
+          image.hidden=false;
+          image.scrollIntoView({behavior:'smooth',block:'center'});
+        }catch(error){status.textContent=error.message;}
+        finally{displayButton.disabled=false;}
+      });
+      actions.appendChild(displayButton);
+    }else{
+      card.appendChild(makeText('p','Brak przetworzonej kopii. To starszy szkic lub zdjęcie oczekujące na przetworzenie.','photo-meta'));
+    }
+
+    var exifButton=makeText('button','Sprawdź EXIF / GPS oryginału');
+    exifButton.type='button';
+    var sourceResult=makeText('div','','source-check');
+    sourceResult.hidden=true;
+    exifButton.addEventListener('click',async function(){
+      exifButton.disabled=true;
+      sourceResult.hidden=false;
+      sourceResult.textContent='Sprawdzam metadane oryginału na serwerze...';
+      try{
+        var response=await authorizedFetch('/v1/photos/'+encodeURIComponent(photo.id)+'/source-metadata-check');
+        var result=await response.json();
+        if(!response.ok) throw new Error(result.error||'Nie udało się sprawdzić oryginału.');
+        var m=result.metadata;
+        sourceResult.textContent=[
+          'Oryginał: '+result.source.mime_type+' • '+result.source.byte_size+' B',
+          'EXIF: '+(m.exif_present?'obecny':'brak'),
+          'GPS w EXIF: '+(m.gps_parse_succeeded?(m.gps_coordinates_present?'OBECNY':'nie znaleziono współrzędnych'):'nie udało się odczytać'),
+          'IPTC: '+(m.iptc_present?'obecny':'brak'),
+          'XMP: '+(m.xmp_present?'obecny':'brak'),
+          'ICC: '+(m.icc_present?'obecny':'brak'),
+          'Współrzędne nie są wyświetlane.'
+        ].join('\n');
+      }catch(error){sourceResult.textContent=error.message;}
+      finally{exifButton.disabled=false;}
+    });
+    actions.appendChild(exifButton);
+    card.appendChild(actions);
+    card.appendChild(sourceResult);
+    gallery.appendChild(card);
+
+    if(photo.thumbnail_ready){
+      loadImage(photo.id,'thumbnail').then(function(url){
+        image.src=url;
+        image.hidden=false;
+      }).catch(function(){/* The button remains available for a manual retry. */});
+    }
+  }
+
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    var token=tokenInput.value.trim();
+    tokenInput.value='';
+    if(!token){status.textContent='Wpisz token operatora.';return;}
+    clearGallery('Pobieram prywatne szkice...');
+    accessToken=token;
+    loadButton.disabled=true;
+    try{
+      var response=await authorizedFetch('/v1/operator/drafts');
+      var data=await response.json();
+      if(!response.ok) throw new Error(data.error||'Nie udało się pobrać szkiców.');
+      var items=Array.isArray(data.items)?data.items:[];
+      status.textContent='Znaleziono '+items.length+' prywatnych szkiców. Oryginały nie są wyświetlane.';
+      if(!items.length){
+        gallery.appendChild(makeText('div','Nie ma jeszcze prywatnych szkiców.','empty'));
+      }else{
+        items.forEach(renderPhoto);
+      }
+    }catch(error){
+      clearGallery(error.message||'Nie udało się pobrać galerii.');
+    }finally{
+      token='';
+      tokenInput.value='';
+      loadButton.disabled=false;
+    }
+  });
+
+  clearButton.addEventListener('click',function(){
+    clearGallery();
+  });
+  window.addEventListener('pagehide',function(){
+    revokeImages();
+    accessToken='';
+    tokenInput.value='';
+  });
+})();
+</script>
+</body>
+</html>\`;
 
 async function inspectStoredVariant(asset, photoId, expectedRole) {
   const validKey = typeof asset.storage_key === 'string' &&
@@ -583,6 +813,9 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/operator-preview') {
     return html(res, 200, OPERATOR_PREVIEW_HTML);
+  }
+  if (req.method === 'GET' && path === '/operator-gallery') {
+    return html(res, 200, OPERATOR_GALLERY_HTML);
   }
   if (!path.startsWith('/v1/')) return json(res, 404, { error: 'Not found.' });
 
