@@ -51,6 +51,83 @@ function json(res, status, payload) {
   });
   res.end(body);
 }
+
+function html(res, status, body) {
+  res.writeHead(status, {
+    'content-type': 'text/html; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  });
+  res.end(body);
+}
+
+const OPERATOR_CHECK_HTML = `<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Szlakownik — test prywatnego API</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:680px;margin:32px auto;padding:0 18px;line-height:1.5}
+main{border:1px solid #8886;border-radius:14px;padding:22px}
+h1{font-size:1.5rem;margin-top:0}
+p{opacity:.85}
+label{display:block;font-weight:600;margin:18px 0 6px}
+input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #888;border-radius:8px;font:inherit}
+button{margin-top:14px;padding:12px 18px;border:0;border-radius:8px;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55}
+#result{margin-top:18px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;padding:14px;background:#8882;min-height:44px}
+.note{font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Test prywatnego API Szlakownika</h1>
+<p>Ten ekran sprawdza połączenie backendu z bazą, tabelami galerii i prywatnym bucketem. Nie tworzy ani nie usuwa zdjęć.</p>
+<form id="check-form">
+<label for="token">Token operatora</label>
+<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+<button id="check-button" type="submit">Sprawdź połączenie</button>
+</form>
+<div id="result" role="status" aria-live="polite">Wklej token operatora i uruchom test.</div>
+<p class="note">Token jest wysyłany tylko w nagłówku HTTPS do tego serwera. Strona nie zapisuje go w pamięci przeglądarki ani w adresie.</p>
+</main>
+<script>
+(function(){
+  var form=document.getElementById('check-form');
+  var input=document.getElementById('token');
+  var button=document.getElementById('check-button');
+  var result=document.getElementById('result');
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    var token=input.value.trim();
+    input.value='';
+    if(!token){result.textContent='Wpisz token operatora.';return;}
+    button.disabled=true;
+    result.textContent='Sprawdzam połączenie...';
+    try{
+      var response=await fetch('/v1/operator/status',{
+        method:'GET',
+        headers:{'Authorization':'Bearer '+token},
+        cache:'no-store',
+        credentials:'same-origin'
+      });
+      var data=await response.json();
+      result.textContent=JSON.stringify(data,null,2);
+    }catch(error){
+      result.textContent='Nie udało się wykonać testu. Sprawdź połączenie i spróbuj ponownie.';
+    }finally{
+      input.value='';
+      button.disabled=false;
+    }
+  });
+})();
+</script>
+</body>
+</html>`;
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -111,17 +188,32 @@ async function ensureOwner() {
 }
 async function handle(req, res) {
   const requestOrigin = req.headers.origin;
+  let allowedRequestOrigin = null;
   if (requestOrigin) {
-    if (!appOrigin || requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed or APP_ORIGIN is not configured.' });
-    res.setHeader('Access-Control-Allow-Origin', appOrigin);
+    let normalizedOrigin = null;
+    let sameOrigin = false;
+    try {
+      normalizedOrigin = new URL(requestOrigin).origin;
+      const forwardedProto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+      const requestHost = req.headers.host;
+      sameOrigin = Boolean(requestHost) &&
+        normalizedOrigin === new URL(forwardedProto + '://' + requestHost).origin;
+    } catch {
+      return json(res, 403, { error: 'Invalid request origin.' });
+    }
+    if (!sameOrigin && (!appOrigin || normalizedOrigin !== appOrigin)) {
+      return json(res, 403, { error: 'Origin not allowed or APP_ORIGIN is not configured.' });
+    }
+    allowedRequestOrigin = normalizedOrigin;
+    res.setHeader('Access-Control-Allow-Origin', allowedRequestOrigin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   }
   if (req.method === 'OPTIONS') {
-    if (!appOrigin || requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed or APP_ORIGIN is not configured.' });
+    if (!allowedRequestOrigin) return json(res, 403, { error: 'Origin not allowed.' });
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': appOrigin,
+      'Access-Control-Allow-Origin': allowedRequestOrigin,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Max-Age': '600',
@@ -135,12 +227,48 @@ async function handle(req, res) {
   if (req.method === 'GET' && path === '/health') {
     return json(res, 200, { ok: true, service: 'szlakownik-photo-gallery-api' });
   }
+  if (req.method === 'GET' && path === '/operator-check') {
+    return html(res, 200, OPERATOR_CHECK_HTML);
+  }
   if (!path.startsWith('/v1/')) return json(res, 404, { error: 'Not found.' });
 
   // One private operator only. The unguessable one-time upload URL is the sole
   // exception because the browser's binary PUT does not send the API bearer token.
   if (!(req.method === 'PUT' && path.startsWith('/v1/uploads/')) && !authorized(req)) {
     return json(res, 401, { error: 'Unauthorized.' });
+  }
+
+  if (req.method === 'GET' && path === '/v1/operator/status') {
+    const [ownerResult, photosResult, assetsResult, intentsResult, nearbyResult, bucketsResult] = await Promise.all([
+      db.from('app_users').select('id,account_status').eq('id', PHOTO_GALLERY_OWNER_ID).maybeSingle(),
+      db.from('photos').select('id', { count: 'exact', head: true }).limit(0),
+      db.from('photo_assets').select('id', { count: 'exact', head: true }).limit(0),
+      db.from('photo_upload_intents').select('id', { count: 'exact', head: true }).limit(0),
+      db.rpc('photos_nearby', { p_latitude: 0, p_longitude: 0, p_radius_m: 100 }),
+      supabase.storage.listBuckets()
+    ]);
+    const bucket = bucketsResult.data?.find(item =>
+      item.name === PHOTO_GALLERY_BUCKET || item.id === PHOTO_GALLERY_BUCKET
+    );
+    const checks = {
+      database: !ownerResult.error,
+      operator_initialized: Boolean(ownerResult.data && ownerResult.data.account_status === 'active'),
+      photos_table: !photosResult.error,
+      photo_assets_table: !assetsResult.error,
+      upload_intents_table: !intentsResult.error,
+      nearby_function: !nearbyResult.error,
+      private_storage_bucket: Boolean(!bucketsResult.error && bucket && bucket.public === false)
+    };
+    const ok = Object.values(checks).every(Boolean);
+    if (!ok) {
+      for (const [name, result] of Object.entries({
+        operator: ownerResult, photos: photosResult, assets: assetsResult,
+        upload_intents: intentsResult, nearby: nearbyResult, buckets: bucketsResult
+      })) {
+        if (result?.error) console.error('[operator-status]', name, result.error);
+      }
+    }
+    return json(res, ok ? 200 : 503, { ok, checks });
   }
 
   if (req.method === 'GET' && path === '/v1/photos/nearby') {
