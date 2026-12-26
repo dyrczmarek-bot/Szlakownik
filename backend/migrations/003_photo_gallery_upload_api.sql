@@ -51,7 +51,7 @@ AS $$
         p.photo_type,
         p.caption,
         ST_Y(p.location::extensions.geometry) AS latitude,
-        ST_X(p.location::geometry) AS longitude,
+        ST_X(p.location::extensions.geometry) AS longitude,
         p.published_at
     FROM photo_gallery.photos p
     WHERE p.publication_status = 'published'
@@ -60,7 +60,7 @@ AS $$
           ST_SetSRID(ST_MakePoint(p_longitude, p_latitude), 4326)::extensions.geography,
           p_radius_m
       )
-    ORDER BY p.location <-> ST_SetSRID(ST_MakePoint(p_longitude, p_latitude), 4326)::geography
+    ORDER BY p.location <-> ST_SetSRID(ST_MakePoint(p_longitude, p_latitude), 4326)::extensions.geography
     LIMIT 200;
 $$;
 
