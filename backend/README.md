@@ -71,7 +71,7 @@ This step does not create public URLs, change bucket visibility, enable public a
 - Creates one-time upload intents and stores source files privately.
 - Lists only already-published nearby photos through a PostGIS RPC.
 - Publishing remains deliberately disabled. v0.84 adds processing for ordinary still images only: format validation, EXIF orientation, EXIF/IPTC/XMP/ICC-stripped display and thumbnail WebP variants, and private storage of those derivatives.
-- Panorama 360 review, deletion/report endpoints, media processing and public publication are not enabled in this first backend increment.
-- The API is deployed for private single-operator testing; the PWA is not yet connected to it.
+- Panorama 360 processing/review, deletion/report endpoints and public publication are not enabled.
+- The PWA 0.83 is connected to the single-operator API for controlled private tests. This is not a multi-user authentication model and must not be treated as a public release design.
 
-Before any public release, implement and test the remaining API endpoints, image signature validation and media processing, rate limits, monitoring, backups, privacy controls and production hosting. Do not expose the Supabase secret/service-role key to the browser.
+Before any public release, implement and test multi-user authentication/authorization, the remaining API endpoints, rate limits, monitoring, backups, privacy controls, operational recovery and production hosting. Test processed output on representative Android/iPhone images in the deployed service. Do not expose the Supabase secret/service-role key to the browser.
