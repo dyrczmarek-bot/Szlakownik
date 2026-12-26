@@ -315,6 +315,7 @@ AS $$
     JOIN photo_gallery.photos AS p ON p.id = pa.photo_id
     WHERE pa.storage_key = p_storage_key
       AND pa.retired_at IS NULL
+      AND p.publication_status <> 'deleted'
       AND (
         p.owner_user_id = photo_gallery_private.current_app_user_id()
         OR (
