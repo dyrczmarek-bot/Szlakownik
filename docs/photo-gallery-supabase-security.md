@@ -8,8 +8,9 @@ Migracja `002_supabase_photo_gallery_security.sql` dodaje warstwę specyficzną 
 - mapowanie `auth.users` na wewnętrzne `photo_gallery.app_users`;
 - polityki RLS dla wszystkich tabel galerii;
 - ograniczone uprawnienia SQL dla ról `anon` i `authenticated`;
-- prywatny bucket `szlakownik-photo-gallery`;
+- kontrolę konfiguracji prywatnego bucketu `szlakownik-photo-gallery` utworzonego wcześniej w Supabase;
 - polityki Storage rozróżniające oryginały i publiczne warianty;
+- historię plików: zastąpione zasoby są wycofywane, a nie kasowane z tabeli, żeby zachować historię kontroli jakości;
 - kontrolowane funkcje RPC do akceptacji panoramy, publikacji i usuwania zdjęcia.
 
 **Kolejność:** najpierw `001_photo_gallery.sql`, następnie `002_supabase_photo_gallery_security.sql`. Nie uruchamiać drugiej migracji w bazie, w której pierwsza nie zakończyła się prawidłowo.
@@ -25,7 +26,7 @@ Funkcje `SECURITY DEFINER` znajdują się w schemacie `photo_gallery_private`, k
 - Niezalogowany użytkownik może odczytać wyłącznie opublikowane zdjęcia i ich warianty pochodne.
 - Zalogowany autor może odczytać własne szkice i wszystkie własne pliki, w tym oryginał.
 - Inni użytkownicy nie otrzymują dostępu do plików źródłowych.
-- Użytkownik może utworzyć szkic, zmienić podpis własnego szkicu, dodać/usunąć pliki szkicu i wysłać zgłoszenie dotyczące opublikowanego zdjęcia.
+- Użytkownik może utworzyć szkic, zmienić podpis własnego szkicu, dodać pliki szkicu i wycofać jego pliki, a także wysłać zgłoszenie dotyczące opublikowanego zdjęcia.
 - Bezpośrednia zmiana właściciela, statusów publikacji, statusu kontroli jakości i pól moderacji jest zablokowana uprawnieniami kolumnowymi/RLS.
 
 ### Panorama 360°
@@ -33,11 +34,16 @@ Funkcje `SECURITY DEFINER` znajdują się w schemacie `photo_gallery_private`, k
 - Funkcja `photo_gallery_private.review_own_panorama` wymaga podglądu, manifestu i kafli panoramy.
 - Autor musi jawnie oznaczyć każdy kafel jako `keep` albo `retake`; decyzja jest zapisywana w tabelach historii kontroli jakości.
 - Publikacja panoramy wymaga stanu `approved_by_author`.
-- Po decyzji `needs_recapture` trzeba wgrać nowy podgląd, manifest i zestaw kafli przed ponowną kontrolą.
+- Po decyzji `needs_recapture` trzeba najpierw wycofać poprzedni podgląd, manifest i wszystkie stare kafle, a następnie wgrać nowy podgląd, manifest i kompletny zestaw kafli przed ponowną kontrolą.
+- Rekordy wycofanych plików pozostają w bazie, dzięki czemu wcześniejsze decyzje `keep`/`retake` zachowują historię.
 - Po zakończeniu wysyłania zwykłego zdjęcia lub zaakceptowanej panoramy funkcja `photo_gallery_private.publish_own_photo` sprawdza wymagane rekordy i obecność plików w Storage.
 
 ### Magazyn plików
-Bucket jest prywatny. Oryginały (`source`) są dostępne wyłącznie właścicielowi. Warianty pochodne mogą być pobierane przez wszystkich dopiero po publikacji zdjęcia. Polityki ograniczające są również dodane jako polityki RLS typu RESTRICTIVE, aby inne ogólne polityki Storage nie rozszerzyły dostępu do tego konkretnego bucketu.
+Bucket jest prywatny. Oryginały (`source`) są dostępne wyłącznie właścicielowi, dopóki zdjęcie nie zostanie usunięte. Warianty pochodne mogą być pobierane przez wszystkich dopiero po publikacji zdjęcia. Polityki ograniczające są również dodane jako polityki RLS typu RESTRICTIVE, aby inne ogólne polityki Storage nie rozszerzyły dostępu do tego konkretnego bucketu.
+
+**Ważne:** bucketu nie tworzymy ani nie modyfikujemy przez SQL. Tabela `storage` jest zarządzana przez Supabase. Przed migracją 002 utwórz w panelu Supabase prywatny bucket `szlakownik-photo-gallery` z limitem **50 MiB** i dokładnie tymi typami MIME: `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/heic`, `application/json`. Migracja tylko odczyta konfigurację i przerwie się, jeśli jej nie będzie albo będzie niezgodna.
+
+Wymiana pliku w szkicu odbywa się w tej kolejności: usuń stary obiekt przez Storage API, oznacz jego rekord `retired_at`, a następnie dodaj nowy rekord i prześlij plik pod nowym, unikalnym kluczem. Nie używaj `upsert` ani nadpisywania istniejącej ścieżki. Storage ma blokadę aktualizacji obiektów w tym bucketcie; nowy plik musi dostać nową nazwę. Nie usuwaj rekordu `photo_assets`, bo jest częścią historii kontroli jakości.
 
 ## Co nadal musi zrobić backend/API
 
@@ -54,6 +60,11 @@ SQL nie potwierdza, że obraz jest prawidłową sferą 360° ani że jego jakoś
 
 ## Ustawienie Supabase Dashboard
 
+1. W **Storage → Buckets** utwórz prywatny bucket `szlakownik-photo-gallery`.
+2. Ustaw maksymalny rozmiar pliku na **50 MiB**.
+3. Ustaw dozwolone typy MIME: `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/heic`, `application/json`.
+4. Dopiero po utworzeniu bucketu uruchom migrację 002. Skrypt sprawdzi, czy ustawienia są dokładnie zgodne.
+
 Schemat `photo_gallery` można dodać do **Project Settings → API → Exposed schemas** dopiero wtedy, gdy klient ma korzystać z jego tabel przez Data API. Schemat `photo_gallery_private` musi pozostać niewystawiony na stałe. Wywołania uprzywilejowanych funkcji powinny przechodzić przez zaufane API Szlakownika, a nie bezpośrednio z przeglądarki. Ograniczone uprawnienia i RLS z migracji pozostają obowiązkowe.
 
 Nigdy nie umieszczać klucza `service_role` w aplikacji przeglądarkowej ani mobilnej. Klucz ten omija RLS. Operacje administracyjne i moderacyjne muszą pozostać po stronie zaufanego serwera.
@@ -65,6 +76,9 @@ Migracja wymaga testu w osobnym projekcie Supabase:
 - konto A: widzi i edytuje własny szkic, nie widzi szkiców konta B;
 - konto A: nie może zmienić właściciela ani samodzielnie ustawić statusu publikacji/akceptacji;
 - konto B: nie może pobrać oryginału ani usunąć zdjęcia konta A;
+- wycofany zasób: po usunięciu obiektu przez Storage API nie jest już widoczny ani możliwy do pobrania, a jego rekord i historia kontroli pozostają;
+- próba nadpisania pliku przez `upsert`: odrzucona; wymiana używa nowego, unikalnego klucza;
+- bucket nie istnieje lub ma inny limit/typy MIME: migracja 002 przerywa się przed założeniem polityk;
 - panorama bez akceptacji: publikacja odrzucona;
 - panorama zaakceptowana przez autora: publikacja możliwa po obecności wymaganych plików;
 - panorama odrzucona: ponowna akceptacja wymaga nowego podglądu, manifestu i kafli;
