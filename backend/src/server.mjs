@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
+import { processPhotoImage } from './image-processor.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
@@ -40,6 +41,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
 const db = supabase.schema('photo_gallery');
 const MAX_BODY_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const photoProcessingJobs = new Map();
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -178,6 +180,163 @@ function routeFields(route) {
     route_fingerprint: typeof route.fingerprint === 'string' && /^[a-f0-9]{64}$/i.test(route.fingerprint) ? route.fingerprint : null
   };
 }
+
+
+async function processUploadedPhoto(photoId, assetId) {
+  const { data: photo, error: photoError } = await db.from('photos')
+    .select('id,owner_user_id,publication_status,photo_type')
+    .eq('id', photoId)
+    .maybeSingle();
+  if (photoError) throw photoError;
+  if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID || photo.publication_status !== 'draft') {
+    throw Object.assign(new Error('Draft photo not found.'), { status: 404 });
+  }
+  if (photo.photo_type !== 'ordinary') {
+    throw Object.assign(new Error('Panorama processing is not enabled in this stage.'), { status: 409 });
+  }
+
+  const { data: source, error: sourceError } = await db.from('photo_assets')
+    .select('id,photo_id,asset_role,storage_key,mime_type,byte_size,sha256')
+    .eq('id', assetId)
+    .eq('photo_id', photoId)
+    .maybeSingle();
+  if (sourceError) throw sourceError;
+  if (!source || source.asset_role !== 'source' ||
+      typeof source.storage_key !== 'string' ||
+      !source.storage_key.startsWith('source/' + photoId + '/')) {
+    throw Object.assign(new Error('Private source image not found.'), { status: 404 });
+  }
+
+  const { data: existingVariants, error: variantsError } = await db.from('photo_assets')
+    .select('id,asset_role,mime_type,byte_size,width_px,height_px,sha256')
+    .eq('photo_id', photoId)
+    .in('asset_role', ['display', 'thumbnail']);
+  if (variantsError) throw variantsError;
+
+  const existing = existingVariants || [];
+  const existingDisplay = existing.find(item => item.asset_role === 'display');
+  const existingThumbnail = existing.find(item => item.asset_role === 'thumbnail');
+  if (existingDisplay && existingThumbnail) {
+    return {
+      processing_status: 'ready',
+      exif_removed: true,
+      processed_assets: existing
+    };
+  }
+  if (existing.length > 0) {
+    throw Object.assign(new Error('A partial image-processing result exists and needs operator review.'), { status: 409 });
+  }
+
+  if (!ALLOWED_MIME.has(String(source.mime_type || '').toLowerCase())) {
+    throw Object.assign(new Error('The stored source image type is not supported.'), { status: 422 });
+  }
+  const { data: sourceBlob, error: downloadError } = await supabase.storage
+    .from(PHOTO_GALLERY_BUCKET)
+    .download(source.storage_key);
+  if (downloadError) throw downloadError;
+  if (!sourceBlob || typeof sourceBlob.arrayBuffer !== 'function') {
+    throw Object.assign(new Error('The private source image could not be read.'), { status: 500 });
+  }
+
+  const sourceBytes = Buffer.from(await sourceBlob.arrayBuffer());
+  if (sourceBytes.length !== Number(source.byte_size)) {
+    throw Object.assign(new Error('The private source image size does not match its database record.'), { status: 422 });
+  }
+  const processed = await processPhotoImage(sourceBytes, source.mime_type);
+  const sourceDigest = sha256(sourceBytes);
+
+  const { error: sourceUpdateError } = await db.from('photo_assets')
+    .update({
+      sha256: sourceDigest,
+      width_px: processed.source.width,
+      height_px: processed.source.height
+    })
+    .eq('id', source.id)
+    .eq('photo_id', photoId);
+  if (sourceUpdateError) throw sourceUpdateError;
+
+  const displayId = randomUUID();
+  const thumbnailId = randomUUID();
+  const displayKey = 'display/' + photoId + '/' + displayId + '.webp';
+  const thumbnailKey = 'thumbnail/' + photoId + '/' + thumbnailId + '.webp';
+  const variants = [
+    {
+      id: displayId,
+      photo_id: photoId,
+      asset_role: 'display',
+      storage_key: displayKey,
+      mime_type: 'image/webp',
+      byte_size: processed.display.byteSize,
+      width_px: processed.display.width,
+      height_px: processed.display.height,
+      sha256: sha256(processed.display.buffer)
+    },
+    {
+      id: thumbnailId,
+      photo_id: photoId,
+      asset_role: 'thumbnail',
+      storage_key: thumbnailKey,
+      mime_type: 'image/webp',
+      byte_size: processed.thumbnail.byteSize,
+      width_px: processed.thumbnail.width,
+      height_px: processed.thumbnail.height,
+      sha256: sha256(processed.thumbnail.buffer)
+    }
+  ];
+
+  const uploadedKeys = [];
+  try {
+    const displayUpload = await supabase.storage.from(PHOTO_GALLERY_BUCKET).upload(
+      displayKey,
+      processed.display.buffer,
+      { contentType: 'image/webp', cacheControl: '31536000', upsert: false }
+    );
+    if (displayUpload.error) throw displayUpload.error;
+    uploadedKeys.push(displayKey);
+
+    const thumbnailUpload = await supabase.storage.from(PHOTO_GALLERY_BUCKET).upload(
+      thumbnailKey,
+      processed.thumbnail.buffer,
+      { contentType: 'image/webp', cacheControl: '31536000', upsert: false }
+    );
+    if (thumbnailUpload.error) throw thumbnailUpload.error;
+    uploadedKeys.push(thumbnailKey);
+
+    const { data: inserted, error: insertError } = await db.from('photo_assets')
+      .insert(variants)
+      .select('id,asset_role,mime_type,byte_size,width_px,height_px,sha256');
+    if (insertError) throw insertError;
+
+    return {
+      processing_status: 'ready',
+      exif_removed: processed.exifRemoved,
+      source: {
+        width_px: processed.source.width,
+        height_px: processed.source.height,
+        sha256: sourceDigest
+      },
+      processed_assets: inserted || []
+    };
+  } catch (error) {
+    if (uploadedKeys.length) {
+      const { error: cleanupError } = await supabase.storage.from(PHOTO_GALLERY_BUCKET).remove(uploadedKeys);
+      if (cleanupError) console.error('[photo-gallery-processing] cleanup failed', cleanupError);
+    }
+    throw error;
+  }
+}
+
+function processUploadedPhotoOnce(photoId, assetId) {
+  const active = photoProcessingJobs.get(photoId);
+  if (active) return active;
+
+  const job = processUploadedPhoto(photoId, assetId).finally(() => {
+    if (photoProcessingJobs.get(photoId) === job) photoProcessingJobs.delete(photoId);
+  });
+  photoProcessingJobs.set(photoId, job);
+  return job;
+}
+
 async function ensureOwner() {
   const { error } = await db.from('app_users').upsert({
     id: PHOTO_GALLERY_OWNER_ID,
@@ -386,11 +545,25 @@ async function handle(req, res) {
 
   const completeMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/assets\/([0-9a-f-]{36})\/complete$/i);
   if (req.method === 'POST' && completeMatch) {
-    const { data, error } = await db.from('photo_assets').select('id,photo_id,asset_role,mime_type,byte_size')
-      .eq('id', completeMatch[2]).eq('photo_id', completeMatch[1]).maybeSingle();
+    const { data, error } = await db.from('photo_assets')
+      .select('id,photo_id,asset_role,mime_type,byte_size')
+      .eq('id', completeMatch[2])
+      .eq('photo_id', completeMatch[1])
+      .maybeSingle();
     if (error) throw error;
-    if (!data) return json(res, 404, { error: 'Uploaded asset not found.' });
-    return json(res, 200, { complete: true, asset: data, processing_status: 'pending' });
+    if (!data || data.asset_role !== 'source') {
+      return json(res, 404, { error: 'Uploaded source asset not found.' });
+    }
+
+    const processing = await processUploadedPhotoOnce(completeMatch[1], completeMatch[2]);
+    return json(res, 200, {
+      complete: true,
+      asset: data,
+      processing_status: processing.processing_status,
+      exif_removed: processing.exif_removed,
+      source: processing.source || null,
+      processed_assets: processing.processed_assets || []
+    });
   }
 
   if (/^\/v1\/photos\/[0-9a-f-]+\/publish$/i.test(path)) {
