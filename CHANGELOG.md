@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.85 — zweryfikowany prywatny podgląd zdjęć
+- Dodano endpoint operatora, który ponownie pobiera zapisane kopie WebP z prywatnego Supabase Storage i weryfikuje ich format, wymiary, rozmiar, SHA-256 oraz brak EXIF, IPTC, XMP i ICC.
+- Dodano ekran /operator-preview do lokalnego podania UUID i tokenu operatora oraz wyświetlenia wyłącznie sprawdzonych kopii display i thumbnail.
+- Podpisane adresy podglądu są krótkotrwałe (180 sekund); oryginał source nigdy nie jest udostępniany przez podgląd.
+- Nie zmieniono RLS, polityk Storage, widoczności bucketa ani statusów publikacji. Nie dodano migracji SQL.
+- Bez zmian w PWA, mapie, nawigacji, routingu i lokalnym zapisie zdjęć. Panorama 360° i publiczna publikacja pozostają wyłączone.
+
+
 ## 0.82 — fundament architektury galerii zdjęć (bez publicznej publikacji)
 - Dodano niezależnego od dostawcy klienta REST, który komunikuje się wyłącznie z przyszłym API Szlakownika.
 - Dodano bazowy schemat PostgreSQL/PostGIS dla użytkowników, zdjęć z pozycją GPS, plików, kontroli jakości panoram 360° i zgłoszeń.
