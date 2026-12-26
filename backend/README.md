@@ -47,7 +47,7 @@ npm install
 npm start
 ```
 
-Health check: `GET /health`.
+Health check: `GET /health`. Private operator diagnostics: open `/operator-check` on the same Render service, paste the `PHOTO_GALLERY_OPERATOR_TOKEN` locally, and run the read-only test. The page never stores the token or sends it in the URL. The diagnostic endpoint is `GET /v1/operator/status` and checks the operator row, core gallery tables, nearby-photo RPC, and that the configured Storage bucket remains private.
 
 All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`, except the one-time upload URL returned by an authenticated upload-intent request. Upload URLs are random, single-use, expire after 10 minutes and accept only JPEG, PNG or WebP up to 50 MB. Uploaded originals remain in the private bucket.
 
@@ -58,6 +58,6 @@ All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`,
 - Lists only already-published nearby photos through a PostGIS RPC.
 - Publishing is deliberately disabled until a safe image-processing step creates EXIF-stripped display and thumbnail assets.
 - Panorama 360 review, deletion/report endpoints, media processing and public publication are not enabled in this first backend increment.
-- This service is not yet deployed and the PWA is not yet connected to it.
+- The API is deployed for private single-operator testing; the PWA is not yet connected to it.
 
 Before any public release, implement and test the remaining API endpoints, image signature validation and media processing, rate limits, monitoring, backups, privacy controls and production hosting. Do not expose the Supabase secret/service-role key to the browser.
