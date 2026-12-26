@@ -350,7 +350,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM photo_gallery.photo_assets AS pa
@@ -359,8 +359,7 @@ AS $
       AND p.owner_user_id = photo_gallery_private.current_app_user_id()
       AND p.publication_status = 'draft'
   );
-$;
-
+$$;
 REVOKE ALL ON FUNCTION photo_gallery_private.can_read_storage_key(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION photo_gallery_private.can_write_storage_key(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION photo_gallery_private.can_delete_storage_key(text) FROM PUBLIC;
