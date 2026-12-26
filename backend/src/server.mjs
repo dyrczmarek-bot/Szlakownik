@@ -9,10 +9,11 @@ const PHOTO_GALLERY_OPERATOR_TOKEN = process.env.PHOTO_GALLERY_OPERATOR_TOKEN;
 const PHOTO_GALLERY_OWNER_ID = process.env.PHOTO_GALLERY_OWNER_ID;
 const PHOTO_GALLERY_BUCKET = process.env.PHOTO_GALLERY_BUCKET || 'szlakownik-photo-gallery';
 const PUBLIC_API_BASE_URL = process.env.PUBLIC_API_BASE_URL;
+const APP_ORIGIN = process.env.APP_ORIGIN;
 
 for (const [name, value] of Object.entries({
   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PHOTO_GALLERY_OPERATOR_TOKEN,
-  PHOTO_GALLERY_OWNER_ID, PUBLIC_API_BASE_URL
+  PHOTO_GALLERY_OWNER_ID, PUBLIC_API_BASE_URL, APP_ORIGIN
 })) {
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
 }
@@ -23,6 +24,10 @@ if (PHOTO_GALLERY_OPERATOR_TOKEN.length < 32) {
   throw new Error('PHOTO_GALLERY_OPERATOR_TOKEN must contain at least 32 characters.');
 }
 const apiBase = new URL(PUBLIC_API_BASE_URL);
+const appOrigin = new URL(APP_ORIGIN).origin;
+if (new URL(APP_ORIGIN).protocol !== 'https:' && new URL(APP_ORIGIN).hostname !== 'localhost') {
+  throw new Error('APP_ORIGIN must use HTTPS outside localhost.');
+}
 if (apiBase.protocol !== 'https:' && apiBase.hostname !== 'localhost') {
   throw new Error('PUBLIC_API_BASE_URL must use HTTPS outside localhost.');
 }
@@ -103,6 +108,25 @@ async function ensureOwner() {
   if (error) throw error;
 }
 async function handle(req, res) {
+  const requestOrigin = req.headers.origin;
+  if (requestOrigin) {
+    if (requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed.' });
+    res.setHeader('Access-Control-Allow-Origin', appOrigin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') {
+    if (requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed.' });
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': appOrigin,
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Max-Age': '600',
+      'Vary': 'Origin'
+    });
+    return res.end();
+  }
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname.replace(/\/$/, '') || '/';
 
@@ -252,7 +276,7 @@ const server = createServer((req, res) => {
     else res.destroy();
   });
 });
-server.listen(PORT, async () => {
+server.listen(PORT, '0.0.0.0', async () => {
   try {
     await ensureOwner();
     console.log(`Szlakownik photo gallery API listening on ${PORT}`);
