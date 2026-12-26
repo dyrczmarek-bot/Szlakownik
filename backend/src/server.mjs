@@ -567,7 +567,7 @@ async function handle(req, res) {
   }
 
   if (/^\/v1\/photos\/[0-9a-f-]+\/publish$/i.test(path)) {
-    return json(res, 409, { error: 'Publishing is disabled until a safe image-processing step creates EXIF-stripped display and thumbnail assets.' });
+    return json(res, 409, { error: 'Publishing remains disabled during private testing. Processed assets are still private and no public photo delivery is enabled.' });
   }
   return json(res, 404, { error: 'Not found.' });
 }
