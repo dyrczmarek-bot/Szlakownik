@@ -3101,6 +3101,7 @@ function showTrailPhotoPreview(file){
  $('trailPhotoSaveDraft').disabled=false;
  $('trailPhotoDone').hidden=false;
  setTrailPhotoStep('preview');
+ updatePhotoGalleryUploadButton();
 }
 function releaseTrailPhotoPreview(){
  if(trailPhotoPreviewUrl){URL.revokeObjectURL(trailPhotoPreviewUrl);trailPhotoPreviewUrl='';}
