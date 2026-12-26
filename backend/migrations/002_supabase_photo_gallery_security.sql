@@ -314,13 +314,14 @@ DECLARE
   v_item jsonb;
   v_asset_id uuid;
   v_decision text;
+  v_last_recapture_at timestamptz;
 BEGIN
   v_app_user_id := photo_gallery.current_app_user_id();
   IF v_app_user_id IS NULL THEN
     RAISE EXCEPTION 'Sign-in is required to review a panorama.';
   END IF;
 
-  IF p_outcome NOT IN ('approved_by_author', 'needs_recapture') THEN
+  IF p_outcome IS NULL OR p_outcome NOT IN ('approved_by_author', 'needs_recapture') THEN
     RAISE EXCEPTION 'Invalid panorama review outcome.';
   END IF;
   IF p_decisions IS NULL OR jsonb_typeof(p_decisions) <> 'array' THEN
@@ -353,6 +354,37 @@ BEGIN
     WHERE photo_id = p_photo_id AND asset_role = 'panorama_tile'
   ) THEN
     RAISE EXCEPTION 'A preview, manifest and at least one panorama tile are required before review.';
+  END IF;
+
+  -- After a rejected review, require a freshly generated preview, manifest and tile set.
+  -- Replacing selected assets therefore cannot silently reuse the old panorama preview.
+  SELECT max(reviewed_at)
+    INTO v_last_recapture_at
+  FROM photo_gallery.photo_quality_reviews
+  WHERE photo_id = p_photo_id
+    AND outcome = 'needs_recapture';
+
+  IF v_last_recapture_at IS NOT NULL AND (
+    NOT EXISTS (
+      SELECT 1 FROM photo_gallery.photo_assets
+      WHERE photo_id = p_photo_id
+        AND asset_role = 'panorama_preview'
+        AND created_at > v_last_recapture_at
+    )
+    OR NOT EXISTS (
+      SELECT 1 FROM photo_gallery.photo_assets
+      WHERE photo_id = p_photo_id
+        AND asset_role = 'panorama_manifest'
+        AND created_at > v_last_recapture_at
+    )
+    OR NOT EXISTS (
+      SELECT 1 FROM photo_gallery.photo_assets
+      WHERE photo_id = p_photo_id
+        AND asset_role = 'panorama_tile'
+        AND created_at > v_last_recapture_at
+    )
+  ) THEN
+    RAISE EXCEPTION 'After retaking panorama images, upload a new preview, manifest and tile set before author review.';
   END IF;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_decisions)
