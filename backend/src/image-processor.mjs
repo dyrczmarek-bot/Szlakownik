@@ -50,9 +50,32 @@ async function makeVariant(input, maxEdge, quality) {
   };
 }
 
+export async function inspectProcessedImage(input) {
+  if (!Buffer.isBuffer(input) || input.length === 0) {
+    throw new ImageProcessingError('The processed image is empty or invalid.', 500);
+  }
+
+  let metadata;
+  try {
+    metadata = await createSharp(input).metadata();
+  } catch {
+    throw new ImageProcessingError('The processed image could not be decoded.', 500);
+  }
+
+  return {
+    format: metadata.format || null,
+    width: Number(metadata.width || 0),
+    height: Number(metadata.height || 0),
+    hasExif: Boolean(metadata.exif),
+    hasIptc: Boolean(metadata.iptc),
+    hasXmp: Boolean(metadata.xmp),
+    hasIcc: Boolean(metadata.icc)
+  };
+}
+
 async function assertNoMetadata(variant) {
-  const metadata = await createSharp(variant.buffer).metadata();
-  if (metadata.exif || metadata.iptc || metadata.xmp || metadata.icc) {
+  const metadata = await inspectProcessedImage(variant.buffer);
+  if (metadata.hasExif || metadata.hasIptc || metadata.hasXmp || metadata.hasIcc) {
     throw new ImageProcessingError('The processed image still contains embedded metadata.', 500);
   }
   if (metadata.format !== 'webp') {

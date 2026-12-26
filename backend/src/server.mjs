@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
-import { processPhotoImage } from './image-processor.mjs';
+import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
@@ -60,7 +60,7 @@ function html(res, status, body) {
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   });
   res.end(body);
 }
@@ -70,6 +70,7 @@ const OPERATOR_CHECK_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Szlakownik — test prywatnego API</title>
 <style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif}
@@ -130,6 +131,197 @@ button:disabled{opacity:.55}
 </script>
 </body>
 </html>`;
+const OPERATOR_PREVIEW_HTML = `<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Szlakownik — prywatny podgląd zdjęcia</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}
+main{border:1px solid #8886;border-radius:14px;padding:20px}
+h1{font-size:1.45rem;margin-top:0}
+label{display:block;font-weight:650;margin:16px 0 6px}
+input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #8888;border-radius:8px;font:inherit}
+button{margin-top:16px;padding:12px 18px;border:0;border-radius:8px;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55}
+#result{margin:16px 0;padding:12px;border-radius:8px;background:#8882;white-space:pre-wrap;overflow-wrap:anywhere}
+figure{margin:18px 0}
+img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#7772;border-radius:10px}
+figcaption{font-weight:650;margin:8px 0}
+.note{font-size:.92rem;opacity:.85}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Prywatny podgląd zdjęcia Szlakownika</h1>
+<p>Podgląd dostępny tylko dla operatora. Oryginał ze źródłowymi metadanymi nie jest wyświetlany — pokazujemy wyłącznie sprawdzone kopie WebP.</p>
+<form id="preview-form">
+<label for="photo-id">ID zdjęcia</label>
+<input id="photo-id" inputmode="text" autocomplete="off" spellcheck="false" placeholder="UUID zdjęcia" required>
+<label for="token">Token operatora</label>
+<input id="token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required>
+<button id="preview-button" type="submit">Sprawdź i pokaż kopie</button>
+</form>
+<div id="result" role="status" aria-live="polite">Wpisz ID zdjęcia i token operatora. Token zostanie wyczyszczony po zapytaniu i nie jest zapisywany.</div>
+<section id="preview" hidden>
+<figure>
+<figcaption>Obraz do wyświetlania — WebP</figcaption>
+<img id="display-image" alt="Prywatna kopia obrazu do wyświetlania">
+</figure>
+<figure>
+<figcaption>Miniatura — WebP</figcaption>
+<img id="thumbnail-image" alt="Prywatna miniatura zdjęcia">
+</figure>
+<p class="note">Obrazy są pobierane wyłącznie przez uwierzytelnione żądania operatora i nie otrzymują udostępnialnych linków. Bucket pozostaje prywatny, zdjęcie pozostaje szkicem.</p>
+</section>
+</main>
+<script>
+(function(){
+  var form=document.getElementById('preview-form');
+  var idInput=document.getElementById('photo-id');
+  var tokenInput=document.getElementById('token');
+  var button=document.getElementById('preview-button');
+  var result=document.getElementById('result');
+  var preview=document.getElementById('preview');
+  var display=document.getElementById('display-image');
+  var thumbnail=document.getElementById('thumbnail-image');
+  var displayObjectUrl=null;
+  var thumbnailObjectUrl=null;
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    var photoId=idInput.value.trim();
+    var token=tokenInput.value.trim();
+    tokenInput.value='';
+    preview.hidden=true;
+    display.removeAttribute('src');
+    thumbnail.removeAttribute('src');
+    if(displayObjectUrl) URL.revokeObjectURL(displayObjectUrl);
+    if(thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+    displayObjectUrl=null;
+    thumbnailObjectUrl=null;
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(photoId)){
+      result.textContent='Wpisz prawidłowy identyfikator UUID zdjęcia.';
+      return;
+    }
+    if(!token){result.textContent='Wpisz token operatora.';return;}
+    button.disabled=true;
+    result.textContent='Sprawdzam zapisane kopie w prywatnym magazynie...';
+    try{
+      var headers={'Authorization':'Bearer '+token,'Accept':'application/json'};
+      var response=await fetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview',{
+        method:'GET',
+        headers:headers,
+        cache:'no-store',
+        credentials:'same-origin'
+      });
+      var data=await response.json();
+      if(!response.ok || !data.ok) throw new Error(data.error || 'Nie udało się potwierdzić kopii zdjęcia.');
+      var displayResponse=await fetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview/display',{
+        method:'GET',headers:headers,cache:'no-store',credentials:'same-origin'
+      });
+      if(!displayResponse.ok) throw new Error('Nie udało się pobrać zweryfikowanej kopii display.');
+      var thumbnailResponse=await fetch('/v1/photos/'+encodeURIComponent(photoId)+'/private-preview/thumbnail',{
+        method:'GET',headers:headers,cache:'no-store',credentials:'same-origin'
+      });
+      if(!thumbnailResponse.ok) throw new Error('Nie udało się pobrać zweryfikowanej miniatury.');
+      var displayBlob=await displayResponse.blob();
+      var thumbnailBlob=await thumbnailResponse.blob();
+      if(displayObjectUrl) URL.revokeObjectURL(displayObjectUrl);
+      if(thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+      displayObjectUrl=URL.createObjectURL(displayBlob);
+      thumbnailObjectUrl=URL.createObjectURL(thumbnailBlob);
+      display.src=displayObjectUrl;
+      thumbnail.src=thumbnailObjectUrl;
+      preview.hidden=false;
+      result.textContent='Weryfikacja poprawna. Dwie kopie WebP zostały ponownie odczytane z Supabase. EXIF, IPTC, XMP i ICC: brak. SHA-256 i rozmiary: zgodne. Zdjęcie nadal ma status draft.';
+    }catch(error){
+      result.textContent=error && error.message ? error.message : 'Nie udało się sprawdzić podglądu.';
+    }finally{
+      token='';
+      tokenInput.value='';
+      button.disabled=false;
+    }
+  });
+  window.addEventListener('pagehide',function(){
+    if(displayObjectUrl) URL.revokeObjectURL(displayObjectUrl);
+    if(thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+  });
+  [display,thumbnail].forEach(function(img){
+    img.addEventListener('error',function(){
+      result.textContent='Nie udało się wyświetlić zweryfikowanej kopii. Uruchom podgląd ponownie.';
+      preview.hidden=true;
+    });
+  });
+})();
+</script>
+</body>
+</html>`;
+
+async function inspectStoredVariant(asset, photoId, expectedRole) {
+  const validKey = typeof asset.storage_key === 'string' &&
+    asset.storage_key.startsWith(expectedRole + '/' + photoId + '/');
+  if (!validKey || asset.asset_role !== expectedRole || asset.mime_type !== 'image/webp') {
+    return {
+      ok: false,
+      role: expectedRole,
+      checks: { asset_record: false, storage_key: validKey, mime_type: asset.mime_type === 'image/webp' }
+    };
+  }
+
+  const { data: blob, error } = await supabase.storage
+    .from(PHOTO_GALLERY_BUCKET)
+    .download(asset.storage_key);
+  if (error || !blob || typeof blob.arrayBuffer !== 'function') {
+    return {
+      ok: false,
+      role: expectedRole,
+      checks: { asset_record: true, object_downloaded: false }
+    };
+  }
+
+  const bytes = Buffer.from(await blob.arrayBuffer());
+  let metadata;
+  try {
+    metadata = await inspectProcessedImage(bytes);
+  } catch {
+    return {
+      ok: false,
+      role: expectedRole,
+      checks: { asset_record: true, object_downloaded: true, image_decoded: false }
+    };
+  }
+
+  const hashMatches = typeof asset.sha256 === 'string' &&
+    asset.sha256.trim().toLowerCase() === sha256(bytes);
+  const checks = {
+    asset_record: true,
+    object_downloaded: true,
+    image_decoded: true,
+    mime_type: metadata.format === 'webp' && asset.mime_type === 'image/webp',
+    byte_size: bytes.length === Number(asset.byte_size),
+    dimensions: metadata.width === Number(asset.width_px) &&
+      metadata.height === Number(asset.height_px),
+    sha256: hashMatches,
+    exif_absent: !metadata.hasExif,
+    iptc_absent: !metadata.hasIptc,
+    xmp_absent: !metadata.hasXmp,
+    icc_absent: !metadata.hasIcc
+  };
+  return {
+    ok: Object.values(checks).every(Boolean),
+    role: expectedRole,
+    width_px: metadata.width,
+    height_px: metadata.height,
+    byte_size: bytes.length,
+    checks,
+    bytes
+  };
+}
+
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -289,7 +481,7 @@ async function processUploadedPhoto(photoId, assetId) {
     const displayUpload = await supabase.storage.from(PHOTO_GALLERY_BUCKET).upload(
       displayKey,
       processed.display.buffer,
-      { contentType: 'image/webp', cacheControl: '31536000', upsert: false }
+      { contentType: 'image/webp', cacheControl: '0', upsert: false }
     );
     if (displayUpload.error) throw displayUpload.error;
     uploadedKeys.push(displayKey);
@@ -297,7 +489,7 @@ async function processUploadedPhoto(photoId, assetId) {
     const thumbnailUpload = await supabase.storage.from(PHOTO_GALLERY_BUCKET).upload(
       thumbnailKey,
       processed.thumbnail.buffer,
-      { contentType: 'image/webp', cacheControl: '31536000', upsert: false }
+      { contentType: 'image/webp', cacheControl: '0', upsert: false }
     );
     if (thumbnailUpload.error) throw thumbnailUpload.error;
     uploadedKeys.push(thumbnailKey);
@@ -389,6 +581,9 @@ async function handle(req, res) {
   if (req.method === 'GET' && path === '/operator-check') {
     return html(res, 200, OPERATOR_CHECK_HTML);
   }
+  if (req.method === 'GET' && path === '/operator-preview') {
+    return html(res, 200, OPERATOR_PREVIEW_HTML);
+  }
   if (!path.startsWith('/v1/')) return json(res, 404, { error: 'Not found.' });
 
   // One private operator only. The unguessable one-time upload URL is the sole
@@ -428,6 +623,92 @@ async function handle(req, res) {
       }
     }
     return json(res, ok ? 200 : 503, { ok, checks });
+  }
+
+  const privatePreviewAssetMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/private-preview\/(display|thumbnail)$/i);
+  if (req.method === 'GET' && privatePreviewAssetMatch) {
+    const photoId = privatePreviewAssetMatch[1];
+    const role = privatePreviewAssetMatch[2];
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,photo_type,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.photo_type !== 'ordinary' || photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Private preview is available only for ordinary draft photos.' });
+    }
+
+    const { data: asset, error: assetError } = await db.from('photo_assets')
+      .select('id,photo_id,asset_role,storage_key,mime_type,byte_size,width_px,height_px,sha256')
+      .eq('photo_id', photoId)
+      .eq('asset_role', role)
+      .maybeSingle();
+    if (assetError) throw assetError;
+    if (!asset) return json(res, 404, { error: 'Processed preview asset not found.' });
+
+    const inspected = await inspectStoredVariant(asset, photoId, role);
+    if (!inspected.ok) {
+      const { bytes, ...summary } = inspected;
+      return json(res, 409, { ok: false, error: 'Stored image verification failed.', checks: summary });
+    }
+    res.writeHead(200, {
+      'content-type': 'image/webp',
+      'content-length': inspected.bytes.length,
+      'cache-control': 'private, no-store, max-age=0',
+      'pragma': 'no-cache',
+      'x-content-type-options': 'nosniff',
+      'content-disposition': 'inline; filename="szlakownik-preview.webp"',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(inspected.bytes);
+  }
+
+  const privatePreviewMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/private-preview$/i);
+  if (req.method === 'GET' && privatePreviewMatch) {
+    const photoId = privatePreviewMatch[1];
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,photo_type,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.photo_type !== 'ordinary' || photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Private preview is available only for ordinary draft photos.' });
+    }
+
+    const { data: assets, error: assetsError } = await db.from('photo_assets')
+      .select('id,photo_id,asset_role,storage_key,mime_type,byte_size,width_px,height_px,sha256')
+      .eq('photo_id', photoId)
+      .in('asset_role', ['display', 'thumbnail']);
+    if (assetsError) throw assetsError;
+    const displayAsset = (assets || []).find(asset => asset.asset_role === 'display');
+    const thumbnailAsset = (assets || []).find(asset => asset.asset_role === 'thumbnail');
+    if (!displayAsset || !thumbnailAsset) {
+      return json(res, 409, { ok: false, error: 'Processed display and thumbnail assets are not both available.' });
+    }
+
+    const [displayCheck, thumbnailCheck] = await Promise.all([
+      inspectStoredVariant(displayAsset, photoId, 'display'),
+      inspectStoredVariant(thumbnailAsset, photoId, 'thumbnail')
+    ]);
+    const { bytes: displayBytes, ...displaySummary } = displayCheck;
+    const { bytes: thumbnailBytes, ...thumbnailSummary } = thumbnailCheck;
+    const checks = { display: displaySummary, thumbnail: thumbnailSummary };
+    if (!displayCheck.ok || !thumbnailCheck.ok) {
+      return json(res, 409, { ok: false, error: 'Stored image verification failed.', checks });
+    }
+
+    return json(res, 200, {
+      ok: true,
+      photo_id: photoId,
+      publication_status: 'draft',
+      checks: { display: displaySummary, thumbnail: thumbnailSummary }
+    });
   }
 
   if (req.method === 'GET' && path === '/v1/photos/nearby') {

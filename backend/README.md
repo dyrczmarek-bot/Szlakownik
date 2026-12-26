@@ -52,6 +52,18 @@ Health check: `GET /health`. Private operator diagnostics: open `/operator-check
 
 All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`, except the one-time upload URL returned by an authenticated upload-intent request. Upload URLs are random, single-use, expire after 10 minutes and accept only JPEG, PNG or WebP up to 50 MB. Uploaded originals remain in the private bucket.
 
+## Private operator preview (v0.85)
+
+Open `/operator-preview` on the Render service to verify and view one processed draft. Enter the photo UUID and the operator token locally. The token is sent only in the HTTPS Authorization header, cleared from the form immediately, and is not stored.
+
+The authenticated endpoints:
+- `GET /v1/photos/{photoId}/private-preview` checks an ordinary draft belonging to the configured operator. It downloads both stored WebP variants and verifies actual format, dimensions, byte size, SHA-256, and absence of EXIF/IPTC/XMP/ICC metadata.
+- `GET /v1/photos/{photoId}/private-preview/display` and `/thumbnail` deliver only the corresponding verified WebP bytes after a separate operator-token check.
+
+The image endpoints return `Cache-Control: private, no-store`, and the derivatives are uploaded with zero cache age. The page fetches images with the operator Authorization header and displays them through in-memory Blob URLs. It creates no signed or shareable Storage URL and never returns or signs the original source object.
+
+The preview does not publish photos, change bucket visibility, create public URLs, or create Storage access policies. The original source remains private and may still contain EXIF/GPS metadata.
+
 ## Ordinary photo processing (v0.84 backend test)
 
 After a source upload, `POST /v1/photos/{photoId}/assets/{assetId}/complete` processes ordinary photographs before reporting `processing_status: ready`:

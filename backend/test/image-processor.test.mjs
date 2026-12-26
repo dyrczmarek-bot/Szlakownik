@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { ImageProcessingError, processPhotoImage } from '../src/image-processor.mjs';
+import { ImageProcessingError, inspectProcessedImage, processPhotoImage } from '../src/image-processor.mjs';
 
 test('creates display and thumbnail WebP variants without EXIF or other metadata', async () => {
   const input = await sharp({
@@ -26,6 +26,8 @@ test('creates display and thumbnail WebP variants without EXIF or other metadata
 
   const originalMetadata = await sharp(input).metadata();
   assert.ok(originalMetadata.exif, 'test input should contain EXIF');
+  const originalInspection = await inspectProcessedImage(input);
+  assert.equal(originalInspection.hasExif, true, 'inspection must detect source EXIF');
 
   const result = await processPhotoImage(input, 'image/jpeg');
   assert.equal(result.outputMimeType, 'image/webp');
@@ -46,6 +48,11 @@ test('creates display and thumbnail WebP variants without EXIF or other metadata
     assert.equal(metadata.iptc, undefined);
     assert.equal(metadata.xmp, undefined);
     assert.equal(metadata.icc, undefined);
+    const inspection = await inspectProcessedImage(variant.buffer);
+    assert.equal(inspection.hasExif, false);
+    assert.equal(inspection.hasIptc, false);
+    assert.equal(inspection.hasXmp, false);
+    assert.equal(inspection.hasIcc, false);
     assert.equal(variant.byteSize, variant.buffer.length);
   }
 });
