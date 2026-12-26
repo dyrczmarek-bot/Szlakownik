@@ -25,8 +25,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA photo_gallery
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA photo_gallery
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO service_role;
 
--- No Storage policies are created here. The bucket remains private and,
--- with no storage.objects policies, anon/authenticated clients cannot access
--- its objects through the Storage API. Server-side uploads use service_role.
+-- Storage policies are deliberately not changed in this migration.
+-- Keep the bucket private. Before using Storage, separately verify that
+-- storage.objects has RLS enabled and no anon/authenticated access policies.
+-- Server-side uploads must use service_role only on a trusted server.
 
 COMMIT;
