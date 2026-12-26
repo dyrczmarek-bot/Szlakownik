@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/photo-gallery-media-processing-v0.84
+      - feat/photo-gallery-private-preview-v0.85
       - security/photo-gallery-private-test
     paths:
       - "backend/**"
@@ -35,6 +36,9 @@ jobs:
 
       - name: Install backend dependencies
         run: npm install
+
+      - name: Check backend JavaScript syntax
+        run: node --check src/server.mjs && node --check src/image-processor.mjs
 
       - name: Run backend tests
         run: npm test
