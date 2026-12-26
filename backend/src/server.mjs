@@ -371,7 +371,7 @@ button:disabled{opacity:.5;cursor:default}
       photo.route_name_snapshot?'Trasa: '+photo.route_name_snapshot:'',
       photo.photo_type==='ordinary'?'Typ: zwykłe zdjęcie':'Typ: panorama 360° — obsługa w przygotowaniu'
     ].filter(Boolean);
-    card.appendChild(makeText('p',lines.join('\n'),'photo-meta'));
+    card.appendChild(makeText('p',lines.join(String.fromCharCode(10)),'photo-meta'));
 
     var image=document.createElement('img');
     image.className='photo-image';
@@ -433,7 +433,7 @@ button:disabled{opacity:.5;cursor:default}
           'XMP: '+(m.xmp_present?'obecny':'brak'),
           'ICC: '+(m.icc_present?'obecny':'brak'),
           'Współrzędne nie są wyświetlane.'
-        ].join('\n');
+        ].join(String.fromCharCode(10));
       }catch(error){sourceResult.textContent=error.message;}
       finally{exifButton.disabled=false;}
     });
