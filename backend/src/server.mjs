@@ -60,7 +60,7 @@ function html(res, status, body) {
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' " + new URL(SUPABASE_URL).origin + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   });
   res.end(body);
 }
@@ -136,6 +136,7 @@ const OPERATOR_PREVIEW_HTML = \`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Szlakownik — prywatny podgląd zdjęcia</title>
 <style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif}
@@ -198,6 +199,10 @@ figcaption{font-weight:650;margin:8px 0}
     preview.hidden=true;
     display.removeAttribute('src');
     thumbnail.removeAttribute('src');
+    if(displayObjectUrl) URL.revokeObjectURL(displayObjectUrl);
+    if(thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+    displayObjectUrl=null;
+    thumbnailObjectUrl=null;
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(photoId)){
       result.textContent='Wpisz prawidłowy identyfikator UUID zdjęcia.';
       return;
@@ -236,6 +241,7 @@ figcaption{font-weight:650;margin:8px 0}
     }catch(error){
       result.textContent=error && error.message ? error.message : 'Nie udało się sprawdzić podglądu.';
     }finally{
+      token='';
       tokenInput.value='';
       button.disabled=false;
     }
@@ -690,13 +696,12 @@ async function handle(req, res) {
       inspectStoredVariant(displayAsset, photoId, 'display'),
       inspectStoredVariant(thumbnailAsset, photoId, 'thumbnail')
     ]);
-    const checks = { display: displayCheck, thumbnail: thumbnailCheck };
+    const { bytes: displayBytes, ...displaySummary } = displayCheck;
+    const { bytes: thumbnailBytes, ...thumbnailSummary } = thumbnailCheck;
+    const checks = { display: displaySummary, thumbnail: thumbnailSummary };
     if (!displayCheck.ok || !thumbnailCheck.ok) {
       return json(res, 409, { ok: false, error: 'Stored image verification failed.', checks });
     }
-
-    const { bytes: displayBytes, ...displaySummary } = displayCheck;
-    const { bytes: thumbnailBytes, ...thumbnailSummary } = thumbnailCheck;
 
     return json(res, 200, {
       ok: true,
