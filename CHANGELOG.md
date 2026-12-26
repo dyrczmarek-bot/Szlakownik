@@ -1,9 +1,11 @@
 # Historia wersji Szlakownika
 
 ## 0.85 — zweryfikowany prywatny podgląd zdjęć
-- Dodano endpoint operatora, który ponownie pobiera zapisane kopie WebP z prywatnego Supabase Storage i weryfikuje ich format, wymiary, rozmiar, SHA-256 oraz brak EXIF, IPTC, XMP i ICC.
-- Dodano ekran /operator-preview do lokalnego podania UUID i tokenu operatora oraz wyświetlenia wyłącznie sprawdzonych kopii display i thumbnail.
-- Podpisane adresy podglądu są krótkotrwałe (180 sekund); oryginał source nigdy nie jest udostępniany przez podgląd.
+- Dodano uwierzytelniony podgląd zwykłych szkiców zdjęć dostępny wyłącznie dla operatora.
+- Backend ponownie pobiera kopie WebP z prywatnego Supabase Storage i weryfikuje format, wymiary, rozmiar, SHA-256 oraz brak EXIF, IPTC, XMP i ICC.
+- Ekran /operator-preview przyjmuje UUID i token operatora lokalnie; token nie jest zapisywany.
+- Obrazy są pobierane przez autoryzowane żądania z nagłówkiem Bearer i odpowiedziami Cache-Control: private, no-store. Przeglądarka używa tylko tymczasowych Blob URL-i w pamięci karty; nie powstają podpisane ani udostępnialne URL-e.
+- Oryginał source nigdy nie jest zwracany przez endpoint podglądu.
 - Nie zmieniono RLS, polityk Storage, widoczności bucketa ani statusów publikacji. Nie dodano migracji SQL.
 - Bez zmian w PWA, mapie, nawigacji, routingu i lokalnym zapisie zdjęć. Panorama 360° i publiczna publikacja pozostają wyłączone.
 
