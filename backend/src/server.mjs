@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const PHOTO_GALLERY_OPERATOR_TOKEN = process.env.PHOTO_GALLERY_OPERATOR_TOKEN;
 const PHOTO_GALLERY_OWNER_ID = process.env.PHOTO_GALLERY_OWNER_ID;
 const PHOTO_GALLERY_BUCKET = process.env.PHOTO_GALLERY_BUCKET || 'szlakownik-photo-gallery';
@@ -12,8 +12,8 @@ const PUBLIC_API_BASE_URL = process.env.PUBLIC_API_BASE_URL;
 const APP_ORIGIN = process.env.APP_ORIGIN;
 
 for (const [name, value] of Object.entries({
-  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PHOTO_GALLERY_OPERATOR_TOKEN,
-  PHOTO_GALLERY_OWNER_ID, PUBLIC_API_BASE_URL, APP_ORIGIN
+  SUPABASE_URL, SUPABASE_SECRET_KEY, PHOTO_GALLERY_OPERATOR_TOKEN,
+  PHOTO_GALLERY_OWNER_ID
 })) {
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
 }
@@ -23,16 +23,17 @@ if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(PHOTO_GALLERY_OWNER_ID)) {
 if (PHOTO_GALLERY_OPERATOR_TOKEN.length < 32) {
   throw new Error('PHOTO_GALLERY_OPERATOR_TOKEN must contain at least 32 characters.');
 }
-const apiBase = new URL(PUBLIC_API_BASE_URL);
-const appOrigin = new URL(APP_ORIGIN).origin;
-if (new URL(APP_ORIGIN).protocol !== 'https:' && new URL(APP_ORIGIN).hostname !== 'localhost') {
+const apiBase = PUBLIC_API_BASE_URL ? new URL(PUBLIC_API_BASE_URL) : null;
+const appOriginUrl = APP_ORIGIN ? new URL(APP_ORIGIN) : null;
+const appOrigin = appOriginUrl ? appOriginUrl.origin : null;
+if (appOriginUrl && appOriginUrl.protocol !== 'https:' && appOriginUrl.hostname !== 'localhost') {
   throw new Error('APP_ORIGIN must use HTTPS outside localhost.');
 }
-if (apiBase.protocol !== 'https:' && apiBase.hostname !== 'localhost') {
+if (apiBase && apiBase.protocol !== 'https:' && apiBase.hostname !== 'localhost') {
   throw new Error('PUBLIC_API_BASE_URL must use HTTPS outside localhost.');
 }
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
 });
 const db = supabase.schema('photo_gallery');
@@ -110,14 +111,14 @@ async function ensureOwner() {
 async function handle(req, res) {
   const requestOrigin = req.headers.origin;
   if (requestOrigin) {
-    if (requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed.' });
+    if (!appOrigin || requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed or APP_ORIGIN is not configured.' });
     res.setHeader('Access-Control-Allow-Origin', appOrigin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   }
   if (req.method === 'OPTIONS') {
-    if (requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed.' });
+    if (!appOrigin || requestOrigin !== appOrigin) return json(res, 403, { error: 'Origin not allowed or APP_ORIGIN is not configured.' });
     res.writeHead(204, {
       'Access-Control-Allow-Origin': appOrigin,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
@@ -190,6 +191,7 @@ async function handle(req, res) {
 
   const intentMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/upload-intents$/i);
   if (req.method === 'POST' && intentMatch) {
+    if (!apiBase) return json(res, 503, { error: 'Upload URL is not configured yet.' });
     const body = await readJson(req);
     const photoId = intentMatch[1];
     const { data: photo, error: photoError } = await db.from('photos')
