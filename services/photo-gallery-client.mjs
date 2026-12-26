@@ -2,7 +2,8 @@
  * Szlakownik photo gallery API client.
  * Vendor-neutral HTTP adapter. It talks only to Szlakownik's own /v1 API.
  * No provider SDK, provider URL, credentials, or direct database access.
- * Intentionally not wired into the live photo UI yet.
+ * Used for private single-operator uploads after an operator unlocks the current tab.
+ * The operator token is supplied at runtime and is never embedded or persisted by this module.
  */
 
 export class PhotoGalleryHttpError extends Error {
@@ -157,9 +158,9 @@ export function createPhotoGalleryClient(options = {}) {
       if (!Number.isSafeInteger(byteSize) || byteSize <= 0) {
         throw new TypeError('A positive file size is required.');
       }
-      const mimeType = String(asset.mimeType ?? '');
-      if (!mimeType.toLowerCase().startsWith('image/')) {
-        throw new TypeError('Only image files are supported.');
+      const mimeType = String(asset.mimeType ?? '').toLowerCase();
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
+        throw new TypeError('The private test API accepts only JPEG, PNG or WebP images.');
       }
       return request('photos/' + requireId(photoId, 'Photo ID') + '/upload-intents', {
         method: 'POST',
