@@ -107,6 +107,6 @@ test('rejects images above the configured pixel limit', async () => {
 
   await assert.rejects(
     processPhotoImage(input, 'image/png'),
-    error => error instanceof ImageProcessingError && /32-megapixel/.test(error.message)
+    error => error instanceof ImageProcessingError && error.status === 422
   );
 });
