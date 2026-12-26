@@ -4,7 +4,8 @@ This is a single-operator private test service. It is not a public gallery and d
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 20.9+
+- `sharp` 0.35.6 for server-side image inspection and conversion
 - A Supabase project with migrations 001, 002 and 003 applied
 - A private Storage bucket named `szlakownik-photo-gallery`
 - The custom schema `photo_gallery` added to Supabase Dashboard → Project Settings → API → Exposed schemas. Do not grant `anon` or `authenticated` table access; migration 002/003 deliberately withhold it.
@@ -51,13 +52,26 @@ Health check: `GET /health`. Private operator diagnostics: open `/operator-check
 
 All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`, except the one-time upload URL returned by an authenticated upload-intent request. Upload URLs are random, single-use, expire after 10 minutes and accept only JPEG, PNG or WebP up to 50 MB. Uploaded originals remain in the private bucket.
 
+## Ordinary photo processing (v0.84 backend test)
+
+After a source upload, `POST /v1/photos/{photoId}/assets/{assetId}/complete` processes ordinary photographs before reporting `processing_status: ready`:
+
+- The backend downloads the source only from the configured private bucket and checks the actual image format against the declared JPEG, PNG or WebP MIME type.
+- Invalid images, animated images and images above 32 megapixels are rejected. The request size remains limited to 50 MB.
+- EXIF orientation is applied to the pixels, then two WebP derivatives are created: a display image with a maximum edge of 1920 px and a thumbnail with a maximum edge of 480 px.
+- Sharp removes embedded metadata by default during output. The backend reopens both derivatives and verifies that EXIF, IPTC, XMP and ICC metadata are absent before storing them.
+- Derivatives are written under `display/` and `thumbnail/` in the same private bucket. The source remains an unchanged private original; it may still contain EXIF/GPS data and is never intended for public delivery.
+- SHA-256, byte size and pixel dimensions are recorded in `photo_gallery.photo_assets`. Processing is idempotent for a photo that already has both derivative records.
+
+This step does not create public URLs, change bucket visibility, enable public access policies or publish the photo. The derivatives remain private until a separately reviewed serving/publication design is implemented. Panorama 360 processing remains disabled.
+
 ## Current implementation boundary
 
 - Creates private photo drafts from pedestrian-navigation GPS context.
 - Creates one-time upload intents and stores source files privately.
 - Lists only already-published nearby photos through a PostGIS RPC.
-- Publishing is deliberately disabled until a safe image-processing step creates EXIF-stripped display and thumbnail assets.
-- Panorama 360 review, deletion/report endpoints, media processing and public publication are not enabled in this first backend increment.
-- The API is deployed for private single-operator testing; the PWA is not yet connected to it.
+- Publishing remains deliberately disabled. v0.84 adds processing for ordinary still images only: format validation, EXIF orientation, EXIF/IPTC/XMP/ICC-stripped display and thumbnail WebP variants, and private storage of those derivatives.
+- Panorama 360 processing/review, deletion/report endpoints and public publication are not enabled.
+- The PWA 0.83 is connected to the single-operator API for controlled private tests. This is not a multi-user authentication model and must not be treated as a public release design.
 
-Before any public release, implement and test the remaining API endpoints, image signature validation and media processing, rate limits, monitoring, backups, privacy controls and production hosting. Do not expose the Supabase secret/service-role key to the browser.
+Before any public release, implement and test multi-user authentication/authorization, the remaining API endpoints, rate limits, monitoring, backups, privacy controls, operational recovery and production hosting. Test processed output on representative Android/iPhone images in the deployed service. Do not expose the Supabase secret/service-role key to the browser.
