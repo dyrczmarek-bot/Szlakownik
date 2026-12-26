@@ -22,6 +22,52 @@ BEGIN
 END;
 $$;
 
+-- Preserve asset metadata for audit history when a file is replaced. Retired objects
+-- are no longer readable or publishable, but remain linked to prior quality reviews.
+ALTER TABLE photo_gallery.photo_assets
+  ADD COLUMN IF NOT EXISTS retired_at timestamptz;
+
+DROP INDEX IF EXISTS photo_gallery.photo_assets_single_role_idx;
+CREATE UNIQUE INDEX photo_assets_single_role_idx
+  ON photo_gallery.photo_assets(photo_id, asset_role)
+  WHERE asset_sequence IS NULL AND retired_at IS NULL;
+
+DROP INDEX IF EXISTS photo_gallery.photo_assets_panorama_sequence_idx;
+CREATE UNIQUE INDEX photo_assets_panorama_sequence_idx
+  ON photo_gallery.photo_assets(photo_id, asset_role, asset_sequence)
+  WHERE asset_sequence IS NOT NULL AND retired_at IS NULL;
+
+CREATE OR REPLACE FUNCTION photo_gallery.guard_photo_asset_retirement()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.retired_at IS NOT DISTINCT FROM OLD.retired_at THEN
+    RETURN NEW;
+  END IF;
+
+  IF OLD.retired_at IS NOT NULL OR NEW.retired_at IS NULL THEN
+    RAISE EXCEPTION 'A photo asset can only be retired once.';
+  END IF;
+
+  IF (to_jsonb(NEW) - 'retired_at') IS DISTINCT FROM
+     (to_jsonb(OLD) - 'retired_at') THEN
+    RAISE EXCEPTION 'Retiring an asset cannot modify its metadata.';
+  END IF;
+
+  NEW.retired_at := now();
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION photo_gallery.guard_photo_asset_retirement() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS photo_assets_guard_retirement ON photo_gallery.photo_assets;
+CREATE TRIGGER photo_assets_guard_retirement
+BEFORE UPDATE OF retired_at ON photo_gallery.photo_assets
+FOR EACH ROW EXECUTE FUNCTION photo_gallery.guard_photo_asset_retirement();
+
 -- Keep all SECURITY DEFINER routines in a schema that must never be exposed through the Data API.
 CREATE SCHEMA IF NOT EXISTS photo_gallery_private;
 REVOKE ALL ON SCHEMA photo_gallery_private FROM PUBLIC, anon, authenticated;
@@ -268,6 +314,7 @@ AS $$
     FROM photo_gallery.photo_assets AS pa
     JOIN photo_gallery.photos AS p ON p.id = pa.photo_id
     WHERE pa.storage_key = p_storage_key
+      AND pa.retired_at IS NULL
       AND (
         p.owner_user_id = photo_gallery_private.current_app_user_id()
         OR (
@@ -290,6 +337,7 @@ AS $$
     FROM photo_gallery.photo_assets AS pa
     JOIN photo_gallery.photos AS p ON p.id = pa.photo_id
     WHERE pa.storage_key = p_storage_key
+      AND pa.retired_at IS NULL
       AND p.owner_user_id = photo_gallery_private.current_app_user_id()
       AND p.publication_status = 'draft'
   );
@@ -350,13 +398,13 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM photo_gallery.photo_assets
-    WHERE photo_id = p_photo_id AND asset_role = 'panorama_preview'
+    WHERE photo_id = p_photo_id AND asset_role = 'panorama_preview' AND retired_at IS NULL
   ) OR NOT EXISTS (
     SELECT 1 FROM photo_gallery.photo_assets
-    WHERE photo_id = p_photo_id AND asset_role = 'panorama_manifest'
+    WHERE photo_id = p_photo_id AND asset_role = 'panorama_manifest' AND retired_at IS NULL
   ) OR NOT EXISTS (
     SELECT 1 FROM photo_gallery.photo_assets
-    WHERE photo_id = p_photo_id AND asset_role = 'panorama_tile'
+    WHERE photo_id = p_photo_id AND asset_role = 'panorama_tile' AND retired_at IS NULL
   ) THEN
     RAISE EXCEPTION 'A preview, manifest and at least one panorama tile are required before review.';
   END IF;
@@ -369,23 +417,37 @@ BEGIN
   WHERE photo_id = p_photo_id
     AND outcome = 'needs_recapture';
 
+  IF v_last_recapture_at IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM photo_gallery.photo_assets
+    WHERE photo_id = p_photo_id
+      AND asset_role IN ('panorama_preview', 'panorama_manifest', 'panorama_tile')
+      AND retired_at IS NULL
+      AND created_at <= v_last_recapture_at
+  ) THEN
+    RAISE EXCEPTION 'Retire the previous preview, manifest and tile files before submitting the recaptured panorama.';
+  END IF;
+
   IF v_last_recapture_at IS NOT NULL AND (
     NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
       WHERE photo_id = p_photo_id
         AND asset_role = 'panorama_preview'
+        AND retired_at IS NULL
         AND created_at > v_last_recapture_at
     )
     OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
       WHERE photo_id = p_photo_id
         AND asset_role = 'panorama_manifest'
+        AND retired_at IS NULL
         AND created_at > v_last_recapture_at
     )
     OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
       WHERE photo_id = p_photo_id
         AND asset_role = 'panorama_tile'
+        AND retired_at IS NULL
         AND created_at > v_last_recapture_at
     )
   ) THEN
@@ -410,6 +472,7 @@ BEGIN
       WHERE id = v_asset_id
         AND photo_id = p_photo_id
         AND asset_role = 'panorama_tile'
+        AND retired_at IS NULL
     ) THEN
       RAISE EXCEPTION 'A review decision must reference a panorama tile belonging to this photo.';
     END IF;
@@ -421,6 +484,7 @@ BEGIN
     FROM photo_gallery.photo_assets AS pa
     WHERE pa.photo_id = p_photo_id
       AND pa.asset_role = 'panorama_tile'
+      AND pa.retired_at IS NULL
       AND NOT EXISTS (
         SELECT 1
         FROM jsonb_array_elements(p_decisions) AS d(value)
@@ -508,10 +572,10 @@ BEGIN
     END IF;
     IF NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id AND asset_role = 'display'
+      WHERE photo_id = p_photo_id AND asset_role = 'display' AND retired_at IS NULL
     ) OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id AND asset_role = 'thumbnail'
+      WHERE photo_id = p_photo_id AND asset_role = 'thumbnail' AND retired_at IS NULL
     ) THEN
       RAISE EXCEPTION 'Display image and thumbnail are required before publication.';
     END IF;
@@ -521,16 +585,16 @@ BEGIN
     END IF;
     IF NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id AND asset_role = 'panorama_preview'
+      WHERE photo_id = p_photo_id AND asset_role = 'panorama_preview' AND retired_at IS NULL
     ) OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id AND asset_role = 'panorama_manifest'
+      WHERE photo_id = p_photo_id AND asset_role = 'panorama_manifest' AND retired_at IS NULL
     ) OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id AND asset_role = 'panorama_tile'
+      WHERE photo_id = p_photo_id AND asset_role = 'panorama_tile' AND retired_at IS NULL
     ) OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id AND asset_role = 'thumbnail'
+      WHERE photo_id = p_photo_id AND asset_role = 'thumbnail' AND retired_at IS NULL
     ) THEN
       RAISE EXCEPTION 'Panorama preview, manifest, tiles and thumbnail are required before publication.';
     END IF;
@@ -543,6 +607,7 @@ BEGIN
     SELECT 1
     FROM photo_gallery.photo_assets AS pa
     WHERE pa.photo_id = p_photo_id
+      AND pa.retired_at IS NULL
       AND pa.asset_role IN (
         'display', 'thumbnail', 'panorama_preview',
         'panorama_tile', 'panorama_manifest'
@@ -640,7 +705,7 @@ GRANT INSERT (
   photo_id, asset_role, asset_sequence, storage_key, mime_type,
   byte_size, width_px, height_px, sha256
 ) ON photo_gallery.photo_assets TO authenticated;
-GRANT DELETE ON photo_gallery.photo_assets TO authenticated;
+GRANT UPDATE (retired_at) ON photo_gallery.photo_assets TO authenticated;
 
 GRANT INSERT (photo_id, reason, details)
   ON photo_gallery.photo_reports TO authenticated;
@@ -712,7 +777,8 @@ CREATE POLICY photo_assets_read_public
 ON photo_gallery.photo_assets
 FOR SELECT TO anon
 USING (
-  asset_role <> 'source'
+  retired_at IS NULL
+  AND asset_role <> 'source'
   AND EXISTS (
     SELECT 1 FROM photo_gallery.photos AS p
     WHERE p.id = photo_assets.photo_id
@@ -732,6 +798,7 @@ USING (
         p.owner_user_id = photo_gallery_private.current_app_user_id()
         OR (
           p.publication_status = 'published'
+          AND photo_assets.retired_at IS NULL
           AND photo_assets.asset_role <> 'source'
         )
       )
@@ -748,15 +815,27 @@ WITH CHECK (
     WHERE p.id = photo_assets.photo_id
       AND p.owner_user_id = photo_gallery_private.current_app_user_id()
       AND p.publication_status = 'draft'
+      AND photo_assets.retired_at IS NULL
   )
 );
 
 DROP POLICY IF EXISTS photo_assets_delete_own_draft ON photo_gallery.photo_assets;
-CREATE POLICY photo_assets_delete_own_draft
+DROP POLICY IF EXISTS photo_assets_retire_own_draft ON photo_gallery.photo_assets;
+CREATE POLICY photo_assets_retire_own_draft
 ON photo_gallery.photo_assets
-FOR DELETE TO authenticated
+FOR UPDATE TO authenticated
 USING (
-  EXISTS (
+  retired_at IS NULL
+  AND EXISTS (
+    SELECT 1 FROM photo_gallery.photos AS p
+    WHERE p.id = photo_assets.photo_id
+      AND p.owner_user_id = photo_gallery_private.current_app_user_id()
+      AND p.publication_status = 'draft'
+  )
+)
+WITH CHECK (
+  retired_at IS NOT NULL
+  AND EXISTS (
     SELECT 1 FROM photo_gallery.photos AS p
     WHERE p.id = photo_assets.photo_id
       AND p.owner_user_id = photo_gallery_private.current_app_user_id()
@@ -805,33 +884,37 @@ WITH CHECK (
   )
 );
 
--- Private object bucket: public access is limited to derived assets of published photos.
-INSERT INTO storage.buckets (
-  id, name, public, file_size_limit, allowed_mime_types
-)
-VALUES (
-  'szlakownik-photo-gallery',
-  'szlakownik-photo-gallery',
-  false,
-  52428800,
-  ARRAY[
-    'image/jpeg', 'image/png', 'image/webp',
-    'image/avif', 'image/heic', 'application/json'
-  ]
-)
-ON CONFLICT (id) DO NOTHING;
-
+-- Create/configure the bucket in Supabase Dashboard or Storage API before this migration.
+-- The Storage schema is managed by Supabase; this migration only reads its configuration.
 DO $$
 DECLARE
   v_bucket_public boolean;
+  v_file_size_limit bigint;
+  v_allowed_mime_types text[];
+  v_expected_mime_types text[] := ARRAY[
+    'image/jpeg', 'image/png', 'image/webp',
+    'image/avif', 'image/heic', 'application/json'
+  ];
 BEGIN
-  SELECT public
-    INTO v_bucket_public
+  SELECT public, file_size_limit, allowed_mime_types
+    INTO v_bucket_public, v_file_size_limit, v_allowed_mime_types
   FROM storage.buckets
   WHERE id = 'szlakownik-photo-gallery';
 
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Create the szlakownik-photo-gallery bucket in Supabase Storage before running migration 002.';
+  END IF;
   IF v_bucket_public IS DISTINCT FROM false THEN
-    RAISE EXCEPTION 'Bucket szlakownik-photo-gallery must remain private.';
+    RAISE EXCEPTION 'Bucket szlakownik-photo-gallery must be private.';
+  END IF;
+  IF v_file_size_limit IS DISTINCT FROM 52428800 THEN
+    RAISE EXCEPTION 'Set the szlakownik-photo-gallery file size limit to 50 MiB.';
+  END IF;
+  IF v_allowed_mime_types IS NULL
+     OR cardinality(v_allowed_mime_types) <> cardinality(v_expected_mime_types)
+     OR NOT (v_allowed_mime_types @> v_expected_mime_types)
+     OR NOT (v_expected_mime_types @> v_allowed_mime_types) THEN
+    RAISE EXCEPTION 'Configure the exact allowed MIME type list for szlakownik-photo-gallery as documented.';
   END IF;
 END;
 $$;
