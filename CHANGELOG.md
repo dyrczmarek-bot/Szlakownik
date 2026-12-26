@@ -1,5 +1,14 @@
 # Historia wersji Szlakownika
 
+## 0.86 — prywatna galeria szkiców i kontrola EXIF/GPS
+- Dodano ekran /operator-gallery z listą maksymalnie 100 prywatnych szkiców operatora, podglądem miniatur i kopii WebP.
+- Lista nie ujawnia dokładnych współrzędnych GPS, ścieżek obiektów ani oryginałów zdjęć.
+- Dodano diagnostyczne sprawdzanie metadanych oryginału: EXIF, GPS, IPTC, XMP i ICC. Endpoint zwraca jedynie flagi obecności, nigdy samych współrzędnych.
+- Token pozostaje wyłącznie w pamięci bieżącej karty; obrazy są pobierane przez autoryzowane żądania z no-store.
+- Brak publikacji, usuwania, raportowania, moderacji i dostępu wieloużytkownikowego. Nie zmieniono RLS, polityk Storage ani bucketa.
+- Bez zmian w PWA, mapie, nawigacji, routingu i lokalnym zapisie zdjęć.
+
+
 ## 0.85 — zweryfikowany prywatny podgląd zdjęć
 - Dodano uwierzytelniony podgląd zwykłych szkiców zdjęć dostępny wyłącznie dla operatora.
 - Backend ponownie pobiera kopie WebP z prywatnego Supabase Storage i weryfikuje format, wymiary, rozmiar, SHA-256 oraz brak EXIF, IPTC, XMP i ICC.
