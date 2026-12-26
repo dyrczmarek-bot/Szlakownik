@@ -20,7 +20,7 @@ BEGIN
     RAISE EXCEPTION 'Run backend/migrations/001_photo_gallery.sql before migration 002.';
   END IF;
 END;
-$;
+$$;
 
 -- Keep all SECURITY DEFINER routines in a schema that must never be exposed through the Data API.
 CREATE SCHEMA IF NOT EXISTS photo_gallery_private;
