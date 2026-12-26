@@ -368,6 +368,7 @@ DECLARE
   v_item jsonb;
   v_asset_id uuid;
   v_decision text;
+  v_last_recapture_review_id uuid;
   v_last_recapture_at timestamptz;
 BEGIN
   v_app_user_id := photo_gallery_private.current_app_user_id();
@@ -410,49 +411,66 @@ BEGIN
     RAISE EXCEPTION 'A preview, manifest and at least one panorama tile are required before review.';
   END IF;
 
-  -- After a rejected review, require a freshly generated preview, manifest and tile set.
-  -- Replacing selected assets therefore cannot silently reuse the old panorama preview.
-  SELECT max(reviewed_at)
-    INTO v_last_recapture_at
+  -- After a rejected review, regenerate the preview/manifest and replace only tiles
+  -- marked retake. Tiles marked keep remain active and retain their prior review history.
+  SELECT id, reviewed_at
+    INTO v_last_recapture_review_id, v_last_recapture_at
   FROM photo_gallery.photo_quality_reviews
   WHERE photo_id = p_photo_id
-    AND outcome = 'needs_recapture';
+    AND outcome = 'needs_recapture'
+  ORDER BY reviewed_at DESC, id DESC
+  LIMIT 1;
 
-  IF v_last_recapture_at IS NOT NULL AND EXISTS (
-    SELECT 1
-    FROM photo_gallery.photo_assets
-    WHERE photo_id = p_photo_id
-      AND asset_role IN ('panorama_preview', 'panorama_manifest', 'panorama_tile')
-      AND retired_at IS NULL
-      AND created_at <= v_last_recapture_at
-  ) THEN
-    RAISE EXCEPTION 'Retire the previous preview, manifest and tile files before submitting the recaptured panorama.';
-  END IF;
-
-  IF v_last_recapture_at IS NOT NULL AND (
-    NOT EXISTS (
+  IF v_last_recapture_review_id IS NOT NULL THEN
+    IF NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
       WHERE photo_id = p_photo_id
         AND asset_role = 'panorama_preview'
         AND retired_at IS NULL
         AND created_at > v_last_recapture_at
-    )
-    OR NOT EXISTS (
+    ) OR NOT EXISTS (
       SELECT 1 FROM photo_gallery.photo_assets
       WHERE photo_id = p_photo_id
         AND asset_role = 'panorama_manifest'
         AND retired_at IS NULL
         AND created_at > v_last_recapture_at
-    )
-    OR NOT EXISTS (
-      SELECT 1 FROM photo_gallery.photo_assets
-      WHERE photo_id = p_photo_id
-        AND asset_role = 'panorama_tile'
-        AND retired_at IS NULL
-        AND created_at > v_last_recapture_at
-    )
-  ) THEN
-    RAISE EXCEPTION 'After retaking panorama images, upload a new preview, manifest and tile set before author review.';
+    ) THEN
+      RAISE EXCEPTION 'After retaking panorama images, upload a new preview and manifest before author review.';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM photo_gallery.photo_quality_review_items AS qri
+      JOIN photo_gallery.photo_assets AS old_asset ON old_asset.id = qri.asset_id
+      WHERE qri.review_id = v_last_recapture_review_id
+        AND qri.decision = 'keep'
+        AND old_asset.retired_at IS NOT NULL
+    ) THEN
+      RAISE EXCEPTION 'Tiles marked keep must remain active; only tiles marked retake may be replaced.';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM photo_gallery.photo_quality_review_items AS qri
+      JOIN photo_gallery.photo_assets AS old_asset ON old_asset.id = qri.asset_id
+      WHERE qri.review_id = v_last_recapture_review_id
+        AND qri.decision = 'retake'
+        AND (
+          old_asset.retired_at IS NULL
+          OR NOT EXISTS (
+            SELECT 1
+            FROM photo_gallery.photo_assets AS replacement
+            WHERE replacement.photo_id = p_photo_id
+              AND replacement.asset_role = 'panorama_tile'
+              AND replacement.asset_sequence = old_asset.asset_sequence
+              AND replacement.retired_at IS NULL
+              AND replacement.created_at > v_last_recapture_at
+              AND replacement.id <> old_asset.id
+          )
+        )
+    ) THEN
+      RAISE EXCEPTION 'Retire and replace every tile marked retake with a new tile using the same sequence before author review.';
+    END IF;
   END IF;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_decisions)
@@ -687,6 +705,7 @@ ALTER TABLE photo_gallery.photo_reports ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON SCHEMA photo_gallery FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA photo_gallery TO anon, authenticated;
 REVOKE ALL ON ALL TABLES IN SCHEMA photo_gallery FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA photo_gallery FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT ON photo_gallery.photos, photo_gallery.photo_assets TO anon;
 GRANT SELECT ON photo_gallery.photos, photo_gallery.photo_assets,
