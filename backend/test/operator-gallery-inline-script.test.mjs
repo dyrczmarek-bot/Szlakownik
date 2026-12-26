@@ -22,7 +22,7 @@ test('private operator gallery inline script is valid after HTML template render
     filename: 'operator-gallery-template.vm'
   }).runInNewContext();
 
-  const scriptMatch = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/i);
   assert.ok(scriptMatch, 'gallery page must contain its inline script');
 
   // Parsing the rendered JavaScript catches escape sequences that accidentally
