@@ -10,7 +10,7 @@ test('PWA exposes the private server gallery in the existing trail photo dialog'
   assert.match(html, /\$\('trailPhotoChooseStandard'\)\.hidden=trailPhotoLibraryOnly/);
   assert.match(html, /\$\('trailPhotoChoose360'\)\.hidden=trailPhotoLibraryOnly/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.84'/);
+  assert.match(worker, /APP_VERSION = '0\.85'/);
   assert.match(html, /id="trailPhotoShowServerDrafts"[^>]*disabled/);
   assert.match(html, /id="trailPhotoStepServerDrafts"/);
   assert.match(html, /id="trailPhotoServerDraftList"/);
@@ -65,4 +65,16 @@ test('PWA inline JavaScript parses after the gallery integration', async () => {
     cursor = close + 9;
   }
   assert.ok(count > 0, 'PWA must contain inline JavaScript');
+});
+
+
+test('server draft deletion requires confirmation and leaves local drafts separate', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /Usuń prywatny szkic z serwera/);
+  assert.match(html, /window\.confirm\('Usunąć to prywatne zdjęcie z serwera/);
+  assert.match(html, /activeClient\.deleteOwnPhoto\(photo\.id\)/);
+  assert.match(html, /Lokalna kopia na telefonie/);
+  assert.match(html, /photo\.publication_status==='draft'/);
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /APP_VERSION = '0\.85'/);
 });

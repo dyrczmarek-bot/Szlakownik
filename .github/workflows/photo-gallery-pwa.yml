@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/photo-gallery-in-app-v0.84
+      - feat/photo-gallery-delete-ui-v0.85
   pull_request:
     branches:
       - main
