@@ -63,7 +63,7 @@ test('operator token is checked through a read-only endpoint and immediately dis
 
 test('frame count is updated in the same local transaction as each saved frame', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /getAllKeys\\(sessionId\\)/);
-  assert.match(source, /frameCount: countRequest\\.result\\.length/);
+  assert.match(source, /getAllKeys\(sessionId\)/);
+  assert.match(source, /frameCount: countRequest\.result\.length/);
   assert.match(source, /token = ''/);
 });
