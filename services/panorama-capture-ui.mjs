@@ -2,7 +2,6 @@ import {
   PANORAMA_CAPTURE_PLAN,
   captureVideoFrameAsJpeg,
   createLocalPanoramaSession,
-  deleteLocalPanoramaSession,
   listLocalPanoramaFrames,
   listLocalPanoramaSessions,
   normalizePanoramaContext,
@@ -126,7 +125,7 @@ async function startCamera() {
 async function getResumeCandidate() {
   const sessions = await listLocalPanoramaSessions();
   return sessions.find(item =>
-    item.status === 'capturing' || item.status === 'review'
+    item.status === 'capturing' || item.status === 'review' || item.status === 'local_saved'
   ) || null;
 }
 

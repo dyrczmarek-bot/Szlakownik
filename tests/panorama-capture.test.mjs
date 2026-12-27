@@ -37,3 +37,11 @@ test('panorama capture context requires valid GPS and always records pedestrian 
   assert.throws(() => normalizePanoramaContext({ latitude: 50, longitude: 16, accuracyM: -1 }), /Dokładność GPS/);
 });
 
+
+test('saved local panorama sessions remain resumable for review after closing the dialog', async () => {
+  const ui = await (await import('node:fs/promises')).readFile(
+    new URL('../services/panorama-capture-ui.mjs', import.meta.url),
+    'utf8'
+  );
+  assert.match(ui, /item\.status === 'capturing' \|\| item\.status === 'review' \|\| item\.status === 'local_saved'/);
+});
