@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.86</title>
+<title>Szlakownik — wersja 0.87</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -777,7 +777,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.86 • edycja opisów zdjęć</footer>
+<footer>Szlakownik 0.87 • wysyłanie lokalnych szkiców</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -3052,6 +3052,78 @@ async function refreshTrailPhotoDraftCount(){
   $('trailPhotoShowDrafts').textContent='Szkice na tym telefonie';
  }
 }
+async function uploadTrailPhotoLocalDraft(item){
+ if(!photoGalleryClient||!photoGalleryOperatorToken)throw new Error('Najpierw połącz prywatny serwer.');
+ if(!item||!item.id)throw new Error('Nie znaleziono lokalnego szkicu.');
+ const file=item.blob;
+ if(typeof Blob==='undefined'||!(file instanceof Blob)||!Number.isFinite(Number(file.size))||file.size<=0){
+  throw new Error('Lokalny szkic nie zawiera prawidłowego pliku zdjęcia.');
+ }
+ if(file.size>25*1024*1024)throw new Error('Zdjęcie przekracza limit 25 MB. Nie można go wysłać z tego szkicu.');
+ const mime=String(item.mime||file.type||'').toLowerCase();
+ if(!['image/jpeg','image/png','image/webp'].includes(mime)){
+  throw new Error('Serwer testowy przyjmuje tylko JPEG, PNG i WebP. Ten lokalny plik ma nieobsługiwany format.');
+ }
+ if(item.lat==null||item.lng==null)throw new Error('Lokalny szkic nie ma zapisanej lokalizacji GPS.');
+ const latitude=Number(item.lat),longitude=Number(item.lng);
+ if(!Number.isFinite(latitude)||latitude< -90||latitude>90||!Number.isFinite(longitude)||longitude< -180||longitude>180){
+  throw new Error('Lokalny szkic ma nieprawidłową lokalizację GPS.');
+ }
+ const locationSource=String(item.locationSource||'');
+ if(!['navigation-gps-before-camera','navigation-gps-gallery-confirmed'].includes(locationSource)){
+  throw new Error('Lokalny szkic nie ma obsługiwanego potwierdzenia źródła lokalizacji.');
+ }
+ const accuracy=item.accuracy==null?null:Number(item.accuracy);
+ if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0))throw new Error('Lokalny szkic ma nieprawidłową dokładność GPS.');
+ const capturedAtValue=item.capturedAt??item.savedAt;
+ const capturedAtDate=capturedAtValue==null?null:new Date(capturedAtValue);
+ if(capturedAtDate&&Number.isNaN(capturedAtDate.getTime()))throw new Error('Lokalny szkic ma nieprawidłową datę wykonania.');
+ const uploadState=item.serverUpload&&typeof item.serverUpload==='object'?{...item.serverUpload}:{};
+ if(uploadState.completed===true)return uploadState;
+ let photoId=String(uploadState.draftId||'');
+ if(!photoId){
+  const draft=await photoGalleryClient.createDraft({
+   latitude,longitude,locationSource,
+   caption:String(item.description||'').trim().slice(0,240),
+   captureMode:'pedestrian',
+   accuracyM:accuracy,
+   capturedAt:capturedAtDate?capturedAtDate.toISOString():null,
+   routeContext:null
+  });
+  if(!draft||!draft.id)throw new Error('Serwer nie zwrócił identyfikatora prywatnego szkicu.');
+  photoId=draft.id;
+  uploadState.draftId=photoId;
+  item.serverUpload=uploadState;
+  await saveTrailPhotoDraft(item);
+ }
+ if(uploadState.uploaded!==true){
+  const intent=await photoGalleryClient.createUploadIntent(photoId,{
+   assetRole:'source',
+   fileName:String(item.name||'zdjecie').slice(0,160),
+   mimeType:mime,
+   byteSize:Number(file.size)
+  });
+  if(!intent||!intent.asset_id)throw new Error('Serwer nie utworzył bezpiecznego linku do wysyłki.');
+  uploadState.assetId=intent.asset_id;
+  uploadState.uploaded=false;
+  item.serverUpload=uploadState;
+  await saveTrailPhotoDraft(item);
+  await photoGalleryClient.uploadAsset(intent,file);
+  uploadState.uploaded=true;
+  item.serverUpload=uploadState;
+  await saveTrailPhotoDraft(item);
+ }
+ if(!uploadState.assetId)throw new Error('Brakuje identyfikatora przesłanego pliku. Spróbuj ponownie.');
+ const completed=await photoGalleryClient.completeUpload(photoId,uploadState.assetId);
+ if(!completed||completed.complete!==true)throw new Error('Serwer nie potwierdził zakończenia wysyłki.');
+ uploadState.completed=true;
+ uploadState.photoId=photoId;
+ uploadState.completedAt=Date.now();
+ item.serverUpload=uploadState;
+ await saveTrailPhotoDraft(item);
+ return uploadState;
+}
+
 async function renderTrailPhotoDrafts(){
  const list=$('trailPhotoDraftList');
  list.replaceChildren();
@@ -3075,6 +3147,25 @@ async function renderTrailPhotoDrafts(){
    copy.append(title,meta);
    const actions=document.createElement('div');
    actions.className='trail-photo-local-actions';
+   const uploadButton=document.createElement('button');
+   uploadButton.type='button';
+   uploadButton.dataset.trailPhotoUpload=item.id;
+   const uploadState=item.serverUpload&&typeof item.serverUpload==='object'?item.serverUpload:{};
+   const serverConnected=!!photoGalleryClient&&!!photoGalleryOperatorToken;
+   if(uploadState.completed===true){
+    uploadButton.textContent='Wysłano na serwer';
+    uploadButton.disabled=true;
+   }else if(!serverConnected){
+    uploadButton.textContent='Połącz serwer, aby wysłać';
+    uploadButton.disabled=true;
+    uploadButton.title='Połącz prywatny serwer w oknie „Moje zdjęcia”.';
+   }else if(uploadState.uploaded===true){
+    uploadButton.textContent='Dokończ wysyłanie';
+   }else if(uploadState.draftId){
+    uploadButton.textContent='Ponów wysyłanie';
+   }else{
+    uploadButton.textContent='Wyślij na serwer';
+   }
    const editButton=document.createElement('button');
    editButton.type='button';
    editButton.textContent='Edytuj opis';
@@ -3083,7 +3174,7 @@ async function renderTrailPhotoDrafts(){
    deleteButton.type='button';
    deleteButton.textContent='Usuń';
    deleteButton.dataset.trailPhotoDelete=item.id;
-   actions.append(editButton,deleteButton);
+   actions.append(uploadButton,editButton,deleteButton);
 
    const form=document.createElement('form');
    form.className='trail-photo-caption-editor';
@@ -3670,6 +3761,35 @@ $('trailPhotoSaveDraft').addEventListener('click',async()=>{
  }
 });
 $('trailPhotoDraftList').addEventListener('click',async event=>{
+ const uploadButton=event.target.closest('button[data-trail-photo-upload]');
+ if(uploadButton){
+  if(!photoGalleryClient||!photoGalleryOperatorToken){
+   setPhotoGalleryApiStatus('Najpierw połącz prywatny serwer, aby wysłać lokalny szkic.','error');
+   return;
+  }
+  uploadButton.disabled=true;
+  uploadButton.textContent='Wysyłanie…';
+  let item=null;
+  try{
+   const drafts=await getTrailPhotoDrafts();
+   item=drafts.find(draft=>draft.id===uploadButton.dataset.trailPhotoUpload);
+   if(!item)throw new Error('Nie znaleziono lokalnego szkicu.');
+   await uploadTrailPhotoLocalDraft(item);
+   await renderTrailPhotoDrafts();
+   const notice=document.createElement('p');
+   notice.className='trail-photo-server-preview-note';
+   notice.textContent='Prywatny szkic został wysłany na serwer. Kopia lokalna pozostaje na tym telefonie; zdjęcie nie zostało opublikowane.';
+   $('trailPhotoDraftList').prepend(notice);
+  }catch(error){
+   uploadButton.disabled=false;
+   uploadButton.textContent=item&&item.serverUpload&&item.serverUpload.uploaded===true?'Dokończ wysyłanie':'Ponów wysyłanie';
+   const failure=document.createElement('p');
+   failure.className='trail-photo-server-delete-note';
+   failure.textContent=error&&error.message?error.message:'Nie udało się wysłać lokalnego szkicu. Możesz ponowić próbę.';
+   uploadButton.closest('.trail-photo-draft')?.append(failure);
+  }
+  return;
+ }
  const editButton=event.target.closest('button[data-trail-photo-caption-edit]');
  if(editButton){
   const form=$('trailPhotoDraftList').querySelector('form[data-trail-photo-caption-form="'+editButton.dataset.trailPhotoCaptionEdit+'"]');
@@ -4695,7 +4815,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=083',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=087',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });

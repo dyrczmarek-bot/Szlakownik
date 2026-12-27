@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.87 — wysyłanie istniejących lokalnych szkiców do prywatnej galerii
+- Dodano przycisk wysyłki bezpośrednio na karcie każdego szkicu zapisanego na telefonie.
+- Wysyłka wykorzystuje zapisany plik, opis, lokalizację GPS, dokładność i czas wykonania; nie wymaga ponownego robienia ani wybierania zdjęcia.
+- Stan etapów wysyłki jest zapisywany w lokalnym szkicu, aby można było dokończyć transfer po błędzie bez ponownego tworzenia całego procesu.
+- Po zakończeniu szkic pozostaje na telefonie, a jego kopia na serwerze nadal ma status prywatny; publiczna publikacja pozostaje wyłączona.
+- Zwiększono wersję PWA i pamięci podręcznej Service Workera do 0.87.
+
 ## 0.82 — fundament architektury galerii zdjęć (bez publicznej publikacji)
 - Dodano niezależnego od dostawcy klienta REST, który komunikuje się wyłącznie z przyszłym API Szlakownika.
 - Dodano bazowy schemat PostgreSQL/PostGIS dla użytkowników, zdjęć z pozycją GPS, plików, kontroli jakości panoram 360° i zgłoszeń.
