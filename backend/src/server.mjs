@@ -958,7 +958,7 @@ async function handle(req, res) {
     });
   }
 
-  const reprocessMatch = path.match(/^\\/v1\\/photos\\/([0-9a-f-]{36})\\/reprocess$/i);
+  const reprocessMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/reprocess$/i);
   if (req.method === 'POST' && reprocessMatch) {
     const photoId = reprocessMatch[1];
     const { data: photo, error: photoError } = await db.from('photos')
