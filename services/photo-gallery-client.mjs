@@ -104,6 +104,14 @@ export function createPhotoGalleryClient(options = {}) {
   }
 
   return Object.freeze({
+    getCurrentUser(requestOptions = {}) {
+      return request('auth/me', { signal: requestOptions.signal });
+    },
+
+    listMyDrafts(requestOptions = {}) {
+      return request('photos/mine', { signal: requestOptions.signal });
+    },
+
     listNearby({ latitude, longitude, radiusM = 5000, routeReference } = {}, requestOptions = {}) {
       const point = validatePoint(latitude, longitude);
       const radius = Number(radiusM);

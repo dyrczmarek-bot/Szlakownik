@@ -970,13 +970,13 @@ function routeFields(route) {
 }
 
 
-async function processUploadedPhoto(photoId, assetId) {
+async function processUploadedPhoto(photoId, assetId, expectedOwnerUserId = PHOTO_GALLERY_OWNER_ID) {
   const { data: photo, error: photoError } = await db.from('photos')
     .select('id,owner_user_id,publication_status,photo_type')
     .eq('id', photoId)
     .maybeSingle();
   if (photoError) throw photoError;
-  if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID || photo.publication_status !== 'draft') {
+  if (!photo || photo.owner_user_id !== expectedOwnerUserId || photo.publication_status !== 'draft') {
     throw Object.assign(new Error('Draft photo not found.'), { status: 404 });
   }
   if (photo.photo_type !== 'ordinary') {
@@ -1114,11 +1114,11 @@ async function processUploadedPhoto(photoId, assetId) {
   }
 }
 
-function processUploadedPhotoOnce(photoId, assetId) {
+function processUploadedPhotoOnce(photoId, assetId, expectedOwnerUserId = PHOTO_GALLERY_OWNER_ID) {
   const active = photoProcessingJobs.get(photoId);
   if (active) return active;
 
-  const job = processUploadedPhoto(photoId, assetId).finally(() => {
+  const job = processUploadedPhoto(photoId, assetId, expectedOwnerUserId).finally(() => {
     if (photoProcessingJobs.get(photoId) === job) photoProcessingJobs.delete(photoId);
   });
   photoProcessingJobs.set(photoId, job);
@@ -1216,10 +1216,46 @@ async function handle(req, res) {
     }
   }
 
-  // One private operator only. The unguessable one-time upload URL is the sole
-  // exception because the browser's binary PUT does not send the API bearer token.
-  if (!(req.method === 'PUT' && path.startsWith('/v1/uploads/')) && !authorized(req)) {
+  // Operator tools remain isolated behind the private operator token.
+  if (path.startsWith('/v1/operator/') && !authorized(req)) {
     return json(res, 401, { error: 'Unauthorized.' });
+  }
+
+  // The one-time upload PUT is protected by a random, single-use, short-lived
+  // upload intent. All other user photo requests derive identity from a token
+  // remotely verified by Supabase Auth.
+  const isOneTimeUpload = req.method === 'PUT' && path.startsWith('/v1/uploads/');
+  let requestIdentity = null;
+  if (!isOneTimeUpload) {
+    if (authorized(req)) {
+      requestIdentity = { userId: PHOTO_GALLERY_OWNER_ID, roles: ['admin'], isOperator: true };
+    } else if (
+      PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED &&
+      (path.startsWith('/v1/photos') || path.startsWith('/v1/moderation/'))
+    ) {
+      try {
+        const identity = await resolveSupabaseUser({
+          supabase,
+          db,
+          token: extractBearerToken(req.headers.authorization)
+        });
+        requestIdentity = { userId: identity.userId, roles: identity.roles, isOperator: false };
+      } catch (error) {
+        const status = error instanceof PhotoUserAuthError ? error.status : 503;
+        return json(res, status, {
+          error: status >= 500 ? 'User authentication is temporarily unavailable.' : error.message
+        });
+      }
+    } else {
+      return json(res, 401, { error: 'Unauthorized.' });
+    }
+  }
+
+  if (
+    path.startsWith('/v1/moderation/') &&
+    !requestIdentity?.roles?.some(role => role === 'moderator' || role === 'admin')
+  ) {
+    return json(res, 403, { error: 'Moderator role required.' });
   }
 
   if (req.method === 'GET' && path === '/v1/operator/status') {
@@ -1257,10 +1293,16 @@ async function handle(req, res) {
     return json(res, ok ? 200 : 503, { ok, checks });
   }
 
-  if (req.method === 'GET' && path === '/v1/operator/drafts') {
+  if (
+    req.method === 'GET' &&
+    (path === '/v1/operator/drafts' || path === '/v1/photos/mine')
+  ) {
+    const draftOwnerUserId = path === '/v1/operator/drafts'
+      ? PHOTO_GALLERY_OWNER_ID
+      : requestIdentity.userId;
     const { data: photos, error: photosError } = await db.from('photos')
       .select('id,photo_type,publication_status,quality_review_status,caption,gps_accuracy_m,capture_mode,created_at,captured_at,route_name_snapshot')
-      .eq('owner_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('owner_user_id', draftOwnerUserId)
       .eq('publication_status', 'draft')
       .order('created_at', { ascending: false })
       .limit(100);
@@ -1316,19 +1358,39 @@ async function handle(req, res) {
       return json(res, 400, { error: error.message || 'Invalid photo report.' });
     }
 
+    if (!requestIdentity.isOperator) {
+      const { data, error } = await db.rpc('create_user_photo_report', {
+        p_photo_id: photoId,
+        p_reporter_user_id: requestIdentity.userId,
+        p_reason: reportInput.reason,
+        p_details: reportInput.details
+      });
+      if (error) {
+        const message = String(error.message || '');
+        if (message.includes('report_rate_limit')) return json(res, 429, { error: 'You have reached the photo-report limit. Try again later.' });
+        if (message.includes('report_duplicate')) return json(res, 409, { error: 'You already have an unresolved report for this photo.' });
+        if (message.includes('report_own_photo')) return json(res, 403, { error: 'You cannot report your own photo.' });
+        if (message.includes('report_photo_unavailable')) return json(res, 404, { error: 'This published photo is not available for reporting.' });
+        console.error('[photo-gallery-report] user report RPC failed', { code: String(error.code || '') });
+        return json(res, 503, { error: 'The reporting service is temporarily unavailable.' });
+      }
+      const report = Array.isArray(data) ? data[0] : data;
+      if (!report) return json(res, 503, { error: 'The reporting service returned no result.' });
+      return json(res, 201, report);
+    }
+
     const { data: photo, error: photoError } = await db.from('photos')
       .select('id,owner_user_id,publication_status')
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID || photo.publication_status === 'deleted') {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId || photo.publication_status === 'deleted') {
       return json(res, 404, { error: 'Photo not found in the private operator gallery.' });
     }
-
     const { data: duplicate, error: duplicateError } = await db.from('photo_reports')
       .select('id')
       .eq('photo_id', photoId)
-      .eq('reporter_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('reporter_user_id', requestIdentity.userId)
       .in('report_status', ['open', 'reviewing'])
       .limit(1)
       .maybeSingle();
@@ -1338,18 +1400,20 @@ async function handle(req, res) {
     const { data: report, error: insertError } = await db.from('photo_reports')
       .insert({
         photo_id: photoId,
-        reporter_user_id: PHOTO_GALLERY_OWNER_ID,
+        reporter_user_id: requestIdentity.userId,
         reason: reportInput.reason,
         details: reportInput.details
       })
       .select('id,photo_id,reason,details,report_status,created_at')
       .single();
     if (insertError) throw insertError;
-
     return json(res, 201, { ...report, test_scope: 'single_operator_private_test' });
   }
 
-  if (req.method === 'GET' && path === '/v1/operator/reports') {
+  if (
+    req.method === 'GET' &&
+    (path === '/v1/operator/reports' || path === '/v1/moderation/reports')
+  ) {
     const { data: reports, error: reportsError } = await db.from('photo_reports')
       .select('id,photo_id,reason,details,report_status,created_at,reviewed_at')
       .order('created_at', { ascending: false })
@@ -1372,13 +1436,15 @@ async function handle(req, res) {
         photo: photosById.get(report.photo_id) || null
       })),
       limit: 100,
-      test_scope: 'single_operator_private_test'
+      ...(requestIdentity.isOperator
+        ? { test_scope: 'single_operator_private_test' }
+        : { moderation_scope: 'role_based' })
     });
   }
 
-  const reportReviewMatch = path.match(/^\/v1\/operator\/reports\/([0-9a-f-]{36})$/i);
+  const reportReviewMatch = path.match(/^\/v1\/(operator|moderation)\/reports\/([0-9a-f-]{36})$/i);
   if (req.method === 'PATCH' && reportReviewMatch) {
-    const reportId = reportReviewMatch[1];
+    const reportId = reportReviewMatch[2];
     let nextStatus;
     try {
       nextStatus = normalizePhotoReportStatus((await readJson(req)).report_status);
@@ -1427,7 +1493,7 @@ async function handle(req, res) {
     }
 
     const resolution = nextStatus === 'reviewing' ? {} : {
-      reviewed_by_user_id: PHOTO_GALLERY_OWNER_ID,
+      reviewed_by_user_id: requestIdentity.userId,
       reviewed_at: new Date().toISOString()
     };
     const { data: updatedReport, error: updateError } = await db.from('photo_reports')
@@ -1438,7 +1504,12 @@ async function handle(req, res) {
       .maybeSingle();
     if (updateError) throw updateError;
     if (!updatedReport) return json(res, 409, { error: 'The report changed while moderation was in progress. Refresh the queue and try again.' });
-    return json(res, 200, { ...updatedReport, test_scope: 'single_operator_private_test' });
+    return json(res, 200, {
+      ...updatedReport,
+      ...(requestIdentity.isOperator
+        ? { test_scope: 'single_operator_private_test' }
+        : { moderation_scope: 'role_based' })
+    });
   }
 
   const captionMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/caption$/i);
@@ -1457,7 +1528,7 @@ async function handle(req, res) {
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId) {
       return json(res, 404, { error: 'Photo not found.' });
     }
     if (photo.publication_status !== 'draft') {
@@ -1467,7 +1538,7 @@ async function handle(req, res) {
     const { data: updatedPhoto, error: updateError } = await db.from('photos')
       .update({ caption })
       .eq('id', photoId)
-      .eq('owner_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('owner_user_id', requestIdentity.userId)
       .eq('publication_status', 'draft')
       .select('id,caption')
       .maybeSingle();
@@ -1491,7 +1562,7 @@ async function handle(req, res) {
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId) {
       return json(res, 404, { error: 'Photo not found.' });
     }
     if (photo.publication_status !== 'draft') {
@@ -1541,7 +1612,7 @@ async function handle(req, res) {
     const { data: deletedPhoto, error: deleteError } = await db.from('photos')
       .delete()
       .eq('id', photoId)
-      .eq('owner_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('owner_user_id', requestIdentity.userId)
       .eq('publication_status', 'draft')
       .select('id')
       .maybeSingle();
@@ -1565,7 +1636,7 @@ async function handle(req, res) {
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId) {
       return json(res, 404, { error: 'Photo not found.' });
     }
     if (photo.publication_status !== 'draft') {
@@ -1598,7 +1669,7 @@ async function handle(req, res) {
       return json(res, 409, { error: 'A partial processing result exists. Automatic retry is blocked and requires operator review.' });
     }
 
-    const processing = await processUploadedPhotoOnce(photoId, source.id);
+    const processing = await processUploadedPhotoOnce(photoId, source.id, requestIdentity.userId);
     return json(res, 200, {
       complete: true,
       reprocessed: true,
@@ -1623,7 +1694,7 @@ async function handle(req, res) {
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId) {
       return json(res, 404, { error: 'Photo not found.' });
     }
     if (photo.publication_status !== 'draft') {
@@ -1683,7 +1754,7 @@ async function handle(req, res) {
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId) {
       return json(res, 404, { error: 'Photo not found.' });
     }
     if (photo.photo_type !== 'ordinary' || photo.publication_status !== 'draft') {
@@ -1723,7 +1794,7 @@ async function handle(req, res) {
       .eq('id', photoId)
       .maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId) {
       return json(res, 404, { error: 'Photo not found.' });
     }
     if (photo.photo_type !== 'ordinary' || photo.publication_status !== 'draft') {
@@ -1790,7 +1861,7 @@ async function handle(req, res) {
     if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0)) return json(res, 400, { error: 'Invalid GPS accuracy.' });
     const route = routeFields(body.route_context);
     const insert = {
-      owner_user_id: PHOTO_GALLERY_OWNER_ID,
+      owner_user_id: requestIdentity.userId,
       photo_type: photoType,
       publication_status: 'draft',
       quality_review_status: photoType === 'ordinary' ? 'not_required' : 'pending_author',
@@ -1815,7 +1886,7 @@ async function handle(req, res) {
     const { data: photo, error: photoError } = await db.from('photos')
       .select('id,owner_user_id,publication_status').eq('id', photoId).maybeSingle();
     if (photoError) throw photoError;
-    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID || photo.publication_status !== 'draft') {
+    if (!photo || photo.owner_user_id !== requestIdentity.userId || photo.publication_status !== 'draft') {
       return json(res, 404, { error: 'Draft photo not found.' });
     }
     const mime = String(body.mime_type || '').toLowerCase();
@@ -1885,7 +1956,7 @@ async function handle(req, res) {
       return json(res, 404, { error: 'Uploaded source asset not found.' });
     }
 
-    const processing = await processUploadedPhotoOnce(completeMatch[1], completeMatch[2]);
+    const processing = await processUploadedPhotoOnce(completeMatch[1], completeMatch[2], requestIdentity.userId);
     return json(res, 200, {
       complete: true,
       asset: data,
