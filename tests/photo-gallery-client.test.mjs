@@ -109,3 +109,55 @@ test('signed binary upload uses PUT without forwarding API bearer token', async 
   assert.equal(uploadInit.headers.Authorization, undefined);
   assert.equal(uploadInit.body, blob);
 });
+
+
+test('private server drafts use the authenticated no-store operator endpoint', async () => {
+  let requestedUrl = '';
+  let requestInit;
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async (url, init) => {
+      requestedUrl = url;
+      requestInit = init;
+      return response({ items: [{ id: 'photo-1', publication_status: 'draft' }] });
+    }
+  });
+  const result = await client.listPrivateDrafts();
+  assert.equal(requestedUrl, 'https://api.example.test/v1/operator/drafts');
+  assert.equal(requestInit.method, 'GET');
+  assert.equal(requestInit.headers.Authorization, 'Bearer operator-token');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.equal(requestInit.cache, 'no-store');
+  assert.equal(result.items[0].publication_status, 'draft');
+});
+
+test('private preview downloads only authenticated WebP derivatives without cache', async () => {
+  let requestedUrl = '';
+  let requestInit;
+  const image = new Blob(['webp-bytes'], { type: 'image/webp' });
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async (url, init) => {
+      requestedUrl = url;
+      requestInit = init;
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: name => String(name).toLowerCase() === 'content-type' ? 'image/webp' : null },
+        blob: async () => image
+      };
+    }
+  });
+  const result = await client.getPrivatePreviewBlob('123e4567-e89b-12d3-a456-426614174000', 'display');
+  assert.equal(requestedUrl, 'https://api.example.test/v1/photos/123e4567-e89b-12d3-a456-426614174000/private-preview/display');
+  assert.equal(requestInit.headers.Authorization, 'Bearer operator-token');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.equal(requestInit.cache, 'no-store');
+  assert.equal(result, image);
+  await assert.rejects(
+    client.getPrivatePreviewBlob('123e4567-e89b-12d3-a456-426614174000', 'source'),
+    /role must be display or thumbnail/
+  );
+});
