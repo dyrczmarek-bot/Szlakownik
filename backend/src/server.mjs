@@ -924,7 +924,7 @@ async function handle(req, res) {
       const { data, error } = await db.from('photo_assets')
         .select('photo_id,asset_role,mime_type,width_px,height_px,byte_size')
         .in('photo_id', photoIds)
-        .in('asset_role', ['display', 'thumbnail']);
+        .in('asset_role', ['source', 'display', 'thumbnail']);
       if (error) throw error;
       assets = data || [];
     }
@@ -950,10 +950,69 @@ async function handle(req, res) {
           captured_at: photo.captured_at,
           route_name_snapshot: photo.route_name_snapshot,
           display_ready: roles.has('display'),
-          thumbnail_ready: roles.has('thumbnail')
+          thumbnail_ready: roles.has('thumbnail'),
+          source_ready: roles.has('source')
         };
       }),
       limit: 100
+    });
+  }
+
+  const reprocessMatch = path.match(/^\\/v1\\/photos\\/([0-9a-f-]{36})\\/reprocess$/i);
+  if (req.method === 'POST' && reprocessMatch) {
+    const photoId = reprocessMatch[1];
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,photo_type,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Only private drafts can be reprocessed.' });
+    }
+    if (photo.photo_type !== 'ordinary') {
+      return json(res, 409, { error: 'Only ordinary photos can be reprocessed in this test stage.' });
+    }
+
+    const { data: source, error: sourceError } = await db.from('photo_assets')
+      .select('id,photo_id,asset_role,storage_key,mime_type,byte_size')
+      .eq('photo_id', photoId)
+      .eq('asset_role', 'source')
+      .maybeSingle();
+    if (sourceError) throw sourceError;
+    if (!source || typeof source.storage_key !== 'string' ||
+        !source.storage_key.startsWith('source/' + photoId + '/')) {
+      return json(res, 404, { error: 'Private source image not found.' });
+    }
+
+    const { data: variants, error: variantsError } = await db.from('photo_assets')
+      .select('id,asset_role')
+      .eq('photo_id', photoId)
+      .in('asset_role', ['display', 'thumbnail']);
+    if (variantsError) throw variantsError;
+    if ((variants || []).length === 2) {
+      return json(res, 409, { error: 'Both processed copies already exist. Reprocessing is not needed.' });
+    }
+    if ((variants || []).length !== 0) {
+      return json(res, 409, { error: 'A partial processing result exists. Automatic retry is blocked and requires operator review.' });
+    }
+
+    const processing = await processUploadedPhotoOnce(photoId, source.id);
+    return json(res, 200, {
+      complete: true,
+      reprocessed: true,
+      processing_status: processing.processing_status,
+      exif_removed: processing.exif_removed,
+      processed_assets: (processing.processed_assets || []).map(asset => ({
+        asset_role: asset.asset_role,
+        mime_type: asset.mime_type,
+        byte_size: asset.byte_size,
+        width_px: asset.width_px,
+        height_px: asset.height_px,
+        sha256: asset.sha256
+      }))
     });
   }
 
