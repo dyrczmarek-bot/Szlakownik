@@ -340,9 +340,9 @@ button:disabled{opacity:.5;cursor:default}
     if(className) node.className=className;
     return node;
   }
-  async function authorizedFetch(path){
+  async function authorizedFetch(path, method){
     var response=await fetch(path,{
-      method:'GET',
+      method:method||'GET',
       headers:{'Authorization':'Bearer '+accessToken,'Accept':'application/json'},
       cache:'no-store',
       credentials:'same-origin'
@@ -381,35 +381,86 @@ button:disabled{opacity:.5;cursor:default}
 
     var actions=document.createElement('div');
     actions.className='photo-actions';
-    if(photo.thumbnail_ready){
-      var thumbButton=makeText('button','Pokaż miniaturę');
-      thumbButton.type='button';
-      thumbButton.addEventListener('click',async function(){
-        thumbButton.disabled=true;
-        try{
-          image.src=await loadImage(photo.id,'thumbnail');
-          image.hidden=false;
-        }catch(error){status.textContent=error.message;}
-        finally{thumbButton.disabled=false;}
-      });
-      actions.appendChild(thumbButton);
+    var pendingNote=null;
+    var thumbButton=null;
+    var displayButton=null;
+    var verifyButton=null;
+
+    function addPreviewButtons(){
+      if(photo.thumbnail_ready && !thumbButton){
+        thumbButton=makeText('button','Pokaż miniaturę');
+        thumbButton.type='button';
+        thumbButton.addEventListener('click',async function(){
+          thumbButton.disabled=true;
+          try{
+            image.src=await loadImage(photo.id,'thumbnail');
+            image.hidden=false;
+          }catch(error){status.textContent=error.message;}
+          finally{thumbButton.disabled=false;}
+        });
+        actions.appendChild(thumbButton);
+      }
+      if(photo.display_ready && !displayButton){
+        displayButton=makeText('button','Pokaż pełne zdjęcie');
+        displayButton.type='button';
+        displayButton.addEventListener('click',async function(){
+          displayButton.disabled=true;
+          try{
+            image.src=await loadImage(photo.id,'display');
+            image.hidden=false;
+            image.scrollIntoView({behavior:'smooth',block:'center'});
+          }catch(error){status.textContent=error.message;}
+          finally{displayButton.disabled=false;}
+        });
+        actions.appendChild(displayButton);
+      }
     }
 
-    if(photo.display_ready){
-      var displayButton=makeText('button','Pokaż pełne zdjęcie');
-      displayButton.type='button';
-      displayButton.addEventListener('click',async function(){
-        displayButton.disabled=true;
-        try{
-          image.src=await loadImage(photo.id,'display');
-          image.hidden=false;
-          image.scrollIntoView({behavior:'smooth',block:'center'});
-        }catch(error){status.textContent=error.message;}
-        finally{displayButton.disabled=false;}
-      });
-      actions.appendChild(displayButton);
-    }else{
-      card.appendChild(makeText('p','Brak przetworzonej kopii. To starszy szkic lub zdjęcie oczekujące na przetworzenie.','photo-meta'));
+    function describeVariant(checks,role){
+      var item=checks[role];
+      if(!item) return role+': brak wyniku weryfikacji';
+      var flags=item.checks||{};
+      return [
+        role+': '+(item.ok?'OK':'BŁĄD'),
+        'WebP: '+(flags.mime_type?'OK':'NIE'),
+        'Rozmiar: '+(flags.byte_size?'zgodny':'NIEZGODNY'),
+        'Wymiary: '+(flags.dimensions?'zgodne':'NIEZGODNE'),
+        'SHA-256: '+(flags.sha256?'zgodny':'NIEZGODNY'),
+        'EXIF: '+(flags.exif_absent?'brak':'WYKRYTO'),
+        'IPTC: '+(flags.iptc_absent?'brak':'WYKRYTO'),
+        'XMP: '+(flags.xmp_absent?'brak':'WYKRYTO'),
+        'ICC: '+(flags.icc_absent?'brak':'WYKRYTO')
+      ].join(String.fromCharCode(10));
+    }
+
+    function formatVariantResult(response,result){
+      var checks=result.checks||{};
+      return [
+        response.ok && result.ok
+          ? 'WYNIK: obie kopie przeszły wszystkie kontrole.'
+          : 'WYNIK: weryfikacja nie powiodła się. Kopie pozostają prywatne.',
+        describeVariant(checks,'display'),
+        describeVariant(checks,'thumbnail'),
+        'Oryginał nie został udostępniony.'
+      ].join(String.fromCharCode(10)+String.fromCharCode(10));
+    }
+
+    async function verifyVariants(){
+      variantResult.hidden=false;
+      variantResult.textContent='Weryfikuję obie kopie na serwerze: format, rozmiar, wymiary, SHA-256 i brak metadanych...';
+      try{
+        var response=await authorizedFetch('/v1/photos/'+encodeURIComponent(photo.id)+'/private-preview');
+        var result=await response.json();
+        variantResult.textContent=formatVariantResult(response,result);
+      }catch(error){
+        variantResult.textContent='Nie udało się wykonać weryfikacji kopii: '+(error.message||'błąd połączenia.');
+      }
+    }
+
+    addPreviewButtons();
+    if(!photo.display_ready || !photo.thumbnail_ready){
+      pendingNote=makeText('p','Brak przetworzonej kopii. To starszy szkic lub zdjęcie oczekujące na przetworzenie.','photo-meta');
+      card.appendChild(pendingNote);
     }
 
     var exifButton=makeText('button','Sprawdź EXIF / GPS oryginału');
@@ -441,50 +492,60 @@ button:disabled{opacity:.5;cursor:default}
 
     var variantResult=makeText('div','','source-check');
     variantResult.hidden=true;
-    if(photo.display_ready && photo.thumbnail_ready){
-      var verifyButton=makeText('button','Sprawdź kopie WebP');
+
+    function addVerifyButton(){
+      if(verifyButton) return;
+      verifyButton=makeText('button','Sprawdź kopie WebP');
       verifyButton.type='button';
       verifyButton.addEventListener('click',async function(){
         verifyButton.disabled=true;
-        variantResult.hidden=false;
-        variantResult.textContent='Weryfikuję obie kopie na serwerze: format, rozmiar, wymiary, SHA-256 i brak metadanych...';
-        try{
-          var response=await authorizedFetch('/v1/photos/'+encodeURIComponent(photo.id)+'/private-preview');
-          var result=await response.json();
-          var checks=result.checks||{};
-          function describeVariant(role){
-            var item=checks[role];
-            if(!item) return role+': brak wyniku weryfikacji';
-            var flags=item.checks||{};
-            return [
-              role+': '+(item.ok?'OK':'BŁĄD'),
-              'WebP: '+(flags.mime_type?'OK':'NIE'),
-              'Rozmiar: '+(flags.byte_size?'zgodny':'NIEZGODNY'),
-              'Wymiary: '+(flags.dimensions?'zgodne':'NIEZGODNE'),
-              'SHA-256: '+(flags.sha256?'zgodny':'NIEZGODNY'),
-              'EXIF: '+(flags.exif_absent?'brak':'WYKRYTO'),
-              'IPTC: '+(flags.iptc_absent?'brak':'WYKRYTO'),
-              'XMP: '+(flags.xmp_absent?'brak':'WYKRYTO'),
-              'ICC: '+(flags.icc_absent?'brak':'WYKRYTO')
-            ].join(String.fromCharCode(10));
-          }
-          variantResult.textContent=[
-            response.ok && result.ok
-              ? 'WYNIK: obie kopie przeszły wszystkie kontrole.'
-              : 'WYNIK: weryfikacja nie powiodła się. Kopie pozostają prywatne.',
-            describeVariant('display'),
-            describeVariant('thumbnail'),
-            'Oryginał nie został udostępniony.'
-          ].join(String.fromCharCode(10)+String.fromCharCode(10));
-        }catch(error){
-          variantResult.textContent='Nie udało się wykonać weryfikacji kopii: '+(error.message||'błąd połączenia.');
-        }finally{
-          verifyButton.disabled=false;
-        }
+        await verifyVariants();
+        verifyButton.disabled=false;
       });
       actions.appendChild(verifyButton);
-    }else{
-      variantResult.textContent='Brak obu przetworzonych kopii WebP. Weryfikacja będzie możliwa po ich utworzeniu.';
+    }
+
+    if(photo.display_ready && photo.thumbnail_ready){
+      addVerifyButton();
+    }else if(photo.source_ready && !photo.display_ready && !photo.thumbnail_ready && photo.photo_type==='ordinary'){
+      var reprocessButton=makeText('button','Utwórz brakujące kopie WebP');
+      reprocessButton.type='button';
+      reprocessButton.addEventListener('click',async function(){
+        reprocessButton.disabled=true;
+        variantResult.hidden=false;
+        variantResult.textContent='Serwer pobiera oryginał z prywatnego magazynu i tworzy kopie WebP. Oryginał pozostaje bez zmian...';
+        try{
+          var response=await authorizedFetch('/v1/photos/'+encodeURIComponent(photo.id)+'/reprocess','POST');
+          var result=await response.json();
+          if(!response.ok) throw new Error(result.error||'Nie udało się ponowić przetwarzania.');
+          if(result.processing_status!=='ready' || !Array.isArray(result.processed_assets) || result.processed_assets.length!==2){
+            throw new Error('Serwer nie potwierdził utworzenia obu kopii. Zdjęcie pozostaje prywatnym szkicem.');
+          }
+          photo.display_ready=true;
+          photo.thumbnail_ready=true;
+          if(pendingNote) pendingNote.hidden=true;
+          addPreviewButtons();
+          addVerifyButton();
+          await verifyVariants();
+          if(variantResult.textContent.indexOf('WYNIK: obie kopie przeszły wszystkie kontrole.')===0){
+            image.src=await loadImage(photo.id,'thumbnail');
+            image.hidden=false;
+          }
+          status.textContent='Przetwarzanie zakończone. Zdjęcie nadal jest prywatnym szkicem.';
+        }catch(error){
+          variantResult.textContent='Nie udało się utworzyć kopii: '+(error.message||'błąd serwera.');
+        }finally{
+          reprocessButton.disabled=false;
+        }
+      });
+      actions.appendChild(reprocessButton);
+      variantResult.textContent='Oryginał jest dostępny. Nie ma jeszcze kopii display ani thumbnail. Można bezpiecznie ponowić przetwarzanie.';
+      variantResult.hidden=false;
+    }else if(photo.display_ready !== photo.thumbnail_ready){
+      variantResult.textContent='Wykryto niepełny wynik przetwarzania. Automatyczne ponowienie jest zablokowane — potrzebna jest osobna kontrola operatora.';
+      variantResult.hidden=false;
+    }else if(!photo.source_ready && !photo.display_ready && !photo.thumbnail_ready){
+      variantResult.textContent='Nie znaleziono oryginału w prywatnym magazynie. Ponowienie przetwarzania jest niedostępne.';
       variantResult.hidden=false;
     }
 
@@ -500,7 +561,6 @@ button:disabled{opacity:.5;cursor:default}
       }).catch(function(){/* The button remains available for a manual retry. */});
     }
   }
-
   form.addEventListener('submit',async function(event){
     event.preventDefault();
     var token=tokenInput.value.trim();
