@@ -1,5 +1,12 @@
 # Historia wersji Szlakownika
 
+## 0.87 — weryfikacja bezpiecznych kopii WebP w galerii
+- Dodano przycisk „Sprawdź kopie WebP” dla szkiców, które mają przygotowane obie kopie: display i thumbnail.
+- Galeria wywołuje uwierzytelniony endpoint prywatnego podglądu, który ponownie pobiera obie kopie z prywatnego Supabase Storage i sprawdza format WebP, rozmiar, wymiary, SHA-256 oraz brak EXIF, IPTC, XMP i ICC.
+- Wynik kontroli pokazuje status każdej kopii i flagi metadanych; nie zwraca oryginału, współrzędnych GPS ani ścieżek obiektów.
+- Szkice bez obu kopii są wyraźnie oznaczone jako oczekujące na przetworzenie; nie są traktowane jako zaliczone.
+- Bez zmian w bazie, migracjach SQL, RLS, politykach Storage, tokenach, publikacji, PWA, mapie i nawigacji.
+
 ## 0.86 — prywatna galeria szkiców i kontrola EXIF/GPS
 - Dodano ekran /operator-gallery z listą maksymalnie 100 prywatnych szkiców operatora, podglądem miniatur i kopii WebP.
 - Lista nie ujawnia dokładnych współrzędnych GPS, ścieżek obiektów ani oryginałów zdjęć.
