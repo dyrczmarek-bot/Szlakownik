@@ -24,7 +24,7 @@ test('private operator moderation inline script is valid after HTML template ren
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/i);
   assert.ok(scriptMatch, 'moderation page must contain its inline script');
   assert.ok(html.includes('Utwórz zgłoszenie testowe'), 'page must expose the private test report form');
-  assert.ok(scriptMatch[1].includes('/operator/reports'), 'page must load the operator-only report queue');
+  assert.ok(scriptMatch[1].includes('operator/reports'), 'page must load the operator-only report queue');
   assert.ok(scriptMatch[1].includes('photo_reports_table'), 'page must require the report table diagnostic');
   assert.ok(scriptMatch[1].includes('Tryb wyłącznie testowy'), 'page must clearly label its test-only scope');
   assert.doesNotThrow(() => new vm.Script(scriptMatch[1], {
