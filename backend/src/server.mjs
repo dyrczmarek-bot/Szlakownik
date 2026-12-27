@@ -951,7 +951,7 @@ function panoramaPreviewUnauthorized(res) {
     'content-type': 'text/plain; charset=utf-8',
     'content-length': body.length,
     'cache-control': 'no-store',
-    'www-authenticate': 'Basic realm="Szlakownik — prywatny test panoramy 360°", charset="UTF-8"',
+    'www-authenticate': 'Basic realm="Szlakownik panorama 360 test", charset="UTF-8"',
     'x-content-type-options': 'nosniff',
     'x-robots-tag': 'noindex, nofollow, noarchive'
   });
