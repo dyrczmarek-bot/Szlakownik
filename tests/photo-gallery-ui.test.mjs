@@ -45,3 +45,24 @@ test('in-app server draft summaries do not render exact coordinates or storage k
   assert.doesNotMatch(renderer, /photo\.latitude|photo\.longitude|storage_key|source_key/);
   assert.match(renderer, /photo\.source_ready/);
 });
+
+
+test('PWA inline JavaScript parses after the gallery integration', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  let cursor = 0;
+  let count = 0;
+  while (true) {
+    const start = html.indexOf('<script', cursor);
+    if (start < 0) break;
+    const openEnd = html.indexOf('>', start);
+    const close = html.indexOf('</script>', openEnd + 1);
+    assert.ok(openEnd > start && close > openEnd, 'script element must be closed');
+    const source = html.slice(openEnd + 1, close);
+    if (source.trim()) {
+      assert.doesNotThrow(() => new Function(source), 'inline script must be valid JavaScript');
+      count += 1;
+    }
+    cursor = close + 9;
+  }
+  assert.ok(count > 0, 'PWA must contain inline JavaScript');
+});
