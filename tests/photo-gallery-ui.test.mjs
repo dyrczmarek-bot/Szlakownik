@@ -75,5 +75,6 @@ test('server draft deletion requires confirmation and leaves local drafts separa
   assert.match(html, /activeClient\.deleteOwnPhoto\(photo\.id\)/);
   assert.match(html, /Lokalna kopia na telefonie/);
   assert.match(html, /photo\.publication_status==='draft'/);
-  assert.match(html, /APP_VERSION = '0\.85'/);
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /APP_VERSION = '0\.85'/);
 });
