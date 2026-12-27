@@ -5,6 +5,7 @@ on:
     branches:
       - feat/photo-gallery-in-app-v0.84
       - feat/photo-gallery-delete-ui-v0.85
+      - feat/photo-gallery-caption-edit-v0.86
   pull_request:
     branches:
       - main
