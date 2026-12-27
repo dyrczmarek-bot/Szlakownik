@@ -66,7 +66,21 @@ The authenticated `GET /v1/operator/drafts` endpoint returns only the operator's
 
 The page also offers a source metadata check. The authenticated `GET /v1/photos/{photoId}/source-metadata-check` endpoint reads the private original on the server and reports whether EXIF, GPS coordinates, IPTC, XMP and ICC data are present. It never returns GPS values. The original itself is not served to the browser. This check is diagnostic only; the original remains private and may contain GPS metadata.
 
-This is still a single-operator private test gallery, not multi-user access or a public gallery. There are no publication, delete, report, or moderation controls in this version.
+This remains a single-operator private test gallery, not multi-user access or a public gallery. Private test reports and moderation queue controls are available through the operator-only workflow above; public user reports and publication are not enabled.
+
+## Private report and moderation workflow (v0.92 test-only)
+
+Open `/operator-moderation` on the Render service and enter the operator token. The page can create a **test report** against one of the operator's own private drafts and display the moderation queue. This deliberately simulates the workflow only; it is not a report from another tourist and is not public moderation.
+
+The authenticated endpoints:
+- `POST /v1/photos/{photoId}/reports` validates the reason and details, checks the photo belongs to the configured test operator, and stores the report with that operator as the test reporter.
+- `GET /v1/operator/reports` returns the moderation queue with limited photo metadata. It never returns GPS coordinates, source files, storage keys or image URLs.
+- `PATCH /v1/operator/reports/{reportId}` supports one-way transitions from open to reviewing, dismissed or actioned, and from reviewing to dismissed or actioned. Terminal states cannot be reopened.
+- An actioned report hides a photo only when it is already published. A private draft is never changed by this action. The existing publish route remains disabled and still returns HTTP 409.
+
+The operator status diagnostic now checks that `photo_gallery.photo_reports` exists. If it does not, stop and inspect the target database; this code change does not run SQL or alter RLS, Storage policies, buckets, tokens or database tables.
+
+**Important boundary:** all API routes still use the one operator token and the same configured owner ID. The report endpoint is therefore a private workflow simulation, not multi-user reporting. Before real users can report other people's photos, SZ-074 must supply verified user identity, owner/reporter authorization, anti-spam/rate limits, privacy controls and a production-safe moderation role. Public publication remains disabled.
 
 ## Private operator preview (v0.85)
 
