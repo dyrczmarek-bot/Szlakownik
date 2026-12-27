@@ -1,5 +1,13 @@
 # Historia wersji Szlakownika
 
+## 0.88 — bezpieczne ponowienie przetwarzania prywatnego oryginału
+- Dodano w galerii przycisk „Utwórz brakujące kopie WebP” dla zwykłych szkiców, które mają prywatny oryginał, ale nie mają ani kopii display, ani thumbnail.
+- Operator może ponowić przetwarzanie bez ponownego przesyłania oryginału. Backend pobiera go bezpośrednio z prywatnego Supabase Storage i korzysta z istniejącego, sprawdzonego procesora.
+- Endpoint wymaga tokenu operatora, sprawdza właściciela, status draft, typ ordinary, istnienie źródła i brak obu kopii.
+- Jeśli istnieje już choć jedna kopia, automatyczne ponowienie jest blokowane. Nie nadpisuje ani nie usuwa istniejących danych.
+- Po przetworzeniu galeria ponownie weryfikuje zapisane kopie przez istniejący endpoint; oryginał pozostaje niezmieniony i prywatny.
+- Bez migracji SQL i zmian w RLS, Storage, buckecie, tokenach, publikacji, PWA, mapie i nawigacji.
+
 ## 0.87 — weryfikacja bezpiecznych kopii WebP w galerii
 - Dodano przycisk „Sprawdź kopie WebP” dla szkiców, które mają przygotowane obie kopie: display i thumbnail.
 - Galeria wywołuje uwierzytelniony endpoint prywatnego podglądu, który ponownie pobiera obie kopie z prywatnego Supabase Storage i sprawdza format WebP, rozmiar, wymiary, SHA-256 oraz brak EXIF, IPTC, XMP i ICC.
