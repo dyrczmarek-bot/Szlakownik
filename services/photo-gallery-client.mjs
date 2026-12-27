@@ -106,7 +106,7 @@ export function createPhotoGalleryClient(options = {}) {
   }
 
   async function requestBlob(path, requestOptions = {}) {
-    const url = new URL(String(path).replace(/^\\/+/, ''), apiRoot);
+    const url = new URL(String(path).replace(/^\/+/, ''), apiRoot);
     const headers = { Accept: 'image/webp', ...(requestOptions.headers ?? {}) };
     if (typeof getAccessToken === 'function') {
       const token = await getAccessToken();
@@ -130,7 +130,7 @@ export function createPhotoGalleryClient(options = {}) {
       );
     }
     const contentType = response.headers?.get?.('content-type') ?? '';
-    if (contentType && !/^image\\/webp(?:\\s*;|$)/i.test(contentType)) {
+    if (contentType && !/^image\/webp(?:\s*;|$)/i.test(contentType)) {
       throw new PhotoGalleryHttpError('The private preview did not return a WebP image.', response.status, null);
     }
     if (typeof response.blob !== 'function') {
