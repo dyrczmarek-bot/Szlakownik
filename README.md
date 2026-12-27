@@ -16,7 +16,15 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.85**.
+Aktualna wersja: **0.86**.
+
+### Edycja opisów zdjęć — wersja 0.86
+
+- Dodano edycję opisu (maks. 240 znaków) dla lokalnych szkiców w IndexedDB i prywatnych szkiców na serwerze.
+- Zmiana opisu zapisuje wyłącznie tekst; nie ponawia wysyłania oryginału ani kopii WebP.
+- Edycja serwerowa korzysta z uwierzytelnionego endpointu PATCH i jest ograniczona do własnych rekordów ze statusem draft.
+- Można wyczyścić opis, zapisując pusty tekst. Po zmianie lista szkiców jest odświeżana.
+- Publikacja i zmiana opisów zdjęć opublikowanych pozostają poza zakresem.
 
 ### Zarządzanie prywatnymi szkicami — wersja 0.85
 
