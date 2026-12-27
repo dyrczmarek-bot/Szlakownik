@@ -10,7 +10,7 @@ test('PWA exposes the private server gallery in the existing trail photo dialog'
   assert.match(html, /id="trailPhotoRefreshServerDrafts"/);
   assert.match(html, /listPrivateDrafts\(\)/);
   assert.match(html, /getPrivatePreviewBlob\(photo\.id,role\)/);
-  assert.match(html, /Prywatne zdjęcia zapisane na serwerze/);
+  assert.match(html, /prywatne zdjęcia zapisane na serwerze/);
 });
 
 test('server gallery previews use in-memory WebP Blob URLs and are cleared', async () => {
