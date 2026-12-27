@@ -4,6 +4,9 @@ import { readFile } from 'node:fs/promises';
 
 test('PWA exposes the private server gallery in the existing trail photo dialog', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="openPrivatePhotoGallery"/);
+  assert.match(html, /function openTrailPhotoLibrary\(\)/);
+  assert.match(html, /setTrailPhotoLibraryMode\(true\)/);
   assert.match(html, /id="trailPhotoShowServerDrafts"[^>]*disabled/);
   assert.match(html, /id="trailPhotoStepServerDrafts"/);
   assert.match(html, /id="trailPhotoServerDraftList"/);
