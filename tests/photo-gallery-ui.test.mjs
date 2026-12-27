@@ -88,5 +88,6 @@ test('local and server private drafts expose separate in-place caption editors',
   assert.match(html, /saveTrailPhotoDraft\(item\)/);
   assert.match(html, /activeClient\.updateOwnPhotoCaption\(photo\.id,editTextarea\.value\)/);
   assert.match(html, /Opis zdjęcia został zmieniony/);
-  assert.match(html, /APP_VERSION = '0\.86'/);
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /APP_VERSION = '0\.86'/);
 });
