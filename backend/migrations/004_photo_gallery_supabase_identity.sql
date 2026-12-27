@@ -23,7 +23,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON photo_gallery.user_roles TO service_role
 -- access token with Supabase Auth getUser(); this function must never be called
 -- with an unverified subject supplied directly by a browser.
 CREATE OR REPLACE FUNCTION photo_gallery.resolve_supabase_auth_identity(
-    p_provider_subject TEXT
+    p_provider_subject TEXT,
+    p_existing_app_user_id UUID DEFAULT NULL
 )
 RETURNS UUID
 LANGUAGE plpgsql
@@ -32,6 +33,7 @@ SET search_path = pg_catalog, photo_gallery
 AS $$
 DECLARE
     v_app_user_id UUID;
+    v_existing_subject TEXT;
 BEGIN
     IF p_provider_subject IS NULL OR
        p_provider_subject !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
@@ -46,6 +48,61 @@ BEGIN
        AND ui.provider_subject = p_provider_subject;
 
     IF FOUND THEN
+        IF p_existing_app_user_id IS NOT NULL
+           AND v_app_user_id <> p_existing_app_user_id THEN
+            RAISE EXCEPTION 'identity_subject_already_linked'
+                USING ERRCODE = '23505';
+        END IF;
+        IF p_existing_app_user_id IS NOT NULL THEN
+            INSERT INTO photo_gallery.user_roles (app_user_id, role_key)
+            VALUES (v_app_user_id, 'admin')
+            ON CONFLICT (app_user_id, role_key) DO NOTHING;
+        END IF;
+        RETURN v_app_user_id;
+    END IF;
+
+    IF p_existing_app_user_id IS NOT NULL THEN
+        SELECT au.id
+          INTO v_app_user_id
+          FROM photo_gallery.app_users AS au
+         WHERE au.id = p_existing_app_user_id
+           AND au.account_status = 'active'
+         FOR UPDATE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'identity_owner_account_unavailable'
+                USING ERRCODE = '42501';
+        END IF;
+
+        SELECT ui.provider_subject
+          INTO v_existing_subject
+          FROM photo_gallery.user_identities AS ui
+         WHERE ui.app_user_id = v_app_user_id
+           AND ui.provider_key = 'supabase-auth';
+        IF FOUND AND v_existing_subject <> p_provider_subject THEN
+            RAISE EXCEPTION 'identity_owner_account_already_linked'
+                USING ERRCODE = '23505';
+        END IF;
+
+        BEGIN
+            INSERT INTO photo_gallery.user_identities (
+                app_user_id, provider_key, provider_subject
+            ) VALUES (
+                v_app_user_id, 'supabase-auth', p_provider_subject
+            );
+        EXCEPTION WHEN unique_violation THEN
+            SELECT ui.app_user_id
+              INTO v_app_user_id
+              FROM photo_gallery.user_identities AS ui
+             WHERE ui.provider_key = 'supabase-auth'
+               AND ui.provider_subject = p_provider_subject;
+            IF NOT FOUND OR v_app_user_id <> p_existing_app_user_id THEN
+                RAISE;
+            END IF;
+        END;
+
+        INSERT INTO photo_gallery.user_roles (app_user_id, role_key)
+        VALUES (v_app_user_id, 'admin')
+        ON CONFLICT (app_user_id, role_key) DO NOTHING;
         RETURN v_app_user_id;
     END IF;
 
@@ -59,8 +116,6 @@ BEGIN
             v_app_user_id, 'supabase-auth', p_provider_subject
         );
     EXCEPTION WHEN unique_violation THEN
-        -- A parallel first login may have created the same identity. Remove
-        -- this transaction's unused app_user row and return the winning map.
         DELETE FROM photo_gallery.app_users AS au
          WHERE au.id = v_app_user_id
            AND NOT EXISTS (
@@ -68,13 +123,11 @@ BEGIN
                  FROM photo_gallery.user_identities AS ui
                 WHERE ui.app_user_id = au.id
            );
-
         SELECT ui.app_user_id
           INTO v_app_user_id
           FROM photo_gallery.user_identities AS ui
          WHERE ui.provider_key = 'supabase-auth'
            AND ui.provider_subject = p_provider_subject;
-
         IF NOT FOUND THEN
             RAISE;
         END IF;
@@ -84,14 +137,14 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION photo_gallery.resolve_supabase_auth_identity(TEXT)
+REVOKE ALL ON FUNCTION photo_gallery.resolve_supabase_auth_identity(TEXT, UUID)
     FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION photo_gallery.resolve_supabase_auth_identity(TEXT)
+GRANT EXECUTE ON FUNCTION photo_gallery.resolve_supabase_auth_identity(TEXT, UUID)
     TO service_role;
 
 COMMENT ON TABLE photo_gallery.user_roles IS
     'Server-managed Szlakownik roles. Never trust role claims from browser metadata or JWT user_metadata.';
-COMMENT ON FUNCTION photo_gallery.resolve_supabase_auth_identity(TEXT) IS
-    'Called only by the trusted API after Supabase Auth has verified the access token. Creates or returns a stable Szlakownik app_user identity.';
+COMMENT ON FUNCTION photo_gallery.resolve_supabase_auth_identity(TEXT, UUID) IS
+    'Called only by the trusted API after Supabase Auth has verified the access token. Creates or returns a stable Szlakownik app_user identity. Optional owner binding is accepted only from the trusted server bootstrap configuration.';
 
 COMMIT;

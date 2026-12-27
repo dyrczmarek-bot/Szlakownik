@@ -15,6 +15,7 @@ const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPAB
 const PHOTO_GALLERY_OPERATOR_TOKEN = process.env.PHOTO_GALLERY_OPERATOR_TOKEN;
 const PHOTO_GALLERY_OWNER_ID = process.env.PHOTO_GALLERY_OWNER_ID;
 const PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED = process.env.PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED === 'true';
+const PHOTO_GALLERY_OWNER_AUTH_SUBJECT = process.env.PHOTO_GALLERY_OWNER_AUTH_SUBJECT || null;
 const PHOTO_GALLERY_BUCKET = process.env.PHOTO_GALLERY_BUCKET || 'szlakownik-photo-gallery';
 const PUBLIC_API_BASE_URL = process.env.PUBLIC_API_BASE_URL;
 const APP_ORIGIN = process.env.APP_ORIGIN;
@@ -27,6 +28,9 @@ for (const [name, value] of Object.entries({
 }
 if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(PHOTO_GALLERY_OWNER_ID)) {
   throw new Error('PHOTO_GALLERY_OWNER_ID must be a UUID.');
+}
+if (PHOTO_GALLERY_OWNER_AUTH_SUBJECT && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(PHOTO_GALLERY_OWNER_AUTH_SUBJECT)) {
+  throw new Error('PHOTO_GALLERY_OWNER_AUTH_SUBJECT must be a Supabase Auth UUID when configured.');
 }
 if (PHOTO_GALLERY_OPERATOR_TOKEN.length < 32) {
   throw new Error('PHOTO_GALLERY_OPERATOR_TOKEN must contain at least 32 characters.');
@@ -1203,7 +1207,9 @@ async function handle(req, res) {
       const identity = await resolveSupabaseUser({
         supabase,
         db,
-        token: extractBearerToken(req.headers.authorization)
+        token: extractBearerToken(req.headers.authorization),
+        bootstrapOwnerAuthSubject: PHOTO_GALLERY_OWNER_AUTH_SUBJECT,
+        bootstrapOwnerAppUserId: PHOTO_GALLERY_OWNER_ID
       });
       return json(res, 200, {
         authenticated: true,
@@ -1240,7 +1246,9 @@ async function handle(req, res) {
         const identity = await resolveSupabaseUser({
           supabase,
           db,
-          token: extractBearerToken(req.headers.authorization)
+          token: extractBearerToken(req.headers.authorization),
+        bootstrapOwnerAuthSubject: PHOTO_GALLERY_OWNER_AUTH_SUBJECT,
+        bootstrapOwnerAppUserId: PHOTO_GALLERY_OWNER_ID
         });
         requestIdentity = { userId: identity.userId, roles: identity.roles, isOperator: false };
       } catch (error) {

@@ -84,13 +84,56 @@ test('verifies identity remotely and returns only database-assigned roles', asyn
   assert.deepEqual(db.calls.find(call => call[0] === 'rpc'), [
     'rpc',
     'resolve_supabase_auth_identity',
-    { p_provider_subject: AUTH_ID }
+    { p_provider_subject: AUTH_ID, p_existing_app_user_id: null }
   ]);
   assert.equal(result.userId, APP_ID);
   assert.equal(result.authUserId, AUTH_ID);
   assert.equal(result.publicName, 'Wędrowiec');
   assert.deepEqual(result.roles, ['moderator']);
   assert.equal(Object.isFrozen(result), true);
+});
+
+test('only the configured Supabase Auth subject can bind to the existing owner account', async () => {
+  const supabase = makeSupabase();
+  const db = makeDb({
+    user: { id: APP_ID, public_name: 'Operator testowy', account_status: 'active' },
+    roles: [{ role_key: 'admin' }]
+  });
+  const result = await resolveSupabaseUser({
+    supabase,
+    db,
+    token: 'signed-access-token-value',
+    bootstrapOwnerAuthSubject: AUTH_ID,
+    bootstrapOwnerAppUserId: APP_ID
+  });
+  assert.equal(result.userId, APP_ID);
+  assert.deepEqual(db.calls.find(call => call[0] === 'rpc'), [
+    'rpc',
+    'resolve_supabase_auth_identity',
+    { p_provider_subject: AUTH_ID, p_existing_app_user_id: APP_ID }
+  ]);
+  assert.deepEqual(result.roles, ['admin']);
+});
+
+test('a different Supabase Auth subject never receives the configured owner ID', async () => {
+  const otherAuthId = '223e4567-e89b-12d3-a456-426614174111';
+  const supabase = makeSupabase({ userId: otherAuthId });
+  const db = makeDb({
+    user: { id: APP_ID, public_name: 'Nowe konto', account_status: 'active' },
+    roles: []
+  });
+  await resolveSupabaseUser({
+    supabase,
+    db,
+    token: 'signed-access-token-value',
+    bootstrapOwnerAuthSubject: AUTH_ID,
+    bootstrapOwnerAppUserId: APP_ID
+  });
+  assert.deepEqual(db.calls.find(call => call[0] === 'rpc'), [
+    'rpc',
+    'resolve_supabase_auth_identity',
+    { p_provider_subject: otherAuthId, p_existing_app_user_id: null }
+  ]);
 });
 
 test('never trusts role claims supplied in Supabase user metadata', async () => {

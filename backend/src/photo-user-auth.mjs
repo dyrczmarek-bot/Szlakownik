@@ -25,7 +25,13 @@ function serviceUnavailable(message) {
  * The service-role Supabase client is used only server-side. No JWT payload,
  * browser metadata, email or user_metadata role is trusted as identity/role.
  */
-export async function resolveSupabaseUser({ supabase, db, token }) {
+export async function resolveSupabaseUser({
+  supabase,
+  db,
+  token,
+  bootstrapOwnerAuthSubject = null,
+  bootstrapOwnerAppUserId = null
+}) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 8192) {
     throw new PhotoUserAuthError('A valid Supabase access token is required.', 401);
   }
@@ -56,8 +62,13 @@ export async function resolveSupabaseUser({ supabase, db, token }) {
 
   let identityResult;
   try {
+    const isConfiguredOwner = typeof bootstrapOwnerAuthSubject === 'string' &&
+      bootstrapOwnerAuthSubject.toLowerCase() === authUserId.toLowerCase() &&
+      typeof bootstrapOwnerAppUserId === 'string' &&
+      UUID_PATTERN.test(bootstrapOwnerAppUserId);
     identityResult = await db.rpc('resolve_supabase_auth_identity', {
-      p_provider_subject: authUserId
+      p_provider_subject: authUserId,
+      p_existing_app_user_id: isConfiguredOwner ? bootstrapOwnerAppUserId : null
     });
   } catch {
     throw serviceUnavailable('The Szlakownik identity service is temporarily unavailable.');
