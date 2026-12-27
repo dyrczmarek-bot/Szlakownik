@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
+import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
@@ -1020,6 +1021,80 @@ async function handle(req, res) {
         };
       }),
       limit: 100
+    });
+  }
+
+  const deleteDraftMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})$/i);
+  if (req.method === 'DELETE' && deleteDraftMatch) {
+    const photoId = deleteDraftMatch[1];
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Only private draft photos can be deleted in this test stage.' });
+    }
+
+    const [assetsResult, intentsResult] = await Promise.all([
+      db.from('photo_assets')
+        .select('photo_id,asset_role,storage_key')
+        .eq('photo_id', photoId),
+      db.from('photo_upload_intents')
+        .select('photo_id,asset_role,storage_key')
+        .eq('photo_id', photoId)
+    ]);
+    if (assetsResult.error) throw assetsResult.error;
+    if (intentsResult.error) throw intentsResult.error;
+
+    let storageKeys;
+    try {
+      storageKeys = collectPrivatePhotoStorageKeys({
+        photoId,
+        assets: assetsResult.data || [],
+        uploadIntents: intentsResult.data || []
+      });
+    } catch (error) {
+      console.error('[photo-gallery-delete] refused unsafe object keys', { photoId, message: error.message });
+      return json(res, 409, { error: 'Photo contains an unsafe storage reference. Deletion was blocked for operator review.' });
+    }
+
+    // Invalidate any outstanding one-time upload links before removing their objects.
+    const { error: invalidateError } = await db.from('photo_upload_intents')
+      .update({ consumed_at: new Date().toISOString() })
+      .eq('photo_id', photoId)
+      .is('consumed_at', null);
+    if (invalidateError) throw invalidateError;
+
+    if (storageKeys.length) {
+      const { error: storageError } = await supabase.storage
+        .from(PHOTO_GALLERY_BUCKET)
+        .remove(storageKeys);
+      if (storageError) {
+        console.error('[photo-gallery-delete] private storage cleanup failed', { photoId, error: storageError });
+        return json(res, 502, { error: 'Private files could not be removed. The draft record was kept; retry deletion later.' });
+      }
+    }
+
+    const { data: deletedPhoto, error: deleteError } = await db.from('photos')
+      .delete()
+      .eq('id', photoId)
+      .eq('owner_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('publication_status', 'draft')
+      .select('id')
+      .maybeSingle();
+    if (deleteError) throw deleteError;
+    if (!deletedPhoto) {
+      return json(res, 409, { error: 'The draft changed while deletion was in progress. Refresh the gallery and review its status.' });
+    }
+
+    return json(res, 200, {
+      deleted: true,
+      photo_id: photoId,
+      removed_storage_objects: storageKeys.length
     });
   }
 
