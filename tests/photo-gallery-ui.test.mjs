@@ -78,3 +78,15 @@ test('server draft deletion requires confirmation and leaves local drafts separa
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(worker, /APP_VERSION = '0\.85'/);
 });
+
+
+test('local and server private drafts expose separate in-place caption editors', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /Edytuj opis/);
+  assert.match(html, /data-trail-photo-caption-form/);
+  assert.match(html, /item\.description=caption/);
+  assert.match(html, /saveTrailPhotoDraft\(item\)/);
+  assert.match(html, /activeClient\.updateOwnPhotoCaption\(photo\.id,editTextarea\.value\)/);
+  assert.match(html, /Opis zdjęcia został zmieniony/);
+  assert.match(html, /APP_VERSION = '0\.86'/);
+});
