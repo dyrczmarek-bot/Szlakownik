@@ -24,6 +24,9 @@ test('private operator gallery inline script is valid after HTML template render
 
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/i);
   assert.ok(scriptMatch, 'gallery page must contain its inline script');
+  assert.ok(html.includes('Sprawdź kopie WebP'), 'gallery must expose the derivative verification control');
+  assert.ok(scriptMatch[1].includes('/private-preview'), 'gallery verification must call the private derivative check');
+  assert.ok(scriptMatch[1].includes('exif_absent'), 'gallery must report metadata-removal checks');
 
   // Parsing the rendered JavaScript catches escape sequences that accidentally
   // turn into literal line breaks inside quoted strings.
