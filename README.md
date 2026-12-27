@@ -16,7 +16,23 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.82**.
+Aktualna wersja: **0.84**.
+
+### Integracja prywatnej galerii w aplikacji — wersja 0.84
+
+- Dodano w oknie zdjęć z pieszej nawigacji widok prywatnych szkiców zapisanych na serwerze.
+- Lista jest dostępna dopiero po uwierzytelnionym połączeniu tokenem operatora; nie zmienia lokalnego zapisu zdjęć.
+- W aplikacji można pobierać wyłącznie przetworzone kopie WebP (miniaturę i obraz do wyświetlania) przez uwierzytelnione żądania z nagłówkiem Authorization.
+- Oryginały, dokładne współrzędne GPS i klucze magazynu nie są udostępniane w tym widoku. Oryginał pozostaje prywatny.
+- Tymczasowe podglądy są tworzone jako Blob URL-e, bez zapisywania tokenu lub obrazów w localStorage; token i podglądy są czyszczone po odłączeniu lub opuszczeniu strony.
+- Zdjęcia nadal pozostają prywatnymi szkicami. Nie dodano publikacji, usuwania, raportowania, moderacji ani obsługi panoram 360°.
+
+### Integracja klienta prywatnego API — wersja 0.83
+
+- Podłączono klienta REST galerii do prywatnego API Szlakownika z tokenem operatora dostępnym tylko w pamięci bieżącej karty.
+- Dodano wysyłanie zwykłego zdjęcia do prywatnego magazynu Supabase po wykonaniu podglądu i potwierdzeniu lokalizacji GPS.
+- Zapis lokalny w IndexedDB pozostał niezależny od połączenia z serwerem.
+- Publikacja zdjęć i panoramy 360° pozostają wyłączone.
 
 ### Fundament galerii zdjęć — wersja 0.82
 
