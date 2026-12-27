@@ -66,3 +66,14 @@ test('PWA inline JavaScript parses after the gallery integration', async () => {
   }
   assert.ok(count > 0, 'PWA must contain inline JavaScript');
 });
+
+
+test('server draft deletion requires confirmation and leaves local drafts separate', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /Usuń prywatny szkic z serwera/);
+  assert.match(html, /window\.confirm\('Usunąć to prywatne zdjęcie z serwera/);
+  assert.match(html, /activeClient\.deleteOwnPhoto\(photo\.id\)/);
+  assert.match(html, /Lokalna kopia na telefonie/);
+  assert.match(html, /photo\.publication_status==='draft'/);
+  assert.match(html, /APP_VERSION = '0\.85'/);
+});
