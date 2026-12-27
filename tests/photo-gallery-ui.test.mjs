@@ -10,7 +10,7 @@ test('PWA exposes the private server gallery in the existing trail photo dialog'
   assert.match(html, /\$\('trailPhotoChooseStandard'\)\.hidden=trailPhotoLibraryOnly/);
   assert.match(html, /\$\('trailPhotoChoose360'\)\.hidden=trailPhotoLibraryOnly/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.85'/);
+  assert.match(worker, /APP_VERSION = '0\.86'/);
   assert.match(html, /id="trailPhotoShowServerDrafts"[^>]*disabled/);
   assert.match(html, /id="trailPhotoStepServerDrafts"/);
   assert.match(html, /id="trailPhotoServerDraftList"/);
@@ -76,5 +76,18 @@ test('server draft deletion requires confirmation and leaves local drafts separa
   assert.match(html, /Lokalna kopia na telefonie/);
   assert.match(html, /photo\.publication_status==='draft'/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.85'/);
+  assert.match(worker, /APP_VERSION = '0\.86'/);
+});
+
+
+test('local and server private drafts expose separate in-place caption editors', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /Edytuj opis/);
+  assert.match(html, /data-trail-photo-caption-form/);
+  assert.match(html, /item\.description=caption/);
+  assert.match(html, /saveTrailPhotoDraft\(item\)/);
+  assert.match(html, /activeClient\.updateOwnPhotoCaption\(photo\.id,editTextarea\.value\)/);
+  assert.match(html, /Opis zdjęcia został zmieniony/);
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /APP_VERSION = '0\.86'/);
 });

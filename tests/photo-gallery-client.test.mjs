@@ -182,3 +182,42 @@ test('deleteOwnPhoto sends an authenticated DELETE request for the selected phot
   assert.equal(requestInit.credentials, 'omit');
   assert.equal(result.deleted, true);
 });
+
+
+test('updateOwnPhotoCaption sends only a validated caption in an authenticated PATCH', async () => {
+  let requestedUrl = '';
+  let requestInit;
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async (url, init) => {
+      requestedUrl = url;
+      requestInit = init;
+      return response({ updated: true, photo_id: '123e4567-e89b-12d3-a456-426614174000', caption: 'Widok na dolinę' });
+    }
+  });
+  const result = await client.updateOwnPhotoCaption(
+    '123e4567-e89b-12d3-a456-426614174000',
+    '  Widok na dolinę  '
+  );
+  assert.equal(requestedUrl, 'https://api.example.test/v1/photos/123e4567-e89b-12d3-a456-426614174000/caption');
+  assert.equal(requestInit.method, 'PATCH');
+  assert.equal(requestInit.headers.Authorization, 'Bearer operator-token');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.deepEqual(JSON.parse(requestInit.body), { caption: 'Widok na dolinę' });
+  assert.equal(result.caption, 'Widok na dolinę');
+});
+
+test('updateOwnPhotoCaption rejects captions exceeding 240 characters before network access', async () => {
+  let requested = false;
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async () => { requested = true; return response({}); }
+  });
+  assert.throws(
+    () => client.updateOwnPhotoCaption('123e4567-e89b-12d3-a456-426614174000', 'x'.repeat(241)),
+    /240 characters/
+  );
+  assert.equal(requested, false);
+});

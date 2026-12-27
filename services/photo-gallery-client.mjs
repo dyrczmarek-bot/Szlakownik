@@ -283,6 +283,14 @@ export function createPhotoGalleryClient(options = {}) {
       });
     },
 
+    updateOwnPhotoCaption(photoId, caption, requestOptions = {}) {
+      return request('photos/' + requireId(photoId, 'Photo ID') + '/caption', {
+        method: 'PATCH',
+        body: { caption: validateCaption(caption) },
+        signal: requestOptions.signal
+      });
+    },
+
     reportPhoto(photoId, report = {}, requestOptions = {}) {
       const allowedReasons = ['inappropriate', 'incorrect_location', 'privacy', 'copyright', 'spam', 'other'];
       if (!allowedReasons.includes(report.reason)) throw new TypeError('A valid report reason is required.');

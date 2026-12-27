@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.85</title>
+<title>Szlakownik — wersja 0.86</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -467,6 +467,12 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 .trail-photo-draft-copy strong{font-size:13px;overflow-wrap:anywhere}
 .trail-photo-draft-copy small{font-size:11px;color:#66736b;line-height:1.35}
 .trail-photo-draft button{flex:0 0 auto;padding:7px 10px;font-size:11px}
+.trail-photo-local-actions{display:flex;flex-wrap:wrap;gap:7px}
+.trail-photo-caption-editor{display:grid;gap:8px;padding:10px;border:1px solid #dfe6dc;border-radius:10px;background:#fff}
+.trail-photo-caption-editor[hidden]{display:none!important}
+.trail-photo-caption-editor textarea{width:100%;min-height:76px;box-sizing:border-box;padding:9px;border:1px solid #cbd4cb;border-radius:9px;font:inherit;font-size:13px;resize:vertical}
+.trail-photo-caption-editor-actions{display:flex;flex-wrap:wrap;gap:8px}
+.trail-photo-caption-editor-actions button{padding:8px 11px;font-size:12px}
 .trail-photo-server-list{display:grid;gap:12px;margin:12px 0}
 .trail-photo-server-card{display:grid;gap:9px;padding:12px;border:1px solid #dfe6dc;border-radius:12px;background:#f8faf7}
 .trail-photo-server-card h3{margin:0;color:#244a35;font-size:14px;overflow-wrap:anywhere}
@@ -771,7 +777,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.85 • zarządzanie prywatnymi szkicami</footer>
+<footer>Szlakownik 0.86 • edycja opisów zdjęć</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -3048,17 +3054,60 @@ async function refreshTrailPhotoDraftCount(){
 }
 async function renderTrailPhotoDrafts(){
  const list=$('trailPhotoDraftList');
+ list.replaceChildren();
  list.textContent='Wczytywanie szkiców…';
  try{
   const drafts=(await getTrailPhotoDrafts()).sort((a,b)=>Number(b.savedAt||0)-Number(a.savedAt||0));
   $('trailPhotoShowDrafts').textContent='Szkice na tym telefonie ('+drafts.length+')';
-  if(!drafts.length){list.innerHTML='<p class="muted">Nie zapisano jeszcze żadnych zdjęć.</p>';return;}
-  list.innerHTML=drafts.map(item=>{
-   const title=String(item.description||item.name||'Zdjęcie bez opisu');
+  list.replaceChildren();
+  if(!drafts.length){list.textContent='Nie zapisano jeszcze żadnych zdjęć.';return;}
+  drafts.forEach(item=>{
+   const card=document.createElement('article');
+   card.className='trail-photo-draft';
+   const copy=document.createElement('div');
+   copy.className='trail-photo-draft-copy';
+   const title=document.createElement('strong');
+   title.textContent=String(item.description||item.name||'Zdjęcie bez opisu');
    const coordinates=Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lng))
     ?Number(item.lat).toFixed(5)+', '+Number(item.lng).toFixed(5):'Brak GPS';
-   return '<article class="trail-photo-draft"><div class="trail-photo-draft-copy"><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(formatTrailPhotoDate(item.savedAt))+' • '+escapeHtml(coordinates)+' • '+escapeHtml(formatTrailPhotoSize(item.size))+'</small></div><button type="button" data-trail-photo-delete="'+escapeHtml(item.id)+'">Usuń</button></article>';
-  }).join('');
+   const meta=document.createElement('small');
+   meta.textContent=formatTrailPhotoDate(item.savedAt)+' • '+coordinates+' • '+formatTrailPhotoSize(item.size);
+   copy.append(title,meta);
+   const actions=document.createElement('div');
+   actions.className='trail-photo-local-actions';
+   const editButton=document.createElement('button');
+   editButton.type='button';
+   editButton.textContent='Edytuj opis';
+   editButton.dataset.trailPhotoCaptionEdit=item.id;
+   const deleteButton=document.createElement('button');
+   deleteButton.type='button';
+   deleteButton.textContent='Usuń';
+   deleteButton.dataset.trailPhotoDelete=item.id;
+   actions.append(editButton,deleteButton);
+
+   const form=document.createElement('form');
+   form.className='trail-photo-caption-editor';
+   form.hidden=true;
+   form.dataset.trailPhotoCaptionForm=item.id;
+   const textarea=document.createElement('textarea');
+   textarea.maxLength=240;
+   textarea.rows=3;
+   textarea.value=String(item.description||'');
+   textarea.setAttribute('aria-label','Opis zdjęcia, maksymalnie 240 znaków');
+   const formActions=document.createElement('div');
+   formActions.className='trail-photo-caption-editor-actions';
+   const saveButton=document.createElement('button');
+   saveButton.type='submit';
+   saveButton.textContent='Zapisz opis';
+   const cancelButton=document.createElement('button');
+   cancelButton.type='button';
+   cancelButton.textContent='Anuluj';
+   cancelButton.dataset.trailPhotoCaptionCancel=item.id;
+   formActions.append(saveButton,cancelButton);
+   form.append(textarea,formActions);
+   card.append(copy,actions,form);
+   list.append(card);
+  });
  }catch(error){
   list.textContent=error&&error.message?error.message:'Nie udało się wczytać lokalnych szkiców.';
  }
@@ -3174,7 +3223,66 @@ async function renderTrailPhotoServerDrafts(){
     note.textContent='Podgląd panoramy 360° będzie dostępny po wdrożeniu jej osobnego procesu.';
     actions.append(note);
    }
+   let editForm=null;
    if(photo.publication_status==='draft'){
+    const editButton=document.createElement('button');
+    editButton.type='button';
+    editButton.textContent='Edytuj opis';
+    editButton.addEventListener('click',()=>{
+     editForm.hidden=false;
+     editButton.hidden=true;
+     editTextarea.focus();
+    });
+    editForm=document.createElement('form');
+    editForm.className='trail-photo-caption-editor';
+    editForm.hidden=true;
+    const editTextarea=document.createElement('textarea');
+    editTextarea.maxLength=240;
+    editTextarea.rows=3;
+    editTextarea.value=String(photo.caption||'');
+    editTextarea.setAttribute('aria-label','Opis zdjęcia, maksymalnie 240 znaków');
+    const editActions=document.createElement('div');
+    editActions.className='trail-photo-caption-editor-actions';
+    const saveCaptionButton=document.createElement('button');
+    saveCaptionButton.type='submit';
+    saveCaptionButton.textContent='Zapisz opis';
+    const cancelCaptionButton=document.createElement('button');
+    cancelCaptionButton.type='button';
+    cancelCaptionButton.textContent='Anuluj';
+    cancelCaptionButton.addEventListener('click',()=>{
+     editTextarea.value=String(photo.caption||'');
+     editForm.hidden=true;
+     editButton.hidden=false;
+    });
+    editActions.append(saveCaptionButton,cancelCaptionButton);
+    editForm.append(editTextarea,editActions);
+    editForm.addEventListener('submit',async event=>{
+     event.preventDefault();
+     if(!photoGalleryClient||!photoGalleryOperatorToken)return;
+     const activeClient=photoGalleryClient;
+     saveCaptionButton.disabled=true;
+     saveCaptionButton.textContent='Zapisywanie…';
+     try{
+      const updated=await activeClient.updateOwnPhotoCaption(photo.id,editTextarea.value);
+      if(!photoGalleryClient||photoGalleryClient!==activeClient||!photoGalleryOperatorToken)return;
+      if(!updated||updated.updated!==true)throw new Error('Serwer nie potwierdził zmiany opisu.');
+      photo.caption=updated.caption;
+      clearTrailPhotoServerPreviewUrls();
+      await renderTrailPhotoServerDrafts();
+      const notice=document.createElement('p');
+      notice.className='trail-photo-server-preview-note';
+      notice.textContent='Opis zdjęcia został zmieniony. Plik fotografii nie był ponownie wysyłany.';
+      list.prepend(notice);
+     }catch(error){
+      saveCaptionButton.disabled=false;
+      saveCaptionButton.textContent='Spróbuj ponownie';
+      const failure=document.createElement('p');
+      failure.className='trail-photo-server-delete-note';
+      failure.textContent=error&&error.message?error.message:'Nie udało się zmienić opisu.';
+      editForm.append(failure);
+     }
+    });
+    actions.append(editButton);
     const deleteButton=document.createElement('button');
     deleteButton.type='button';
     deleteButton.className='trail-photo-server-delete';
@@ -3213,7 +3321,8 @@ async function renderTrailPhotoServerDrafts(){
     deleteNote.textContent='Usunięcie z serwera nie kasuje osobnej kopii zapisanej na tym telefonie.';
     actions.append(deleteButton,deleteNote);
    }
-   card.append(title,meta,actions);
+   if(editForm)card.append(title,meta,actions,editForm);
+   else card.append(title,meta,actions);
    list.append(card);
   });
  }catch(error){
@@ -3561,6 +3670,31 @@ $('trailPhotoSaveDraft').addEventListener('click',async()=>{
  }
 });
 $('trailPhotoDraftList').addEventListener('click',async event=>{
+ const editButton=event.target.closest('button[data-trail-photo-caption-edit]');
+ if(editButton){
+  const form=$('trailPhotoDraftList').querySelector('form[data-trail-photo-caption-form="'+editButton.dataset.trailPhotoCaptionEdit+'"]');
+  if(form){
+   form.hidden=false;
+   editButton.hidden=true;
+   form.querySelector('textarea')?.focus();
+  }
+  return;
+ }
+ const cancelButton=event.target.closest('button[data-trail-photo-caption-cancel]');
+ if(cancelButton){
+  const form=cancelButton.closest('form');
+  if(form){
+   const itemId=cancelButton.dataset.trailPhotoCaptionCancel;
+   const drafts=await getTrailPhotoDrafts();
+   const item=drafts.find(draft=>draft.id===itemId);
+   const textarea=form.querySelector('textarea');
+   if(textarea)textarea.value=String(item?.description||'');
+   form.hidden=true;
+   const edit=form.closest('.trail-photo-draft')?.querySelector('button[data-trail-photo-caption-edit]');
+   if(edit)edit.hidden=false;
+  }
+  return;
+ }
  const button=event.target.closest('button[data-trail-photo-delete]');
  if(!button)return;
  button.disabled=true;
@@ -3570,6 +3704,37 @@ $('trailPhotoDraftList').addEventListener('click',async event=>{
  }catch(error){
   button.disabled=false;
   window.alert(error&&error.message?error.message:'Nie udało się usunąć szkicu.');
+ }
+});
+$('trailPhotoDraftList').addEventListener('submit',async event=>{
+ const form=event.target.closest('form[data-trail-photo-caption-form]');
+ if(!form)return;
+ event.preventDefault();
+ const itemId=form.dataset.trailPhotoCaptionForm;
+ const saveButton=form.querySelector('button[type="submit"]');
+ const textarea=form.querySelector('textarea');
+ const caption=String(textarea?.value||'').trim();
+ if(caption.length>240)return;
+ saveButton.disabled=true;
+ saveButton.textContent='Zapisywanie…';
+ try{
+  const drafts=await getTrailPhotoDrafts();
+  const item=drafts.find(draft=>draft.id===itemId);
+  if(!item)throw new Error('Nie znaleziono lokalnego szkicu.');
+  item.description=caption;
+  await saveTrailPhotoDraft(item);
+  await renderTrailPhotoDrafts();
+  const notice=document.createElement('p');
+  notice.className='trail-photo-server-preview-note';
+  notice.textContent='Opis lokalnego szkicu został zmieniony. Plik zdjęcia nie był ponownie zapisywany ani wysyłany.';
+  $('trailPhotoDraftList').prepend(notice);
+ }catch(error){
+  saveButton.disabled=false;
+  saveButton.textContent='Spróbuj ponownie';
+  const failure=document.createElement('p');
+  failure.className='trail-photo-server-delete-note';
+  failure.textContent=error&&error.message?error.message:'Nie udało się zmienić opisu lokalnego szkicu.';
+  form.append(failure);
  }
 });
 
