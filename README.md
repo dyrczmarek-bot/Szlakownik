@@ -16,7 +16,16 @@ Każda nowa funkcja powinna być projektowana dla całej Polski od początku. Da
 
 ## Stan prototypu
 
-Aktualna wersja: **0.84**.
+Aktualna wersja: **0.85**.
+
+### Zarządzanie prywatnymi szkicami — wersja 0.85
+
+- Dodano w widoku „Moje zdjęcia” przycisk usuwania prywatnego szkicu z serwera.
+- Usuwanie wymaga jawnego potwierdzenia i obejmuje prywatny oryginał, pochodne WebP oraz rekord szkicu.
+- Lokalna kopia w IndexedDB na telefonie pozostaje niezależna i nie jest usuwana.
+- Backend odrzuca usuwanie zdjęć, które nie należą do operatora albo nie mają statusu draft.
+- Przed usunięciem serwer unieważnia aktywne jednorazowe linki uploadu i sprawdza, czy wszystkie klucze Storage należą do tego konkretnego zdjęcia.
+- Publikowanie nadal pozostaje wyłączone. Brak zmian w migracjach SQL, RLS i konfiguracji Storage.
 
 ### Integracja prywatnej galerii w aplikacji — wersja 0.84
 
