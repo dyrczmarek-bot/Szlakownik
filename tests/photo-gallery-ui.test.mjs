@@ -10,7 +10,7 @@ test('PWA exposes the private server gallery in the existing trail photo dialog'
   assert.match(html, /\$\('trailPhotoChooseStandard'\)\.hidden=trailPhotoLibraryOnly/);
   assert.match(html, /\$\('trailPhotoChoose360'\)\.hidden=trailPhotoLibraryOnly/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.86'/);
+  assert.match(worker, /APP_VERSION = '0\.87'/);
   assert.match(html, /id="trailPhotoShowServerDrafts"[^>]*disabled/);
   assert.match(html, /id="trailPhotoStepServerDrafts"/);
   assert.match(html, /id="trailPhotoServerDraftList"/);
@@ -76,7 +76,7 @@ test('server draft deletion requires confirmation and leaves local drafts separa
   assert.match(html, /Lokalna kopia na telefonie/);
   assert.match(html, /photo\.publication_status==='draft'/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.86'/);
+  assert.match(worker, /APP_VERSION = '0\.87'/);
 });
 
 
@@ -89,5 +89,22 @@ test('local and server private drafts expose separate in-place caption editors',
   assert.match(html, /activeClient\.updateOwnPhotoCaption\(photo\.id,editTextarea\.value\)/);
   assert.match(html, /Opis zdjęcia został zmieniony/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.86'/);
+  assert.match(worker, /APP_VERSION = '0\.87'/);
+});
+
+ 
+test('local private drafts can be uploaded directly to the private server and remain on the device', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-trail-photo-upload/);
+  assert.match(html, /async function uploadTrailPhotoLocalDraft\(item\)/);
+  assert.match(html, /item\.blob/);
+  assert.match(html, /photoGalleryClient\.createDraft\(/);
+  assert.match(html, /photoGalleryClient\.createUploadIntent\(/);
+  assert.match(html, /photoGalleryClient\.uploadAsset\(intent,file\)/);
+  assert.match(html, /photoGalleryClient\.completeUpload\(photoId,uploadState\.assetId\)/);
+  assert.match(html, /uploadState\.completed=true/);
+  assert.match(html, /Kopia lokalna pozostaje na tym telefonie/);
+  assert.match(html, /Połącz serwer, aby wysłać/);
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /APP_VERSION = '0\.87'/);
 });
