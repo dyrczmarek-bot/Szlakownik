@@ -21,7 +21,7 @@ test('nearby query uses Szlakownik API and validates coordinates', async () => {
   assert.match(requestedUrl, /^https:\/\/api\.example\.test\/v1\/photos\/nearby\?/);
   assert.match(requestedUrl, /lat=50\.84/);
   assert.match(requestedUrl, /lng=16\.49/);
-  await assert.rejects(client.listNearby({ latitude: 91, longitude: 16 }), /Latitude must be/);
+  assert.throws(() => client.listNearby({ latitude: 91, longitude: 16 }), /Latitude must be/);
 });
 
 test('photo drafts are marked as pedestrian captures and use bearer auth', async () => {
@@ -58,11 +58,11 @@ test('non-pedestrian capture and unsupported location source are rejected', asyn
     baseUrl: 'https://api.example.test',
     fetchImpl: async () => response({})
   });
-  await assert.rejects(client.createDraft({
+  assert.throws(() => client.createDraft({
     captureMode: 'car', latitude: 50, longitude: 16,
     locationSource: 'navigation-gps-before-camera'
   }), /pedestrian mode/);
-  await assert.rejects(client.createDraft({
+  assert.throws(() => client.createDraft({
     latitude: 50, longitude: 16, locationSource: 'unknown'
   }), /GPS source/);
 });
@@ -72,8 +72,8 @@ test('unsafe identifiers and negative GPS accuracy are rejected', async () => {
     baseUrl: 'https://api.example.test',
     fetchImpl: async () => response({})
   });
-  await assert.rejects(client.deleteOwnPhoto('../escape'), /Photo ID is invalid/);
-  await assert.rejects(client.createDraft({
+  assert.throws(() => client.deleteOwnPhoto('../escape'), /Photo ID is invalid/);
+  assert.throws(() => client.createDraft({
     latitude: 50, longitude: 16,
     accuracyM: -2,
     locationSource: 'navigation-gps-before-camera'
@@ -108,4 +108,56 @@ test('signed binary upload uses PUT without forwarding API bearer token', async 
   assert.equal(uploadInit.credentials, 'omit');
   assert.equal(uploadInit.headers.Authorization, undefined);
   assert.equal(uploadInit.body, blob);
+});
+
+
+test('private server drafts use the authenticated no-store operator endpoint', async () => {
+  let requestedUrl = '';
+  let requestInit;
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async (url, init) => {
+      requestedUrl = url;
+      requestInit = init;
+      return response({ items: [{ id: 'photo-1', publication_status: 'draft' }] });
+    }
+  });
+  const result = await client.listPrivateDrafts();
+  assert.equal(requestedUrl, 'https://api.example.test/v1/operator/drafts');
+  assert.equal(requestInit.method, 'GET');
+  assert.equal(requestInit.headers.Authorization, 'Bearer operator-token');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.equal(requestInit.cache, 'no-store');
+  assert.equal(result.items[0].publication_status, 'draft');
+});
+
+test('private preview downloads only authenticated WebP derivatives without cache', async () => {
+  let requestedUrl = '';
+  let requestInit;
+  const image = new Blob(['webp-bytes'], { type: 'image/webp' });
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async (url, init) => {
+      requestedUrl = url;
+      requestInit = init;
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: name => String(name).toLowerCase() === 'content-type' ? 'image/webp' : null },
+        blob: async () => image
+      };
+    }
+  });
+  const result = await client.getPrivatePreviewBlob('123e4567-e89b-12d3-a456-426614174000', 'display');
+  assert.equal(requestedUrl, 'https://api.example.test/v1/photos/123e4567-e89b-12d3-a456-426614174000/private-preview/display');
+  assert.equal(requestInit.headers.Authorization, 'Bearer operator-token');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.equal(requestInit.cache, 'no-store');
+  assert.equal(result, image);
+  assert.throws(
+    () => client.getPrivatePreviewBlob('123e4567-e89b-12d3-a456-426614174000', 'source'),
+    /role must be display or thumbnail/
+  );
 });

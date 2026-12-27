@@ -87,6 +87,7 @@ export function createPhotoGalleryClient(options = {}) {
       headers,
       body,
       credentials: 'omit',
+      cache: requestOptions.cache ?? 'no-store',
       signal: requestOptions.signal
     });
 
@@ -104,6 +105,40 @@ export function createPhotoGalleryClient(options = {}) {
     return payload;
   }
 
+  async function requestBlob(path, requestOptions = {}) {
+    const url = new URL(String(path).replace(/^\/+/, ''), apiRoot);
+    const headers = { Accept: 'image/webp', ...(requestOptions.headers ?? {}) };
+    if (typeof getAccessToken === 'function') {
+      const token = await getAccessToken();
+      if (token) headers.Authorization = 'Bearer ' + token;
+    }
+
+    const response = await fetchImpl(url.toString(), {
+      method: 'GET',
+      headers,
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: requestOptions.signal
+    });
+    if (!response.ok) {
+      let payload = null;
+      try { payload = await response.json(); } catch { payload = null; }
+      throw new PhotoGalleryHttpError(
+        readErrorMessage(payload, 'Private photo preview failed (' + response.status + ').'),
+        response.status,
+        payload
+      );
+    }
+    const contentType = response.headers?.get?.('content-type') ?? '';
+    if (contentType && !/^image\/webp(?:\s*;|$)/i.test(contentType)) {
+      throw new PhotoGalleryHttpError('The private preview did not return a WebP image.', response.status, null);
+    }
+    if (typeof response.blob !== 'function') {
+      throw new PhotoGalleryHttpError('The browser cannot read the private preview response.', response.status, null);
+    }
+    return response.blob();
+  }
+
   return Object.freeze({
     listNearby({ latitude, longitude, radiusM = 5000, routeReference } = {}, requestOptions = {}) {
       const point = validatePoint(latitude, longitude);
@@ -118,6 +153,20 @@ export function createPhotoGalleryClient(options = {}) {
       });
       if (routeReference) query.set('route_ref', String(routeReference));
       return request('photos/nearby?' + query.toString(), { signal: requestOptions.signal });
+    },
+
+    listPrivateDrafts(requestOptions = {}) {
+      return request('operator/drafts', { signal: requestOptions.signal, cache: 'no-store' });
+    },
+
+    getPrivatePreviewBlob(photoId, role = 'thumbnail', requestOptions = {}) {
+      if (!['display', 'thumbnail'].includes(role)) {
+        throw new TypeError('Private preview role must be display or thumbnail.');
+      }
+      return requestBlob(
+        'photos/' + requireId(photoId, 'Photo ID') + '/private-preview/' + role,
+        { signal: requestOptions.signal }
+      );
     },
 
     createDraft(input = {}, requestOptions = {}) {

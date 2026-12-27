@@ -1,0 +1,28 @@
+name: Photo Gallery PWA Tests
+
+on:
+  push:
+    branches:
+      - feat/photo-gallery-in-app-v0.84
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ github.token }}
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Run PWA photo gallery tests
+        run: node --test tests/*.test.mjs
