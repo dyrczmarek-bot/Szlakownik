@@ -81,6 +81,7 @@ test('preview server is read-only and sets browser camera permissions safely', a
     assert.match(page.headers.get('permissions-policy') || '', /camera=\(self\)/);
     assert.equal(page.headers.get('cache-control'), 'private, no-store, max-age=0');
     assert.equal(page.headers.get('x-frame-options'), 'DENY');
+    assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
   });
 });
 
