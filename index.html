@@ -534,6 +534,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
   <button type="button" data-page="walk"><span class="menu-symbol">♧</span><span class="menu-copy">Szlaki piesze<small>Oznakowane szlaki i informacje</small></span></button>
   <button type="button" data-page="bike"><span class="menu-symbol">♢</span><span class="menu-copy">Trasy rowerowe<small>Trasy i planowane przejazdy</small></span></button>
   <button type="button" data-page="own"><span class="menu-symbol">▤</span><span class="menu-copy">Moje zapisane trasy<small>Twoje własne projekty</small></span></button>
+  <button type="button" id="openPrivatePhotoGallery"><span class="menu-symbol">▧</span><span class="menu-copy">Moje zdjęcia<small>Prywatne szkice zapisane na tym telefonie i serwerze</small></span></button>
   <button type="button" class="install-menu-item" data-install-app><span class="menu-symbol">⇩</span><span class="menu-copy">Zainstaluj Szlakownik<small>Dodaj aplikację do ekranu telefonu</small></span></button>
  </nav>
 </header>
@@ -692,7 +693,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
  <div class="trail-photo-inner">
   <section id="trailPhotoStepChoice">
    <h2 id="trailPhotoTitle">Dodaj zdjęcie z trasy</h2>
-   <p class="trail-photo-intro">Wybierz rodzaj fotografii. Dodawanie zdjęć jest dostępne podczas aktywnej nawigacji pieszej.</p>
+   <p id="trailPhotoIntro" class="trail-photo-intro">Wybierz rodzaj fotografii. Dodawanie zdjęć jest dostępne podczas aktywnej nawigacji pieszej.</p>
    <section class="trail-photo-access" aria-label="Połączenie z prywatnym serwerem zdjęć">
     <strong>Prywatne połączenie z serwerem</strong>
     <p>Wklej token operatora z Render. Jest używany tylko w tej karcie, przechowywany w pamięci i usuwany po odłączeniu lub zamknięciu strony. Nie zapisujemy go w pamięci telefonu ani w kodzie aplikacji.</p>
@@ -2971,6 +2972,7 @@ const TRAIL_PHOTO_DB_NAME='szlakownik_trail_photos_v1';
 const PHOTO_GALLERY_API_BASE_URL='https://szlakownik.onrender.com';
 let photoGalleryOperatorToken='',photoGalleryClient=null;
 let photoGalleryServerPreviewUrls=new Set();
+let trailPhotoLibraryOnly=false;
 let pendingPhotoServerDraftId='',pendingPhotoServerAssetId='';
 let trailPhotoFile=null,trailPhotoPreviewUrl='',trailPhotoCaptureContext=null,trailPhotoSource='camera';
 function setTrailPhotoStep(step){
@@ -3177,12 +3179,34 @@ async function renderTrailPhotoServerDrafts(){
  }
 }
 
+function setTrailPhotoLibraryMode(enabled){
+ trailPhotoLibraryOnly=Boolean(enabled);
+ $('trailPhotoTitle').textContent=trailPhotoLibraryOnly?'Moje zdjęcia':'Dodaj zdjęcie z trasy';
+ $('trailPhotoIntro').textContent=trailPhotoLibraryOnly
+  ?'Przeglądaj prywatne szkice zapisane na tym telefonie lub na serwerze. Nowe zdjęcia dodaje się podczas aktywnej nawigacji pieszej.'
+  :'Wybierz rodzaj fotografii. Dodawanie zdjęć jest dostępne podczas aktywnej nawigacji pieszej.';
+ $('trailPhotoChooseStandard').hidden=trailPhotoLibraryOnly;
+ $('trailPhotoChoose360').hidden=trailPhotoLibraryOnly;
+ $('trailPhotoClose').textContent=trailPhotoLibraryOnly?'Zamknij':'Wróć do mapy';
+}
 function openTrailPhotoDialog(){
  if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='pedestrian'||!lastNavigationLatLng)return;
+ setTrailPhotoLibraryMode(false);
  setTrailPhotoStep('choice');
  updatePhotoGalleryUploadButton();
  $('trailPhotoDialog').showModal();
  refreshTrailPhotoDraftCount();
+}
+function openTrailPhotoLibrary(){
+ setTrailPhotoLibraryMode(true);
+ setTrailPhotoStep('choice');
+ $('trailPhotoDialog').showModal();
+ refreshTrailPhotoDraftCount();
+ updatePhotoGalleryServerDraftButton();
+ if(photoGalleryClient&&photoGalleryOperatorToken){
+  setTrailPhotoStep('serverdrafts');
+  renderTrailPhotoServerDrafts();
+ }
 }
 function prepareTrailPhotoPicker(source){
  if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='pedestrian')return;
@@ -3251,6 +3275,11 @@ function releaseTrailPhotoPreview(){
  if(uploadButton)uploadButton.disabled=true;
 }
 $('navigationPhotoButton').addEventListener('click',openTrailPhotoDialog);
+$('openPrivatePhotoGallery').addEventListener('click',()=>{
+ $('appMenu').hidden=true;
+ $('menuToggle').setAttribute('aria-expanded','false');
+ openTrailPhotoLibrary();
+});
 $('trailPhotoChooseStandard').addEventListener('click',()=>setTrailPhotoStep('source'));
 $('trailPhotoChoose360').addEventListener('click',()=>{});
 $('trailPhotoTake').addEventListener('click',()=>prepareTrailPhotoPicker('camera'));
@@ -3286,6 +3315,7 @@ $('trailPhotoDialog').addEventListener('close',()=>{
  clearTrailPhotoServerPreviewUrls();
  $('trailPhotoServerDraftList').replaceChildren();
  $('trailPhotoShowServerDrafts').textContent='Moje szkice na serwerze';
+ setTrailPhotoLibraryMode(false);
  setTrailPhotoStep('choice');
 });
 
