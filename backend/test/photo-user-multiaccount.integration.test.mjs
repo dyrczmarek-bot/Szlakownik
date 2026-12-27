@@ -12,12 +12,14 @@ const APP_B = '987e6543-e21b-12d3-a456-426614174002';
 const OPERATOR_ID = '987e6543-e21b-12d3-a456-426614174099';
 const PHOTO_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
 const PHOTO_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1';
+const ASSET_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
 
 const usersByToken = new Map([
   ['user-a-access-token-for-integration-test', AUTH_A],
   ['user-b-access-token-for-integration-test', AUTH_B]
 ]);
 const appUserByAuthId = new Map([[AUTH_A, APP_A], [AUTH_B, APP_B]]);
+const rolesByUser = new Map();
 const appUsers = new Map([
   [APP_A, { id: APP_A, public_name: 'Test A', account_status: 'active' }],
   [APP_B, { id: APP_B, public_name: 'Test B', account_status: 'active' }],
@@ -46,6 +48,8 @@ let apiBase;
 let processOutput = '';
 let insertedPhoto = null;
 let photoPatchRequests = 0;
+let uploadIntentInserts = 0;
+let photoAssetQueries = 0;
 
 function sendJson(res, status, value) {
   const body = JSON.stringify(value);
@@ -84,7 +88,10 @@ async function handleMockSupabase(req, res) {
     const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const authId = usersByToken.get(token);
     if (!authId) return sendJson(res, 401, { message: 'Invalid access token', status: 401 });
-    return sendJson(res, 200, { id: authId, aud: 'authenticated', role: 'authenticated' });
+    return sendJson(res, 200, {
+      id: authId, aud: 'authenticated', role: 'authenticated',
+      user_metadata: { role: 'admin' }
+    });
   }
 
   if (url.pathname === '/rest/v1/rpc/resolve_supabase_auth_identity' && req.method === 'POST') {
@@ -107,6 +114,11 @@ async function handleMockSupabase(req, res) {
   }
 
   if (url.pathname === '/rest/v1/user_roles' && req.method === 'GET') {
+    const appUserId = eqFilter(url.searchParams.get('app_user_id'));
+    return sendJson(res, 200, rolesByUser.get(appUserId) || []);
+  }
+
+  if (url.pathname === '/rest/v1/photo_reports' && req.method === 'GET') {
     return sendJson(res, 200, []);
   }
 
@@ -122,7 +134,21 @@ async function handleMockSupabase(req, res) {
   }
 
   if (url.pathname === '/rest/v1/photo_assets' && req.method === 'GET') {
+    photoAssetQueries += 1;
+    const assetId = eqFilter(url.searchParams.get('id'));
+    if (assetId === ASSET_A) {
+      return returnMaybeSingle(req, res, [{
+        id: ASSET_A, photo_id: PHOTO_A, asset_role: 'source',
+        mime_type: 'image/jpeg', byte_size: 100,
+        storage_key: 'source/' + PHOTO_A + '/' + ASSET_A
+      }]);
+    }
     return sendJson(res, 200, []);
+  }
+
+  if (url.pathname === '/rest/v1/photo_upload_intents' && req.method === 'POST') {
+    uploadIntentInserts += 1;
+    return sendJson(res, 201, {});
   }
 
   if (url.pathname === '/rest/v1/photos' && req.method === 'POST') {
@@ -198,7 +224,8 @@ before(async () => {
       SUPABASE_SECRET_KEY: 'test-only-service-role-key',
       PHOTO_GALLERY_OPERATOR_TOKEN: 'test-operator-token-0123456789-abcdefghijkl',
       PHOTO_GALLERY_OWNER_ID: OPERATOR_ID,
-      PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED: 'true'
+      PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED: 'true',
+      PUBLIC_API_BASE_URL: 'http://localhost:' + apiPort
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -289,6 +316,91 @@ test('an authenticated user without a moderator role cannot access the moderatio
   assert.match(body.error, /Moderator role required/);
 });
 
+
+test('an authenticated user cannot delete another account’s private draft', async () => {
+  photoAssetQueries = 0;
+  const response = await fetch(apiBase + '/v1/photos/' + PHOTO_A, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer user-b-access-token-for-integration-test' }
+  });
+  assert.equal(response.status, 404);
+  assert.equal(photoAssetQueries, 0,
+    'foreign draft deletion must stop before reading assets or touching Storage');
+});
+
+test('an authenticated user cannot reprocess another account’s private draft', async () => {
+  photoAssetQueries = 0;
+  const response = await fetch(apiBase + '/v1/photos/' + PHOTO_A + '/reprocess', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer user-b-access-token-for-integration-test' }
+  });
+  assert.equal(response.status, 404);
+  assert.equal(photoAssetQueries, 0,
+    'foreign draft reprocessing must stop before reading the source asset');
+});
+
+test('an authenticated user cannot fetch another account’s private image preview', async () => {
+  photoAssetQueries = 0;
+  const response = await fetch(apiBase + '/v1/photos/' + PHOTO_A + '/private-preview');
+  assert.equal(response.status, 401,
+    'private preview requires an authenticated user token');
+  const ownedRequest = await fetch(apiBase + '/v1/photos/' + PHOTO_A + '/private-preview', {
+    headers: { Authorization: 'Bearer user-b-access-token-for-integration-test' }
+  });
+  assert.equal(ownedRequest.status, 404);
+  assert.equal(photoAssetQueries, 0,
+    'foreign preview must stop before reading preview assets');
+});
+
+test('an authenticated user cannot create an upload intent for another account’s draft', async () => {
+  uploadIntentInserts = 0;
+  const response = await fetch(apiBase + '/v1/photos/' + PHOTO_A + '/upload-intents', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer user-b-access-token-for-integration-test',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      asset_role: 'source',
+      mime_type: 'image/jpeg',
+      byte_size: 100,
+      file_name: 'test.jpg'
+    })
+  });
+  assert.equal(response.status, 404);
+  assert.equal(uploadIntentInserts, 0,
+    'the API must not create upload intents for another account’s photo');
+});
+
+test('an authenticated user cannot complete an upload for another account’s draft', async () => {
+  const response = await fetch(
+    apiBase + '/v1/photos/' + PHOTO_A + '/assets/' + ASSET_A + '/complete',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer user-b-access-token-for-integration-test',
+        'Content-Type': 'application/json'
+      },
+      body: '{}'
+    }
+  );
+  assert.equal(response.status, 404,
+    'processing must confirm the expected owner before downloading the source file');
+});
+
+test('a moderator role stored in the database permits moderation queue access', async () => {
+  rolesByUser.set(APP_B, [{ role_key: 'moderator' }]);
+  try {
+    const response = await fetch(apiBase + '/v1/moderation/reports', {
+      headers: { Authorization: 'Bearer user-b-access-token-for-integration-test' }
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.moderation_scope, 'role_based');
+  } finally {
+    rolesByUser.delete(APP_B);
+  }
+});
 test('an invalid Supabase token cannot access private drafts', async () => {
   const response = await fetch(apiBase + '/v1/photos/mine', {
     headers: { Authorization: 'Bearer invalid-user-token-for-integration-test' }
