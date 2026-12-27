@@ -10,7 +10,7 @@ test('PWA exposes the private server gallery in the existing trail photo dialog'
   assert.match(html, /\$\('trailPhotoChooseStandard'\)\.hidden=trailPhotoLibraryOnly/);
   assert.match(html, /\$\('trailPhotoChoose360'\)\.hidden=trailPhotoLibraryOnly/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.87'/);
+  assert.match(worker, /APP_VERSION = '0.88'/);
   assert.match(html, /id="trailPhotoShowServerDrafts"[^>]*disabled/);
   assert.match(html, /id="trailPhotoStepServerDrafts"/);
   assert.match(html, /id="trailPhotoServerDraftList"/);
@@ -76,7 +76,7 @@ test('server draft deletion requires confirmation and leaves local drafts separa
   assert.match(html, /Lokalna kopia na telefonie/);
   assert.match(html, /photo\.publication_status==='draft'/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.87'/);
+  assert.match(worker, /APP_VERSION = '0.88'/);
 });
 
 
@@ -89,7 +89,7 @@ test('local and server private drafts expose separate in-place caption editors',
   assert.match(html, /activeClient\.updateOwnPhotoCaption\(photo\.id,editTextarea\.value\)/);
   assert.match(html, /Opis zdjęcia został zmieniony/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.87'/);
+  assert.match(worker, /APP_VERSION = '0.88'/);
 });
 
  
@@ -106,5 +106,28 @@ test('local private drafts can be uploaded directly to the private server and re
   assert.match(html, /Kopia lokalna pozostaje na tym telefonie/);
   assert.match(html, /Połącz serwer, aby wysłać/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.87'/);
+  assert.match(worker, /APP_VERSION = '0.88'/);
+});
+
+test('panorama 360 prototype uses local capture UI and keeps server upload disabled', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="trailPhotoChoose360" class="trail-photo-choice" type="button" aria-describedby=/);
+  assert.match(html, /id="trailPhotoStepPanorama360"/);
+  assert.match(html, /id="panorama360Video"[^>]*playsinline/);
+  assert.match(html, /services\/panorama-capture-ui\.mjs/);
+  assert.match(html, /__szlakownikGetPanoramaCaptureContext/);
+  assert.match(html, /id="panorama360Save"/);
+  assert.match(html, /Nie wysyła ich do Supabase ani Render/);
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /APP_VERSION = '0\.88'/);
+  assert.match(worker, /panorama-capture\.mjs/);
+  assert.match(worker, /panorama-capture-ui\.mjs/);
+});
+
+test('panorama capture saves every frame locally and exposes per-frame retake without uploading', async () => {
+  const source = await readFile(new URL('../services/panorama-capture-ui.mjs', import.meta.url), 'utf8');
+  assert.match(source, /saveLocalPanoramaFrame\(session\.id, index, captured\.blob/);
+  assert.match(source, /retry\.textContent = record \? 'Powtórz ujęcie'/);
+  assert.match(source, /updateLocalPanoramaSession\(session\.id, \{ status: 'local_saved'/);
+  assert.doesNotMatch(source, /photoGalleryClient|uploadAsset|completeUpload|publishPhoto/);
 });

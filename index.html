@@ -443,6 +443,20 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 .trail-photo-source-actions{display:grid;gap:9px;margin:14px 0}
 .trail-photo-source-actions button{width:100%;min-height:48px;white-space:normal}
 .trail-photo-preview{display:block;width:100%;max-height:min(42dvh,360px);object-fit:contain;background:#17231c;border-radius:12px;margin:12px 0}
+.panorama360-stage{width:100%;min-height:180px;max-height:42dvh;margin:12px 0;overflow:hidden;border-radius:13px;background:#102d22;display:grid;place-items:center}
+.panorama360-stage[hidden],.panorama360-review[hidden]{display:none!important}
+.panorama360-stage video{display:block;width:100%;max-height:42dvh;aspect-ratio:3/4;object-fit:contain;background:#07170f}
+.panorama360-progress{padding:10px 12px;border:1px solid #dfe6dc;border-radius:10px;background:#f8faf7;color:#173b2b;font-weight:800;font-size:14px}
+.panorama360-guide{margin:9px 0;padding:11px;border:1px solid #dfe6dc;border-radius:10px;background:#f8faf7;color:#35473b;font-size:13px;line-height:1.45}
+.panorama360-review{margin:12px 0}
+.panorama360-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+.panorama360-frame-card{min-width:0;padding:8px;border:1px solid #dfe6dc;border-radius:10px;background:#f8faf7}
+.panorama360-frame-card strong{display:block;min-height:32px;color:#244a35;font-size:11px;line-height:1.35}
+.panorama360-frame-card img{display:block;width:100%;height:115px;object-fit:cover;margin:6px 0;border-radius:7px;background:#17231c}
+.panorama360-frame-card p{min-height:115px;display:grid;place-items:center;color:#66736b;font-size:11px}
+.panorama360-frame-card button{width:100%;padding:7px 5px;font-size:11px;white-space:normal}
+.panorama360-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.panorama360-actions button{flex:1 1 140px;white-space:normal}
 .trail-photo-location{padding:10px 11px;margin:9px 0;border:1px solid #dfe6dc;border-radius:10px;background:#f7faf6;color:#415348;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .trail-photo-inner label{display:block;margin:11px 0 5px;color:#315b43;font-size:13px;font-weight:750}
 .trail-photo-inner textarea{display:block;width:100%;min-height:76px;resize:vertical;border:1px solid #cbd4cb;border-radius:10px;padding:10px 11px;background:#fff;color:#1d2923;font:inherit}
@@ -718,9 +732,9 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
     <span class="trail-photo-choice-icon" aria-hidden="true">📷</span>
     <span class="trail-photo-choice-copy"><strong>Zwykłe zdjęcie</strong><small>Zrób fotografię aparatem telefonu albo wybierz ją z galerii.</small></span>
    </button>
-   <button id="trailPhotoChoose360" class="trail-photo-choice" type="button" disabled aria-describedby="trailPhoto360Status">
+   <button id="trailPhotoChoose360" class="trail-photo-choice" type="button" aria-describedby="trailPhoto360Status">
     <span class="trail-photo-choice-icon" aria-hidden="true">360°</span>
-    <span class="trail-photo-choice-copy"><strong>Panorama sferyczna 360°</strong><small id="trailPhoto360Status">W przygotowaniu — będzie miała własny aparat i obowiązkową kontrolę jakości.</small></span>
+    <span class="trail-photo-choice-copy"><strong>Panorama sferyczna 360°</strong><small id="trailPhoto360Status">Prototyp testowy: seria ujęć zapisana lokalnie, bez wysyłania i publikacji.</small></span>
    </button>
    <div class="trail-photo-actions">
     <button id="trailPhotoShowDrafts" type="button">Szkice na tym telefonie (0)</button>
@@ -772,12 +786,38 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
     <button id="trailPhotoBackFromServerDrafts" type="button">Wróć</button>
    </div>
   </section>
+  <section id="trailPhotoStepPanorama360" hidden>
+   <h2>Panorama sferyczna 360°</h2>
+   <p class="trail-photo-intro">Pierwszy etap testowy. Zrobimy 38 ujęć z jednego miejsca: trzy poziome rzędy po 12 zdjęć oraz ujęcie w górę i w dół. Każde zdjęcie zapisujemy od razu wyłącznie na tym telefonie.</p>
+   <div id="panorama360Progress" class="panorama360-progress">Ujęcie 1 z 38</div>
+   <strong id="panorama360RingLabel">Poziom — dookoła</strong>
+   <p id="panorama360Instruction" class="panorama360-guide">Stań w jednym miejscu. Obracaj się powoli, około 30° między zdjęciami. Trzymaj telefon pionowo.</p>
+   <div id="panorama360CameraStage" class="panorama360-stage" hidden>
+    <video id="panorama360Video" autoplay playsinline muted aria-label="Podgląd z tylnego aparatu"></video>
+   </div>
+   <div id="panorama360Status" class="trail-photo-status" role="status" aria-live="polite" data-state="info">Aparat uruchomisz przyciskiem poniżej.</div>
+   <div class="panorama360-actions">
+    <button id="panorama360StartCamera" class="primary" type="button">Uruchom aparat</button>
+    <button id="panorama360Capture" type="button" disabled hidden>Zrób ujęcie</button>
+   </div>
+   <section id="panorama360Review" class="panorama360-review" hidden>
+    <h3>Sprawdź wszystkie ujęcia</h3>
+    <p class="trail-photo-intro">Możesz powtórzyć dowolne zdjęcie. Komplet 38 ujęć jest wymagany, aby przejść do następnego etapu składania panoramy.</p>
+    <div id="panorama360FrameGrid" class="panorama360-grid"></div>
+    <button id="panorama360Save" class="primary" type="button" hidden>Zapisz serię na tym telefonie</button>
+   </section>
+   <div class="panorama360-actions">
+    <button id="panorama360Cancel" type="button">Przerwij / wróć</button>
+    <button id="panorama360Back" type="button">Wróć do wyboru zdjęcia</button>
+   </div>
+   <p class="trail-photo-intro">Ważne: ten etap nie skleja jeszcze zdjęć w panoramę. Nie wysyła ich do Supabase ani Render i niczego nie publikuje.</p>
+  </section>
  </div>
 </dialog>
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.87 • wysyłanie lokalnych szkiców</footer>
+<footer>Szlakownik 0.88 • prototyp panoram 360°</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -2984,8 +3024,21 @@ let photoGalleryServerPreviewUrls=new Set();
 let trailPhotoLibraryOnly=false;
 let pendingPhotoServerDraftId='',pendingPhotoServerAssetId='';
 let trailPhotoFile=null,trailPhotoPreviewUrl='',trailPhotoCaptureContext=null,trailPhotoSource='camera';
+window.__szlakownikSetTrailPhotoStep = setTrailPhotoStep;
+window.__szlakownikGetPanoramaCaptureContext = function(){
+ if(!navigationActive||routeSource!=='planner'||$('travelMode')?.value!=='pedestrian'||!lastNavigationLatLng)return null;
+ const latitude=Number(lastNavigationLatLng.lat),longitude=Number(lastNavigationLatLng.lng);
+ if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return null;
+ const accuracy=Number(navigationLastPositionAccuracy);
+ return {
+  latitude,longitude,
+  accuracyM:Number.isFinite(accuracy)&&accuracy>=0?accuracy:null,
+  capturedAt:Date.now(),
+  captureMode:'pedestrian'
+ };
+};
 function setTrailPhotoStep(step){
- ['Choice','Source','Preview','Drafts','ServerDrafts'].forEach(name=>{
+ ['Choice','Source','Preview','Drafts','ServerDrafts','Panorama360'].forEach(name=>{
   const section=$('trailPhotoStep'+name);
   if(section)section.hidden=name.toLowerCase()!==step;
  });
@@ -4815,10 +4868,11 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
  window.addEventListener('resize',()=>{if(document.body.classList.contains('attractions-open')){setAttractionViewportHeight();setTimeout(()=>map.invalidateSize({pan:false}),80);}});
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js?v=087',{updateViaCache:'none'})
+  navigator.serviceWorker.register('./sw.js?v=088',{updateViaCache:'none'})
    .then(registration=>registration.update())
    .catch(error=>console.warn('Service Worker nie został uruchomiony:',error));
  });
 }
 </script>
+<script type="module" src="./services/panorama-capture-ui.mjs"></script>
 </body></html>

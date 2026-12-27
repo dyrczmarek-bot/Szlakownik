@@ -1,9 +1,11 @@
-/* Szlakownik PWA — wersja 0.87 */
-const APP_VERSION = '0.87';
+/* Szlakownik PWA — wersja 0.88 */
+const APP_VERSION = '0.88';
 const CACHE_NAME = `szlakownik-${APP_VERSION}`;
 const APP_SHELL = [
   './index.html',
   './services/photo-gallery-client.mjs',
+  './services/panorama-capture.mjs',
+  './services/panorama-capture-ui.mjs',
   './data/attractions-poland.json',
   './manifest.webmanifest',
   './icon.svg',
