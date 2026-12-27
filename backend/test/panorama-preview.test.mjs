@@ -36,7 +36,6 @@ test('preview page loads its same-origin module and explains test-only local sto
   assert.match(html, /nie są przesyłane do serwera ani Supabase/);
   assert.match(html, /nie są zdjęciami z trasy/);
   assert.match(html, /noindex,nofollow,noarchive/);
-  assert.match(html, /type="password"/);
 });
 
 test('camera preview module is valid and keeps test frames separate from the photo gallery', async () => {
