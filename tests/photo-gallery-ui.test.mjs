@@ -10,7 +10,7 @@ test('PWA exposes the private server gallery in the existing trail photo dialog'
   assert.match(html, /\$\('trailPhotoChooseStandard'\)\.hidden=trailPhotoLibraryOnly/);
   assert.match(html, /\$\('trailPhotoChoose360'\)\.hidden=trailPhotoLibraryOnly/);
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /APP_VERSION = '0\.84'/);
+  assert.match(worker, /APP_VERSION = '0\.85'/);
   assert.match(html, /id="trailPhotoShowServerDrafts"[^>]*disabled/);
   assert.match(html, /id="trailPhotoStepServerDrafts"/);
   assert.match(html, /id="trailPhotoServerDraftList"/);
