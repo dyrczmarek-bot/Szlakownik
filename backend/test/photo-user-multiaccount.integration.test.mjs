@@ -10,6 +10,7 @@ const AUTH_B = '123e4567-e89b-12d3-a456-426614174002';
 const APP_A = '987e6543-e21b-12d3-a456-426614174001';
 const APP_B = '987e6543-e21b-12d3-a456-426614174002';
 const OPERATOR_ID = '987e6543-e21b-12d3-a456-426614174099';
+const OPERATOR_TOKEN = 'test-operator-token-0123456789-abcdefghijkl';
 const PHOTO_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
 const PHOTO_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1';
 const ASSET_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
@@ -45,6 +46,7 @@ const photos = [
 let mockSupabase;
 let backendProcess;
 let apiBase;
+let supabaseBaseUrl;
 let processOutput = '';
 let insertedPhoto = null;
 let photoPatchRequests = 0;
@@ -211,6 +213,7 @@ before(async () => {
   mockSupabase.listen(0, 'localhost');
   await once(mockSupabase, 'listening');
   const supabasePort = mockSupabase.address().port;
+  supabaseBaseUrl = 'http://localhost:' + supabasePort;
 
   const apiPort = await getFreePort();
   apiBase = 'http://127.0.0.1:' + apiPort;
@@ -220,9 +223,9 @@ before(async () => {
     env: {
       ...process.env,
       PORT: String(apiPort),
-      SUPABASE_URL: 'http://localhost:' + supabasePort,
+      SUPABASE_URL: supabaseBaseUrl,
       SUPABASE_SECRET_KEY: 'test-only-service-role-key',
-      PHOTO_GALLERY_OPERATOR_TOKEN: 'test-operator-token-0123456789-abcdefghijkl',
+      PHOTO_GALLERY_OPERATOR_TOKEN: OPERATOR_TOKEN,
       PHOTO_GALLERY_OWNER_ID: OPERATOR_ID,
       PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED: 'true',
       PUBLIC_API_BASE_URL: 'http://localhost:' + apiPort
@@ -401,6 +404,60 @@ test('a moderator role stored in the database permits moderation queue access', 
     rolesByUser.delete(APP_B);
   }
 });
+
+test('private mode stays single-operator when multi-user authentication is disabled', async () => {
+  const privatePort = await getFreePort();
+  const privateBase = 'http://127.0.0.1:' + privatePort;
+  const privateEnvironment = {
+    ...process.env,
+    PORT: String(privatePort),
+    SUPABASE_URL: supabaseBaseUrl,
+    SUPABASE_SECRET_KEY: 'test-only-service-role-key',
+    PHOTO_GALLERY_OPERATOR_TOKEN: OPERATOR_TOKEN,
+    PHOTO_GALLERY_OWNER_ID: OPERATOR_ID,
+    PUBLIC_API_BASE_URL: 'http://localhost:' + privatePort
+  };
+  delete privateEnvironment.PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED;
+  delete privateEnvironment.PHOTO_GALLERY_OWNER_AUTH_SUBJECT;
+
+  const privateBackend = spawn(process.execPath, ['src/server.mjs'], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: privateEnvironment,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  privateBackend.stdout.on('data', chunk => { processOutput += chunk.toString(); });
+  privateBackend.stderr.on('data', chunk => { processOutput += chunk.toString(); });
+
+  try {
+    await waitForHealth(privateBase, privateBackend);
+
+    const identityResponse = await fetch(privateBase + '/v1/auth/me', {
+      headers: { Authorization: 'Bearer user-a-access-token-for-integration-test' }
+    });
+    assert.equal(identityResponse.status, 404);
+
+    const userDraftsResponse = await fetch(privateBase + '/v1/photos/mine', {
+      headers: { Authorization: 'Bearer user-a-access-token-for-integration-test' }
+    });
+    assert.equal(userDraftsResponse.status, 401);
+
+    const operatorDraftsResponse = await fetch(privateBase + '/v1/operator/drafts', {
+      headers: { Authorization: 'Bearer ' + OPERATOR_TOKEN }
+    });
+    assert.equal(operatorDraftsResponse.status, 200, processOutput);
+    const operatorDrafts = await operatorDraftsResponse.json();
+    assert.ok(Array.isArray(operatorDrafts.items));
+  } finally {
+    if (privateBackend.exitCode === null) {
+      privateBackend.kill('SIGTERM');
+      await Promise.race([
+        once(privateBackend, 'exit'),
+        new Promise(resolve => setTimeout(resolve, 1500))
+      ]);
+    }
+  }
+});
+
 test('an invalid Supabase token cannot access private drafts', async () => {
   const response = await fetch(apiBase + '/v1/photos/mine', {
     headers: { Authorization: 'Bearer invalid-user-token-for-integration-test' }
