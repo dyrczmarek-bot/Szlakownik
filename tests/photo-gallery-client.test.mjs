@@ -161,3 +161,24 @@ test('private preview downloads only authenticated WebP derivatives without cach
     /role must be display or thumbnail/
   );
 });
+
+
+test('deleteOwnPhoto sends an authenticated DELETE request for the selected photo', async () => {
+  let requestedUrl = '';
+  let requestInit;
+  const client = createPhotoGalleryClient({
+    baseUrl: 'https://api.example.test',
+    getAccessToken: async () => 'operator-token',
+    fetchImpl: async (url, init) => {
+      requestedUrl = url;
+      requestInit = init;
+      return response({ deleted: true, photo_id: '123e4567-e89b-12d3-a456-426614174000' });
+    }
+  });
+  const result = await client.deleteOwnPhoto('123e4567-e89b-12d3-a456-426614174000');
+  assert.equal(requestedUrl, 'https://api.example.test/v1/photos/123e4567-e89b-12d3-a456-426614174000');
+  assert.equal(requestInit.method, 'DELETE');
+  assert.equal(requestInit.headers.Authorization, 'Bearer operator-token');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.equal(result.deleted, true);
+});
