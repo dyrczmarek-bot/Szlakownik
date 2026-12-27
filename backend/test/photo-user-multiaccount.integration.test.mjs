@@ -182,7 +182,7 @@ before(async () => {
       sendJson(res, 500, { message: error.message || 'Mock Supabase error' });
     });
   });
-  mockSupabase.listen(0, '127.0.0.1');
+  mockSupabase.listen(0, 'localhost');
   await once(mockSupabase, 'listening');
   const supabasePort = mockSupabase.address().port;
 
@@ -194,7 +194,7 @@ before(async () => {
     env: {
       ...process.env,
       PORT: String(apiPort),
-      SUPABASE_URL: 'http://127.0.0.1:' + supabasePort,
+      SUPABASE_URL: 'http://localhost:' + supabasePort,
       SUPABASE_SECRET_KEY: 'test-only-service-role-key',
       PHOTO_GALLERY_OPERATOR_TOKEN: 'test-operator-token-0123456789-abcdefghijkl',
       PHOTO_GALLERY_OWNER_ID: OPERATOR_ID,
