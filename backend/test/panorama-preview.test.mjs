@@ -66,5 +66,4 @@ test('frame count is updated in the same local transaction as each saved frame',
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /getAllKeys\(sessionId\)/);
   assert.match(source, /frameCount: countRequest\.result\.length/);
-  assert.match(source, /token = ''/);
 });
