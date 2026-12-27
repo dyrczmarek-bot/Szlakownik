@@ -534,7 +534,11 @@ button:disabled{opacity:.5;cursor:default}
           }
           status.textContent='Przetwarzanie zakończone. Zdjęcie nadal jest prywatnym szkicem.';
         }catch(error){
-          variantResult.textContent='Nie udało się utworzyć kopii: '+(error.message||'błąd serwera.');
+          if(photo.display_ready && photo.thumbnail_ready){
+            variantResult.textContent='Kopie zostały utworzone, ale nie udało się dokończyć kontroli lub podglądu: '+(error.message||'błąd serwera.');
+          }else{
+            variantResult.textContent='Nie udało się utworzyć kopii: '+(error.message||'błąd serwera.');
+          }
         }finally{
           reprocessButton.disabled=false;
         }
