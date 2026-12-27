@@ -523,6 +523,7 @@ button:disabled{opacity:.5;cursor:default}
           }
           photo.display_ready=true;
           photo.thumbnail_ready=true;
+          reprocessButton.hidden=true;
           if(pendingNote) pendingNote.hidden=true;
           addPreviewButtons();
           addVerifyButton();
