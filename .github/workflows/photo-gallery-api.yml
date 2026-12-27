@@ -8,6 +8,7 @@ on:
       - feat/photo-gallery-private-drafts-gallery-v0.86
       - security/photo-gallery-private-test
       - feat/photo-gallery-private-delete-v0.89
+      - feat/photo-gallery-caption-edit-v0.90
     paths:
       - "backend/**"
       - ".github/workflows/photo-gallery-api.yml"

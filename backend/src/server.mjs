@@ -5,6 +5,7 @@ import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
+import { normalizePhotoCaption } from './photo-caption.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
@@ -1021,6 +1022,48 @@ async function handle(req, res) {
         };
       }),
       limit: 100
+    });
+  }
+
+  const captionMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/caption$/i);
+  if (req.method === 'PATCH' && captionMatch) {
+    const photoId = captionMatch[1];
+    const body = await readJson(req);
+    let caption;
+    try {
+      caption = normalizePhotoCaption(body.caption);
+    } catch (error) {
+      return json(res, 400, { error: error.message || 'Invalid photo caption.' });
+    }
+
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID) {
+      return json(res, 404, { error: 'Photo not found.' });
+    }
+    if (photo.publication_status !== 'draft') {
+      return json(res, 409, { error: 'Only private draft captions can be edited in this test stage.' });
+    }
+
+    const { data: updatedPhoto, error: updateError } = await db.from('photos')
+      .update({ caption })
+      .eq('id', photoId)
+      .eq('owner_user_id', PHOTO_GALLERY_OWNER_ID)
+      .eq('publication_status', 'draft')
+      .select('id,caption')
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updatedPhoto) {
+      return json(res, 409, { error: 'The draft changed while its caption was being edited. Refresh the gallery and try again.' });
+    }
+
+    return json(res, 200, {
+      updated: true,
+      photo_id: photoId,
+      caption: updatedPhoto.caption
     });
   }
 
