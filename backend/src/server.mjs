@@ -907,14 +907,14 @@ async function handle(req, res) {
     res.setHeader('Access-Control-Allow-Origin', allowedRequestOrigin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   }
   if (req.method === 'OPTIONS') {
     if (!allowedRequestOrigin) return json(res, 403, { error: 'Origin not allowed.' });
     res.writeHead(204, {
       'Access-Control-Allow-Origin': allowedRequestOrigin,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       'Access-Control-Max-Age': '600',
       'Vary': 'Origin'
     });
