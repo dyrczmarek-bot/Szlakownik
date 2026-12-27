@@ -1115,13 +1115,16 @@ async function processUploadedPhoto(photoId, assetId, expectedOwnerUserId = PHOT
 }
 
 function processUploadedPhotoOnce(photoId, assetId, expectedOwnerUserId = PHOTO_GALLERY_OWNER_ID) {
-  const active = photoProcessingJobs.get(photoId);
+  // Include the expected owner in the in-flight job key so a request from a
+  // different account can never join another user's processing promise.
+  const jobKey = photoId + ':' + expectedOwnerUserId;
+  const active = photoProcessingJobs.get(jobKey);
   if (active) return active;
 
   const job = processUploadedPhoto(photoId, assetId, expectedOwnerUserId).finally(() => {
-    if (photoProcessingJobs.get(photoId) === job) photoProcessingJobs.delete(photoId);
+    if (photoProcessingJobs.get(jobKey) === job) photoProcessingJobs.delete(jobKey);
   });
-  photoProcessingJobs.set(photoId, job);
+  photoProcessingJobs.set(jobKey, job);
   return job;
 }
 

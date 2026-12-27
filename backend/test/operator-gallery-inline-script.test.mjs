@@ -34,7 +34,7 @@ test('private operator gallery inline script is valid after HTML template render
   const reprocessRoute = source.indexOf('const reprocessMatch = path.match(');
   assert.notEqual(reprocessRoute, -1, 'server must register the operator reprocessing endpoint');
   const reprocessSection = source.slice(reprocessRoute, source.indexOf('const sourceMetadataMatch', reprocessRoute));
-  assert.ok(reprocessSection.includes("photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID"), 'reprocessing must be restricted to the configured operator');
+  assert.ok(reprocessSection.includes("photo.owner_user_id !== requestIdentity.userId"), 'reprocessing must be restricted to the authenticated photo owner');
   assert.ok(reprocessSection.includes("photo.publication_status !== 'draft'"), 'reprocessing must be restricted to private drafts');
   assert.ok(reprocessSection.includes("photo.photo_type !== 'ordinary'"), 'reprocessing must reject panoramas');
   assert.ok(reprocessSection.includes('Automatic retry is blocked'), 'reprocessing must block partial derivative sets');

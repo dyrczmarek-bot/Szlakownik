@@ -10,9 +10,10 @@ test('multi-user photo paths use a remotely verified identity and owner-scoped q
   assert.match(source, /owner_user_id: requestIdentity\.userId/);
   assert.match(source, /photo\.owner_user_id !== requestIdentity\.userId/);
   assert.match(source, /processUploadedPhotoOnce\(photoId, source\.id, requestIdentity\.userId\)/);
+  assert.match(source, /photoId \+ ':' \+ expectedOwnerUserId/);
   assert.match(source, /Moderator role required/);
   assert.match(source, /\/v1\/moderation\/reports/);
-  assert.match(source, /requestIdentity\.roles\?\.some\(role => role === 'moderator' \|\| role === 'admin'\)/);
+  assert.match(source, /requestIdentity\?\.roles\?\.some\(role => role === 'moderator' \|\| role === 'admin'\)/);
   assert.match(source, /create_user_photo_report/);
   assert.match(source, /path\.startsWith\('\/v1\/operator\/'\) && !authorized\(req\)/);
 });

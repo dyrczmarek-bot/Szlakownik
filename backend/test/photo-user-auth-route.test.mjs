@@ -8,7 +8,7 @@ test('Supabase identity endpoint is opt-in and does not replace private operator
   assert.match(source, /path === '\/v1\/auth\/me'/);
   assert.match(source, /resolveSupabaseUser\(/);
   assert.match(source, /Supabase Auth identity bootstrap is disabled/);
-  assert.match(source, /One private operator only/);
-  assert.match(source, /!authorized\(req\)/);
+  assert.match(source, /Operator tools remain isolated behind the private operator token/);
+  assert.match(source, /path\.startsWith\('\/v1\/operator\/'\) && !authorized\(req\)/);
   assert.match(source, /operator\/status/);
 });
