@@ -117,3 +117,18 @@ This step does not create public URLs, change bucket visibility, enable public a
 - The PWA 0.83 is connected to the single-operator API for controlled private tests. This is not a multi-user authentication model and must not be treated as a public release design.
 
 Before any public release, implement and test multi-user authentication/authorization, the remaining API endpoints, rate limits, monitoring, backups, privacy controls, operational recovery and production hosting. Test processed output on representative Android/iPhone images in the deployed service. Do not expose the Supabase secret/service-role key to the browser.
+
+## SZ-074 phase 1 — Supabase identity bootstrap (opt-in)
+
+The first multi-user foundation adds a server-verified Supabase Auth identity bridge and a server-managed role table. It is deliberately **not** a public gallery or multi-user photo API yet.
+
+Before enabling this phase on a hosted service:
+1. Review and apply `backend/migrations/004_photo_gallery_supabase_identity.sql` to the intended Supabase test project, after confirming migrations 001–003 and the existing photo data.
+2. Configure Supabase Auth for the intended test accounts.
+3. Set `PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED=true` on the backend only after the migration is applied.
+
+The new `GET /v1/auth/me` endpoint accepts a Supabase access token in the HTTPS Authorization header. The API verifies it with Supabase Auth `getUser()`, maps the verified provider subject to a stable `photo_gallery.app_users.id`, checks that the Szlakownik account is active, and reads `moderator` / `admin` roles from the server-only `photo_gallery.user_roles` table. It does not trust role claims in browser metadata or the decoded JWT payload. The response exposes only the internal user ID, public display name and assigned role names; it does not return the email or token.
+
+The flag defaults to disabled. The existing operator-token workflow remains unchanged, and **all photo, upload, draft, report and moderation endpoints still require the existing operator token** in this phase. The new endpoint only verifies and initializes identity; it does not grant access to photos. No public sign-up UI, multi-user photo access, public reporting, publication, Storage policy, RLS policy or database migration is enabled automatically.
+
+The next SZ-074 work must add owner-scoped private gallery endpoints, user-initiated reports against other users' published photos, moderator-only queue actions, server-side rate limits/anti-spam protections, and negative cross-account tests. Keep publication disabled until those tests and the privacy review pass.

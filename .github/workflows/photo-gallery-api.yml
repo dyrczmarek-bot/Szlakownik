@@ -41,7 +41,7 @@ jobs:
         run: npm install
 
       - name: Check backend JavaScript syntax
-        run: node --check src/server.mjs && node --check src/image-processor.mjs && node --check src/source-metadata-inspector.mjs
+        run: node --check src/server.mjs && node --check src/photo-user-auth.mjs && node --check src/image-processor.mjs && node --check src/source-metadata-inspector.mjs
 
       - name: Run backend tests
         run: npm test

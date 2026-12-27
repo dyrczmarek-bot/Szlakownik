@@ -7,12 +7,14 @@ import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
 import { normalizePhotoCaption } from './photo-caption.mjs';
 import { normalizePhotoReport, normalizePhotoReportStatus, canTransitionPhotoReportStatus } from './photo-report.mjs';
+import { PhotoUserAuthError, extractBearerToken, resolveSupabaseUser } from './photo-user-auth.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const PHOTO_GALLERY_OPERATOR_TOKEN = process.env.PHOTO_GALLERY_OPERATOR_TOKEN;
 const PHOTO_GALLERY_OWNER_ID = process.env.PHOTO_GALLERY_OWNER_ID;
+const PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED = process.env.PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED === 'true';
 const PHOTO_GALLERY_BUCKET = process.env.PHOTO_GALLERY_BUCKET || 'szlakownik-photo-gallery';
 const PUBLIC_API_BASE_URL = process.env.PUBLIC_API_BASE_URL;
 const APP_ORIGIN = process.env.APP_ORIGIN;
@@ -1185,6 +1187,34 @@ async function handle(req, res) {
     return html(res, 200, OPERATOR_MODERATION_HTML);
   }
   if (!path.startsWith('/v1/')) return json(res, 404, { error: 'Not found.' });
+
+
+  // Opt-in SZ-074 identity bootstrap. This route verifies Supabase Auth and
+  // initializes the stable Szlakownik identity only; photo routes remain
+  // operator-token-only until owner-scoped authorization is implemented.
+  if (req.method === 'GET' && path === '/v1/auth/me') {
+    if (!PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED) {
+      return json(res, 404, { error: 'Supabase Auth identity bootstrap is disabled.' });
+    }
+    try {
+      const identity = await resolveSupabaseUser({
+        supabase,
+        db,
+        token: extractBearerToken(req.headers.authorization)
+      });
+      return json(res, 200, {
+        authenticated: true,
+        app_user_id: identity.userId,
+        public_name: identity.publicName,
+        roles: identity.roles
+      });
+    } catch (error) {
+      const status = error instanceof PhotoUserAuthError ? error.status : 503;
+      return json(res, status, {
+        error: status >= 500 ? 'User authentication is temporarily unavailable.' : error.message
+      });
+    }
+  }
 
   // One private operator only. The unguessable one-time upload URL is the sole
   // exception because the browser's binary PUT does not send the API bearer token.
