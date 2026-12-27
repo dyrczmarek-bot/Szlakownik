@@ -117,3 +117,32 @@ This step does not create public URLs, change bucket visibility, enable public a
 - The PWA 0.83 is connected to the single-operator API for controlled private tests. This is not a multi-user authentication model and must not be treated as a public release design.
 
 Before any public release, implement and test multi-user authentication/authorization, the remaining API endpoints, rate limits, monitoring, backups, privacy controls, operational recovery and production hosting. Test processed output on representative Android/iPhone images in the deployed service. Do not expose the Supabase secret/service-role key to the browser.
+
+## SZ-074 — multi-user identity and owner-scoped gallery (v0.93, draft)
+
+The current Render deployment remains a private, single-operator test. Draft PR #50 prepares an opt-in multi-user backend path; it is not deployed or active.
+
+### Identity and roles
+
+- Supabase Auth access tokens are verified remotely by the backend with `getUser()`. The backend does not trust a decoded browser token, user metadata, or a browser-supplied owner ID.
+- Each verified Supabase Auth user maps to a stable internal `photo_gallery.app_users.id`.
+- Moderator and administrator roles are stored in the server-only `photo_gallery.user_roles` table. Normal sign-ins do not grant any role.
+- `GET /v1/auth/me` and authenticated user API access remain disabled unless the server-side `PHOTO_GALLERY_MULTI_USER_AUTH_ENABLED=true` flag is enabled.
+
+### Existing private gallery owner
+
+The existing test photos are owned by the internal ID configured as `PHOTO_GALLERY_OWNER_ID`. To preserve access to those photos when multi-user authentication is eventually enabled, the server supports an optional `PHOTO_GALLERY_OWNER_AUTH_SUBJECT` variable. It must contain the UUID of exactly one verified Supabase Auth account that is intentionally linked to the existing owner ID. Only that account is mapped to the existing owner and receives the initial `admin` role. Other accounts receive their own new internal IDs and no role. If the optional variable is omitted, no existing account or photo ownership is changed. Do not configure this variable until the owner account and Supabase Auth UUID have been independently confirmed.
+
+### Owner-scoped operations and reporting
+
+- `GET /v1/photos/mine` lists only the authenticated user's private drafts. It does not expose exact GPS coordinates, source files, storage keys or signed Storage URLs.
+- Photo creation, upload-intent creation/completion, caption edits, deletion, reprocessing and private previews derive ownership from the verified server identity.
+- A normal user can report only another account's published photo. The server-only report function blocks self-reports and duplicate unresolved reports and serializes attempts with a maximum of 10 reports per account in a rolling 24-hour window.
+- `/v1/moderation/reports` is limited to accounts with a server-managed `moderator` or `admin` role. Existing `/v1/operator/*` test tools remain protected by the operator token.
+- The one-time upload PUT remains protected by an unguessable, single-use, short-lived upload token.
+
+### Migration and deployment boundary
+
+PR #50 includes migrations 004 and 005, but **neither migration has been applied to Supabase**. The multi-user flag and optional owner-subject variable have **not** been set on Render. No deployment has been triggered. Do not apply the migrations or change Render variables until the PR is reviewed and the target Supabase database state is checked against migrations 001–003. Keep the bucket private and all publication paths disabled.
+
+The PWA sign-in/sign-out UI, session refresh, moderator role administration, live tests with two distinct user accounts, cross-account negative tests, and a full privacy/security review remain outstanding. Publication remains disabled (HTTP 409); public Storage access and a public nearby-photo feed are not enabled.
