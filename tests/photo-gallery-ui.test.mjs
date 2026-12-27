@@ -24,7 +24,7 @@ test('server gallery previews use in-memory WebP Blob URLs and are cleared', asy
   assert.match(galleryCode, /photoGalleryServerPreviewUrls\.add\(state\.url\)/);
   assert.match(html, /function clearTrailPhotoServerPreviewUrls\(\)/);
   assert.match(html, /URL\.revokeObjectURL\(url\)/);
-  assert.match(html, /clearTrailPhotoServerPreviewUrls\(\);[\s\S]{0,100}pagehide/);
+  assert.match(html, /pagehide[\s\S]{0,100}clearTrailPhotoServerPreviewUrls\(\)/);
 });
 
 test('in-app server draft summaries do not render exact coordinates or storage keys', async () => {
