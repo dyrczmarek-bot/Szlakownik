@@ -117,3 +117,20 @@ This step does not create public URLs, change bucket visibility, enable public a
 - The PWA 0.83 is connected to the single-operator API for controlled private tests. This is not a multi-user authentication model and must not be treated as a public release design.
 
 Before any public release, implement and test multi-user authentication/authorization, the remaining API endpoints, rate limits, monitoring, backups, privacy controls, operational recovery and production hosting. Test processed output on representative Android/iPhone images in the deployed service. Do not expose the Supabase secret/service-role key to the browser.
+
+
+## Test aparatu panoramy 360° — SZ-075 v0.88
+
+Po wdrożeniu zmiany na istniejącym prywatnym serwisie Render otwórz `/panorama-preview` na tym samym adresie HTTPS co API galerii. Serwer chroni stronę przez natywne HTTP Basic Authentication. W oknie logowania Chrome wpisz nazwę użytkownika `szlakownik-preview` i istniejący `PHOTO_GALLERY_OPERATOR_TOKEN` jako hasło. Weryfikacja odbywa się po stronie serwera; token nie trafia do kodu strony, formularzy JavaScript, URL ani IndexedDB.
+
+To jest **test aparatu**, a nie dodawanie prawdziwej fotografii do Szlakownika:
+- nie zapisuje GPS, identyfikatora trasy ani trybu nawigacji;
+- prowadzi przez 38 ujęć testowych (trzy rzędy po 12 zdjęć oraz zenit i nadir);
+- każda klatka jest kodowana z podglądu wideo do JPEG do maksymalnie 1800 px, bez kopiowania EXIF/GPS z pliku źródłowego;
+- zapisuje klatki w osobnej lokalnej bazie IndexedDB `szlakownik_panorama_camera_test_v1` w przeglądarce;
+- umożliwia wznowienie serii, podgląd, powtarzanie i usuwanie lokalnych serii testowych;
+- nie wykonuje żądań uploadu, tworzenia szkicu, zakończenia uploadu, przetwarzania, publikacji ani dostępu do Storage.
+
+Strona wymaga HTTPS i zgody Chrome na tylny aparat. Aparat zatrzymuje się po ukryciu karty lub zamknięciu strony. Lokalne serie pozostają w IndexedDB do czasu ich usunięcia albo wyczyszczenia danych witryny. Nie należy czyścić danych witryny, jeśli serie mają zostać zachowane.
+
+Adres strony nie jest ukryty, ale oba zasoby `/panorama-preview` i `/panorama-preview.mjs` wymagają poprawnego HTTP Basic Authentication. Dostęp jest chroniony po stronie serwera przez istniejący token operatora. Nie dodano żadnych nowych zmiennych środowiskowych ani sekretów. Ten endpoint nie zmienia zwykłej galerii, tabel SQL, RLS, Storage, bucketu ani publikacji.

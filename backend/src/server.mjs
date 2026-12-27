@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
@@ -46,6 +47,10 @@ const db = supabase.schema('photo_gallery');
 const MAX_BODY_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const photoProcessingJobs = new Map();
+const PANORAMA_PREVIEW_SCRIPT = await readFile(
+  new URL('../public/panorama-preview.mjs', import.meta.url),
+  'utf8'
+);
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -64,11 +69,17 @@ function html(res, status, body) {
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    'content-security-policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'permissions-policy': 'camera=(self), microphone=(), geolocation=()',
+    'x-frame-options': 'DENY',
+    'x-robots-tag': 'noindex, nofollow, noarchive',
+    'referrer-policy': 'no-referrer',
+    'cross-origin-resource-policy': 'same-origin'
   });
   res.end(body);
 }
 
+const PANORAMA_PREVIEW_HTML = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<meta name=\"robots\" content=\"noindex,nofollow,noarchive\">\n<title>Szlakownik — test aparatu panoramy 360°</title>\n<style>\n:root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;background:#f4f7f3;color:#193326}\n*{box-sizing:border-box}\nbody{margin:0;padding:16px 12px calc(24px + env(safe-area-inset-bottom));line-height:1.45}\nmain{max-width:760px;margin:0 auto;background:#fff;border:1px solid #dfe7df;border-radius:16px;padding:18px;box-shadow:0 4px 18px #173b2b12}\nh1{font-size:1.4rem;line-height:1.2;margin:0 0 8px}\nh2{font-size:1.1rem;margin:0 0 8px}\np{margin:8px 0}\n.note{font-size:.9rem;color:#596b60}\n.warning{padding:11px 12px;border:1px solid #e6d6a5;background:#fff8e6;border-radius:10px;color:#664b14;font-size:.9rem;margin:12px 0}\nbutton{min-height:44px;border:1px solid #b9c9bd;border-radius:10px;background:#f4f8f3;color:#183d2b;padding:10px 13px;font:inherit;font-weight:700;cursor:pointer}\nbutton:disabled{opacity:.5;cursor:default}\n.primary{background:#17603f;color:#fff;border-color:#17603f}\n.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}\n.actions button{flex:1 1 150px}\n.status{min-height:42px;padding:10px 12px;border-radius:10px;background:#edf3ed;color:#354b3c;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}\n.status[data-state=\"error\"]{background:#fff0eb;color:#8a321e}\n.status[data-state=\"success\"]{background:#e8f5e9;color:#245b36}\n.panel{margin-top:14px}\n.panel[hidden],.stage[hidden],.review[hidden]{display:none!important}\n.session-list{display:grid;gap:9px;margin:12px 0}\n.session-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #dce5dc;border-radius:10px;padding:10px}\n.session-row strong{display:block;font-size:.9rem}\n.session-row small{display:block;color:#66756a;font-size:.78rem}\n.session-row button{min-height:38px;padding:7px 10px;font-size:.83rem}\n.progress{padding:10px 12px;border:1px solid #dce5dc;border-radius:10px;background:#f5f8f4;font-weight:800}\n.guide{padding:11px 12px;border:1px solid #dce5dc;border-radius:10px;background:#f5f8f4;font-size:.92rem;margin:10px 0}\n.stage{background:#10291e;border-radius:12px;overflow:hidden;margin:12px 0}\nvideo{display:block;width:100%;max-height:48dvh;aspect-ratio:3/4;object-fit:contain;background:#07170f}\n.review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}\n.frame-card{min-width:0;border:1px solid #dce5dc;border-radius:10px;padding:8px;background:#f8faf7}\n.frame-card strong{display:block;min-height:34px;font-size:.78rem;line-height:1.3}\n.frame-card img{display:block;width:100%;height:112px;object-fit:cover;background:#17231c;border-radius:7px;margin:6px 0}\n.frame-card p{height:112px;display:grid;place-items:center;color:#718075;font-size:.8rem}\n.frame-card button{width:100%;min-height:38px;padding:6px;font-size:.78rem}\nfooter{max-width:760px;margin:12px auto;color:#68766d;font-size:.78rem;text-align:center}\n@media(min-width:600px){body{padding:28px 18px}main{padding:24px}.review-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}\n</style>\n</head>\n<body>\n<main>\n<h1>Szlakownik — test aparatu 360°</h1>\n<p class=\"note\">Prywatny test techniczny na istniejącym serwerze galerii. Dostęp jest chroniony istniejącym tokenem operatora w natywnym oknie logowania przeglądarki.</p>\n<div class=\"warning\">\n<strong>Ważne:</strong> to jest wyłącznie test aparatu. Zdjęcia nie są zdjęciami z trasy, nie otrzymują lokalizacji GPS, nie są przesyłane do serwera ani Supabase i nie trafiają do galerii. Pozostają w osobnej lokalnej bazie tej przeglądarki.\n</div>\n<section id=\"sessionPanel\" class=\"panel\">\n<h2>Serie testowe zapisane na tym telefonie</h2>\n<p class=\"note\">Możesz wznowić niedokończoną serię lub obejrzeć serię już zapisaną.</p>\n<div id=\"sessionList\" class=\"session-list\"></div>\n<div id=\"sessionStatus\" class=\"status\" role=\"status\" aria-live=\"polite\">Wczytuję lokalne serie testowe…</div>\n<div class=\"actions\">\n<button id=\"newSessionButton\" class=\"primary\" type=\"button\">Rozpocznij nową serię 360°</button>\n</div>\n</section>\n<section id=\"capturePanel\" class=\"panel\" hidden>\n<div id=\"captureProgress\" class=\"progress\">Ujęcie 1 z 38</div>\n<strong id=\"captureRing\">Poziom — dookoła</strong>\n<p id=\"captureInstruction\" class=\"guide\">Stań w jednym miejscu i obracaj się powoli.</p>\n<div id=\"cameraStage\" class=\"stage\" hidden>\n<video id=\"cameraVideo\" autoplay playsinline muted aria-label=\"Podgląd z tylnego aparatu\"></video>\n</div>\n<div id=\"captureStatus\" class=\"status\" role=\"status\" aria-live=\"polite\">Uruchom tylny aparat przyciskiem poniżej.</div>\n<div class=\"actions\">\n<button id=\"startCameraButton\" class=\"primary\" type=\"button\">Uruchom tylny aparat</button>\n<button id=\"captureButton\" type=\"button\" disabled>Zrób ujęcie</button>\n<button id=\"reviewButton\" type=\"button\">Podgląd zapisanych ujęć</button>\n<button id=\"leaveCaptureButton\" type=\"button\">Zapisz postęp i wróć</button>\n</div>\n</section>\n<section id=\"reviewPanel\" class=\"panel review\" hidden>\n<h2>Podgląd serii testowej</h2>\n<p id=\"reviewSummary\" class=\"note\">Sprawdź ujęcia. Możesz powtórzyć każde osobno.</p>\n<div id=\"reviewGrid\" class=\"review-grid\"></div>\n<div class=\"actions\">\n<button id=\"finishButton\" class=\"primary\" type=\"button\" disabled>Zapisz kompletną serię na telefonie</button>\n<button id=\"reviewBackButton\" type=\"button\">Wróć do listy serii</button>\n</div>\n<div id=\"reviewStatus\" class=\"status\" role=\"status\" aria-live=\"polite\"></div>\n</section>\n</main>\n<footer>Szlakownik • SZ-075 • test lokalny aparatu • brak publikacji i wysyłania plików</footer>\n<script type=\"module\" src=\"/panorama-preview.mjs\"></script>\n</body>\n</html>";
 const OPERATOR_CHECK_HTML = `<!doctype html>
 <html lang="pl">
 <head>
@@ -919,6 +930,33 @@ async function inspectStoredVariant(asset, photoId, expectedRole) {
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
+function authorizedPanoramaPreview(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Basic ')) return false;
+  let supplied;
+  try {
+    supplied = Buffer.from(header.slice(6).trim(), 'base64').toString('utf8');
+  } catch {
+    return false;
+  }
+  const expected = 'szlakownik-preview:' + PHOTO_GALLERY_OPERATOR_TOKEN;
+  const actualBytes = Buffer.from(supplied);
+  const expectedBytes = Buffer.from(expected);
+  return actualBytes.length === expectedBytes.length &&
+    timingSafeEqual(actualBytes, expectedBytes);
+}
+function panoramaPreviewUnauthorized(res) {
+  const body = Buffer.from('Wymagane logowanie operatora.');
+  res.writeHead(401, {
+    'content-type': 'text/plain; charset=utf-8',
+    'content-length': body.length,
+    'cache-control': 'no-store',
+    'www-authenticate': 'Basic realm="Szlakownik panorama 360 test", charset="UTF-8"',
+    'x-content-type-options': 'nosniff',
+    'x-robots-tag': 'noindex, nofollow, noarchive'
+  });
+  res.end(body);
+}
 function safeEqual(a, b) {
   const aa = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
@@ -1183,6 +1221,24 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/operator-moderation') {
     return html(res, 200, OPERATOR_MODERATION_HTML);
+  }
+  if (req.method === 'GET' && path === '/panorama-preview') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    return html(res, 200, PANORAMA_PREVIEW_HTML);
+  }
+  if (req.method === 'GET' && path === '/panorama-preview.mjs') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    const body = Buffer.from(PANORAMA_PREVIEW_SCRIPT);
+    res.writeHead(200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(body);
   }
   if (!path.startsWith('/v1/')) return json(res, 404, { error: 'Not found.' });
 

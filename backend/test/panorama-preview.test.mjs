@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const serverUrl = new URL('../src/server.mjs', import.meta.url);
+const moduleUrl = new URL('../public/panorama-preview.mjs', import.meta.url);
+
+test('camera preview routes require server-side HTTP Basic authentication', async () => {
+  const server = await readFile(serverUrl, 'utf8');
+  assert.match(server, /req\.method === 'GET' && path === '\/panorama-preview'/);
+  assert.match(server, /req\.method === 'GET' && path === '\/panorama-preview\.mjs'/);
+  assert.match(server, /authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /www-authenticate': 'Basic realm=/);
+  assert.match(server, /szlakownik-preview:' \+ PHOTO_GALLERY_OPERATOR_TOKEN/);
+  assert.match(server, /timingSafeEqual\(actualBytes, expectedBytes\)/);
+  assert.match(server, /script-src 'self' 'unsafe-inline'/);
+  assert.match(server, /camera=\(self\), microphone=\(\), geolocation=\(\)/);
+  assert.match(server, /x-robots-tag': 'noindex, nofollow, noarchive'/);
+  assert.match(server, /cache-control': 'no-store'/);
+  assert.match(server, /new URL\('\.\.\/public\/panorama-preview\.mjs'/);
+});
+
+test('preview page loads its same-origin module and explains test-only local storage', async () => {
+  const server = await readFile(serverUrl, 'utf8');
+  const marker = 'const PANORAMA_PREVIEW_HTML = ';
+  const start = server.indexOf(marker);
+  assert.notEqual(start, -1);
+  const contentStart = start + marker.length;
+  const end = server.indexOf(';\nconst OPERATOR_CHECK_HTML', contentStart);
+  assert.notEqual(end, -1);
+  const literal = server.slice(contentStart, end);
+  const html = JSON.parse(literal);
+  assert.match(html, /src="\/panorama-preview\.mjs"/);
+  assert.match(html, /natywnym oknie logowania przeglądarki/);
+  assert.match(html, /nie są przesyłane do serwera ani Supabase/);
+  assert.match(html, /nie są zdjęciami z trasy/);
+  assert.match(html, /noindex,nofollow,noarchive/);
+});
+
+test('camera preview module is valid and keeps test frames separate from the photo gallery', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.doesNotThrow(() => new vm.Script(source, { filename: 'panorama-preview.mjs' }));
+  assert.match(source, /szlakownik_panorama_camera_test_v1/);
+  assert.match(source, /facingMode: \{ ideal: 'environment' \}/);
+  assert.match(source, /getUserMedia/);
+  assert.match(source, /TOTAL_FRAMES = 38/);
+  assert.match(source, /image\/jpeg/);
+  assert.match(source, /indexedDB\.open/);
+  assert.match(source, /URL\.revokeObjectURL/);
+  assert.match(source, /window\.confirm/);
+  assert.doesNotMatch(source, /localStorage|sessionStorage/);
+  assert.doesNotMatch(source, /supabase|photoGalleryClient|uploadAsset|completeUpload|publishPhoto/i);
+  assert.doesNotMatch(source, /fetch\([^\n]*(?:upload|publish|reprocess)/i);
+  assert.doesNotMatch(source, /navigator\.geolocation/);
+});
+
+test('camera preview module does not carry an operator token or call the API', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.doesNotMatch(source, /fetch\s*\(/);
+  assert.doesNotMatch(source, /Authorization|operatorToken|localStorage|sessionStorage/);
+});
+
+test('frame count is updated in the same local transaction as each saved frame', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /getAllKeys\(sessionId\)/);
+  assert.match(source, /frameCount: countRequest\.result\.length/);
+});
