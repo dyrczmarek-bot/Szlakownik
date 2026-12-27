@@ -438,8 +438,59 @@ button:disabled{opacity:.5;cursor:default}
       finally{exifButton.disabled=false;}
     });
     actions.appendChild(exifButton);
+
+    var variantResult=makeText('div','','source-check');
+    variantResult.hidden=true;
+    if(photo.display_ready && photo.thumbnail_ready){
+      var verifyButton=makeText('button','Sprawdź kopie WebP');
+      verifyButton.type='button';
+      verifyButton.addEventListener('click',async function(){
+        verifyButton.disabled=true;
+        variantResult.hidden=false;
+        variantResult.textContent='Weryfikuję obie kopie na serwerze: format, rozmiar, wymiary, SHA-256 i brak metadanych...';
+        try{
+          var response=await authorizedFetch('/v1/photos/'+encodeURIComponent(photo.id)+'/private-preview');
+          var result=await response.json();
+          var checks=result.checks||{};
+          function describeVariant(role){
+            var item=checks[role];
+            if(!item) return role+': brak wyniku weryfikacji';
+            var flags=item.checks||{};
+            return [
+              role+': '+(item.ok?'OK':'BŁĄD'),
+              'WebP: '+(flags.mime_type?'OK':'NIE'),
+              'Rozmiar: '+(flags.byte_size?'zgodny':'NIEZGODNY'),
+              'Wymiary: '+(flags.dimensions?'zgodne':'NIEZGODNE'),
+              'SHA-256: '+(flags.sha256?'zgodny':'NIEZGODNY'),
+              'EXIF: '+(flags.exif_absent?'brak':'WYKRYTO'),
+              'IPTC: '+(flags.iptc_absent?'brak':'WYKRYTO'),
+              'XMP: '+(flags.xmp_absent?'brak':'WYKRYTO'),
+              'ICC: '+(flags.icc_absent?'brak':'WYKRYTO')
+            ].join(String.fromCharCode(10));
+          }
+          variantResult.textContent=[
+            response.ok && result.ok
+              ? 'WYNIK: obie kopie przeszły wszystkie kontrole.'
+              : 'WYNIK: weryfikacja nie powiodła się. Kopie pozostają prywatne.',
+            describeVariant('display'),
+            describeVariant('thumbnail'),
+            'Oryginał nie został udostępniony.'
+          ].join(String.fromCharCode(10)+String.fromCharCode(10));
+        }catch(error){
+          variantResult.textContent='Nie udało się wykonać weryfikacji kopii: '+(error.message||'błąd połączenia.');
+        }finally{
+          verifyButton.disabled=false;
+        }
+      });
+      actions.appendChild(verifyButton);
+    }else{
+      variantResult.textContent='Brak obu przetworzonych kopii WebP. Weryfikacja będzie możliwa po ich utworzeniu.';
+      variantResult.hidden=false;
+    }
+
     card.appendChild(actions);
     card.appendChild(sourceResult);
+    card.appendChild(variantResult);
     gallery.appendChild(card);
 
     if(photo.thumbnail_ready){

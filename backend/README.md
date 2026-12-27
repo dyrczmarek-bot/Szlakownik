@@ -52,11 +52,13 @@ Health check: `GET /health`. Private operator diagnostics: open `/operator-check
 
 All `/v1` routes require `Authorization: Bearer <PHOTO_GALLERY_OPERATOR_TOKEN>`, except the one-time upload URL returned by an authenticated upload-intent request. Upload URLs are random, single-use, expire after 10 minutes and accept only JPEG, PNG or WebP up to 50 MB. Uploaded originals remain in the private bucket.
 
-## Private draft gallery (v0.86)
+## Private draft gallery (v0.87)
 
 Open `/operator-gallery` on the Render service and enter the operator token. The page lists up to 100 ordinary and panorama draft records owned by the configured operator. It does not show exact GPS coordinates, source files, storage keys, or publish controls.
 
 For ordinary drafts with processed derivatives, thumbnails load through authenticated `GET /v1/photos/{photoId}/private-preview/thumbnail` requests. The operator can request the display-size WebP through the authenticated display endpoint. Images are delivered with `Cache-Control: private, no-store` and held in Blob URLs only for the current page session. The page clears the token and revokes Blob URLs when disconnected or when the page is left.
+
+For each ordinary draft with both derivatives ready, the gallery also offers **Verify WebP copies**. This calls the existing authenticated `GET /v1/photos/{photoId}/private-preview` verification endpoint. The server independently downloads and validates both display and thumbnail variants against their stored records: WebP format, dimensions, byte size, SHA-256, and absence of EXIF, IPTC, XMP and ICC metadata. The page reports each check without exposing the source file, GPS values, or storage keys. Drafts missing either variant are explicitly marked as not yet verifiable.
 
 The authenticated `GET /v1/operator/drafts` endpoint returns only the operator's draft metadata and readiness flags; it never returns coordinates or object paths.
 
