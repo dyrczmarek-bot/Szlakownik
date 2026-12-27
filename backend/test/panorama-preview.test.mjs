@@ -32,7 +32,7 @@ test('preview page loads its same-origin module and explains test-only local sto
   const literal = server.slice(contentStart, end);
   const html = JSON.parse(literal);
   assert.match(html, /src="\/panorama-preview\.mjs"/);
-  assert.match(html, /Token operatora/);
+  assert.match(html, /natywnym oknie logowania przeglądarki/);
   assert.match(html, /nie są przesyłane do serwera ani Supabase/);
   assert.match(html, /nie są zdjęciami z trasy/);
   assert.match(html, /noindex,nofollow,noarchive/);
