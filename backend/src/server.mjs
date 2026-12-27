@@ -6,6 +6,7 @@ import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs'
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
 import { normalizePhotoCaption } from './photo-caption.mjs';
+import { normalizePhotoReport, normalizePhotoReportStatus, canTransitionPhotoReportStatus } from './photo-report.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
@@ -609,6 +610,251 @@ button:disabled{opacity:.5;cursor:default}
 </body>
 </html>`;
 
+const OPERATOR_MODERATION_HTML = `<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Szlakownik — test zgłoszeń i moderacji</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:820px;margin:20px auto;padding:0 14px;line-height:1.45}
+main{border:1px solid #8886;border-radius:16px;padding:18px}
+h1{font-size:1.4rem;margin:0 0 8px}
+h2{font-size:1.12rem;margin:22px 0 8px}
+p{opacity:.86}
+label{display:block;font-weight:650;margin:12px 0 6px}
+input,select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #8888;border-radius:9px;font:inherit}
+button{border:0;border-radius:9px;padding:11px 14px;margin:8px 8px 0 0;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#14513f;color:#fff}
+.card{border:1px solid #8886;border-radius:12px;padding:13px;margin:12px 0}
+.meta{font-size:.92rem;opacity:.82;white-space:pre-wrap;overflow-wrap:anywhere}
+#status{padding:12px;border-radius:9px;background:#8882;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0}
+.warning{border-left:4px solid #b7791f;padding:10px 12px;background:#b7791f18;border-radius:6px}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.actions button{margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Test zgłoszeń i moderacji zdjęć</h1>
+<p class="warning">Prywatny test jednoosobowy. Zgłoszenie jest tworzone przez konto operatora na potrzeby sprawdzenia kolejki. To nie jest jeszcze zgłoszenie od innego turysty ani publiczna moderacja. Publikacja zdjęć pozostaje wyłączona.</p>
+<form id="connect-form">
+<label for="token">Token operatora</label>
+<input id="token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required>
+<div class="actions">
+<button class="primary" type="submit">Połącz i pobierz zgłoszenia</button>
+<button id="disconnect" type="button">Odłącz</button>
+</div>
+</form>
+<div id="status" role="status" aria-live="polite">Podaj token operatora. Token będzie używany wyłącznie w pamięci tej karty.</div>
+<section id="test-create" hidden>
+<h2>Utwórz zgłoszenie testowe</h2>
+<p>Wybierz jeden z własnych prywatnych szkiców. W teście nie zmieniamy publikacji ani plików zdjęcia.</p>
+<form id="report-form">
+<label for="photo">Prywatny szkic</label>
+<select id="photo" required></select>
+<label for="reason">Powód zgłoszenia</label>
+<select id="reason" required>
+<option value="inappropriate">Niewłaściwa treść</option>
+<option value="incorrect_location">Nieprawidłowa lokalizacja</option>
+<option value="privacy">Prywatność</option>
+<option value="copyright">Prawa autorskie</option>
+<option value="spam">Spam</option>
+<option value="other">Inny powód</option>
+</select>
+<label for="details">Dodatkowe informacje (opcjonalnie, maks. 1000 znaków)</label>
+<input id="details" maxlength="1000" autocomplete="off">
+<button class="primary" id="create-report" type="submit">Utwórz zgłoszenie testowe</button>
+</form>
+</section>
+<section id="queue" hidden>
+<h2>Kolejka zgłoszeń</h2>
+<div id="reports"></div>
+</section>
+</main>
+<script>
+(function(){
+  var tokenInput=document.getElementById('token');
+  var connectForm=document.getElementById('connect-form');
+  var disconnectButton=document.getElementById('disconnect');
+  var reportForm=document.getElementById('report-form');
+  var photoSelect=document.getElementById('photo');
+  var reasonSelect=document.getElementById('reason');
+  var detailsInput=document.getElementById('details');
+  var status=document.getElementById('status');
+  var createSection=document.getElementById('test-create');
+  var queueSection=document.getElementById('queue');
+  var reportsNode=document.getElementById('reports');
+  var createButton=document.getElementById('create-report');
+  var accessToken='';
+
+  function textNode(tag,value,className){
+    var node=document.createElement(tag);
+    node.textContent=String(value==null?'':value);
+    if(className)node.className=className;
+    return node;
+  }
+  function showMessage(message){status.textContent=message;}
+  async function api(path,method,body){
+    var headers={Accept:'application/json','Authorization':'Bearer '+accessToken};
+    var options={method:method||'GET',headers:headers,cache:'no-store',credentials:'same-origin'};
+    if(body!==undefined){
+      headers['Content-Type']='application/json';
+      options.body=JSON.stringify(body);
+    }
+    var response=await fetch('/v1/'+path,options);
+    var payload=null;
+    try{payload=await response.json();}catch(_error){}
+    if(!response.ok)throw new Error(payload&&payload.error?payload.error:'Błąd serwera HTTP '+response.status+'.');
+    return payload;
+  }
+  function makeAction(label,nextStatus){
+    var button=textNode('button',label);
+    button.type='button';
+    button.addEventListener('click',async function(){
+      button.disabled=true;
+      try{
+        await api('operator/reports/'+encodeURIComponent(this.dataset.reportId),'PATCH',{report_status:nextStatus});
+        showMessage('Status zgłoszenia został zmieniony.');
+        await refresh();
+      }catch(error){showMessage(error.message);}
+      finally{button.disabled=false;}
+    });
+    return button;
+  }
+  function renderReports(items){
+    reportsNode.replaceChildren();
+    if(!items.length){
+      reportsNode.appendChild(textNode('p','Brak zgłoszeń w kolejce. Utwórz zgłoszenie testowe powyżej.'));
+      return;
+    }
+    items.forEach(function(item){
+      var card=document.createElement('article');
+      card.className='card';
+      var photo=item.photo||{};
+      card.appendChild(textNode('h3',photo.caption||'Zdjęcie bez opisu'));
+      var reasonLabels={
+        inappropriate:'Niewłaściwa treść',
+        incorrect_location:'Nieprawidłowa lokalizacja',
+        privacy:'Prywatność',
+        copyright:'Prawa autorskie',
+        spam:'Spam',
+        other:'Inny powód'
+      };
+      var lines=[
+        'Powód: '+(reasonLabels[item.reason]||item.reason),
+        'Status: '+item.report_status,
+        'Typ zdjęcia: '+(photo.photo_type||'—'),
+        'Status zdjęcia: '+(photo.publication_status||'brak'),
+        'ID zgłoszenia: '+item.id,
+        'Data: '+(item.created_at?new Date(item.created_at).toLocaleString():'—'),
+        item.details?'Informacje: '+item.details:''
+      ].filter(Boolean);
+      card.appendChild(textNode('p',lines.join('\\n'),'meta'));
+      var actions=document.createElement('div');
+      actions.className='actions';
+      if(item.report_status==='open'){
+        var review=makeAction('Przyjmij do rozpatrzenia','reviewing');
+        review.dataset.reportId=item.id;
+        actions.appendChild(review);
+      }
+      if(item.report_status==='open'||item.report_status==='reviewing'){
+        var dismiss=makeAction('Odrzuć zgłoszenie','dismissed');
+        dismiss.dataset.reportId=item.id;
+        actions.appendChild(dismiss);
+        if(photo.publication_status==='published'||photo.publication_status==='hidden'){
+          var hide=makeAction('Ukryj zdjęcie','actioned');
+          hide.dataset.reportId=item.id;
+          actions.appendChild(hide);
+        }else{
+          card.appendChild(textNode('p','Ukrycie nie jest dostępne: to zdjęcie pozostaje prywatnym szkicem.','meta'));
+        }
+      }
+      card.appendChild(actions);
+      reportsNode.appendChild(card);
+    });
+  }
+  async function refresh(){
+    var results=await Promise.all([api('operator/drafts'),api('operator/reports')]);
+    var drafts=results[0].items||[];
+    var current=photoSelect.value;
+    photoSelect.replaceChildren();
+    if(!drafts.length){
+      var empty=document.createElement('option');
+      empty.value='';
+      empty.textContent='Brak prywatnych szkiców';
+      photoSelect.appendChild(empty);
+    }else{
+      drafts.forEach(function(photo){
+        var option=document.createElement('option');
+        option.value=photo.id;
+        option.textContent=(photo.caption||'Zdjęcie bez opisu')+' · '+photo.id.slice(0,8);
+        photoSelect.appendChild(option);
+      });
+      if(drafts.some(function(photo){return photo.id===current;}))photoSelect.value=current;
+    }
+    createButton.disabled=!drafts.length;
+    renderReports(results[1].items||[]);
+    createSection.hidden=false;
+    queueSection.hidden=false;
+    showMessage('Połączono. Szkice: '+drafts.length+'. Zgłoszenia: '+((results[1].items||[]).length)+'. Tryb wyłącznie testowy.');
+  }
+  connectForm.addEventListener('submit',async function(event){
+    event.preventDefault();
+    var candidate=tokenInput.value.trim();
+    tokenInput.value='';
+    if(candidate.length<32){showMessage('Token jest pusty albo za krótki.');return;}
+    accessToken=candidate;
+    try{
+      var check=await api('operator/status');
+      if(!check.ok||!check.checks||!check.checks.photo_reports_table){
+        throw new Error('Backend nie potwierdził tabeli photo_reports. Nie wykonuj migracji SQL automatycznie; najpierw sprawdź stan bazy.');
+      }
+      await refresh();
+    }catch(error){
+      accessToken='';
+      createSection.hidden=true;
+      queueSection.hidden=true;
+      showMessage(error.message);
+    }
+  });
+  reportForm.addEventListener('submit',async function(event){
+    event.preventDefault();
+    if(!accessToken||!photoSelect.value)return;
+    createButton.disabled=true;
+    try{
+      await api('photos/'+encodeURIComponent(photoSelect.value)+'/reports','POST',{
+        reason:reasonSelect.value,
+        details:detailsInput.value
+      });
+      detailsInput.value='';
+      showMessage('Utworzono zgłoszenie testowe. Odświeżam kolejkę.');
+      await refresh();
+    }catch(error){showMessage(error.message);}
+    finally{createButton.disabled=false;}
+  });
+  disconnectButton.addEventListener('click',function(){
+    accessToken='';
+    tokenInput.value='';
+    createSection.hidden=true;
+    queueSection.hidden=true;
+    reportsNode.replaceChildren();
+    photoSelect.replaceChildren();
+    showMessage('Odłączono. Token usunięto z pamięci strony.');
+  });
+  window.addEventListener('pagehide',function(){
+    accessToken='';
+    tokenInput.value='';
+  });
+})();
+</script>
+</body>
+</html>`;
+
 async function inspectStoredVariant(asset, photoId, expectedRole) {
   const validKey = typeof asset.storage_key === 'string' &&
     asset.storage_key.startsWith(expectedRole + '/' + photoId + '/');
@@ -935,6 +1181,9 @@ async function handle(req, res) {
   if (req.method === 'GET' && path === '/operator-gallery') {
     return html(res, 200, OPERATOR_GALLERY_HTML);
   }
+  if (req.method === 'GET' && path === '/operator-moderation') {
+    return html(res, 200, OPERATOR_MODERATION_HTML);
+  }
   if (!path.startsWith('/v1/')) return json(res, 404, { error: 'Not found.' });
 
   // One private operator only. The unguessable one-time upload URL is the sole
@@ -944,11 +1193,12 @@ async function handle(req, res) {
   }
 
   if (req.method === 'GET' && path === '/v1/operator/status') {
-    const [ownerResult, photosResult, assetsResult, intentsResult, nearbyResult, bucketsResult] = await Promise.all([
+    const [ownerResult, photosResult, assetsResult, intentsResult, reportsResult, nearbyResult, bucketsResult] = await Promise.all([
       db.from('app_users').select('id,account_status').eq('id', PHOTO_GALLERY_OWNER_ID).maybeSingle(),
       db.from('photos').select('id', { count: 'exact', head: true }).limit(0),
       db.from('photo_assets').select('id', { count: 'exact', head: true }).limit(0),
       db.from('photo_upload_intents').select('id', { count: 'exact', head: true }).limit(0),
+      db.from('photo_reports').select('id', { count: 'exact', head: true }).limit(0),
       db.rpc('photos_nearby', { p_latitude: 0, p_longitude: 0, p_radius_m: 100 }),
       supabase.storage.listBuckets()
     ]);
@@ -961,6 +1211,7 @@ async function handle(req, res) {
       photos_table: !photosResult.error,
       photo_assets_table: !assetsResult.error,
       upload_intents_table: !intentsResult.error,
+      photo_reports_table: !reportsResult.error,
       nearby_function: !nearbyResult.error,
       private_storage_bucket: Boolean(!bucketsResult.error && bucket && bucket.public === false)
     };
@@ -968,7 +1219,7 @@ async function handle(req, res) {
     if (!ok) {
       for (const [name, result] of Object.entries({
         operator: ownerResult, photos: photosResult, assets: assetsResult,
-        upload_intents: intentsResult, nearby: nearbyResult, buckets: bucketsResult
+        upload_intents: intentsResult, reports: reportsResult, nearby: nearbyResult, buckets: bucketsResult
       })) {
         if (result?.error) console.error('[operator-status]', name, result.error);
       }
@@ -1023,6 +1274,141 @@ async function handle(req, res) {
       }),
       limit: 100
     });
+  }
+
+  const photoReportMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/reports$/i);
+  if (req.method === 'POST' && photoReportMatch) {
+    const photoId = photoReportMatch[1];
+    let reportInput;
+    try {
+      reportInput = normalizePhotoReport(await readJson(req));
+    } catch (error) {
+      return json(res, 400, { error: error.message || 'Invalid photo report.' });
+    }
+
+    const { data: photo, error: photoError } = await db.from('photos')
+      .select('id,owner_user_id,publication_status')
+      .eq('id', photoId)
+      .maybeSingle();
+    if (photoError) throw photoError;
+    if (!photo || photo.owner_user_id !== PHOTO_GALLERY_OWNER_ID || photo.publication_status === 'deleted') {
+      return json(res, 404, { error: 'Photo not found in the private operator gallery.' });
+    }
+
+    const { data: duplicate, error: duplicateError } = await db.from('photo_reports')
+      .select('id')
+      .eq('photo_id', photoId)
+      .eq('reporter_user_id', PHOTO_GALLERY_OWNER_ID)
+      .in('report_status', ['open', 'reviewing'])
+      .limit(1)
+      .maybeSingle();
+    if (duplicateError) throw duplicateError;
+    if (duplicate) return json(res, 409, { error: 'An open report already exists for this photo in the private test.' });
+
+    const { data: report, error: insertError } = await db.from('photo_reports')
+      .insert({
+        photo_id: photoId,
+        reporter_user_id: PHOTO_GALLERY_OWNER_ID,
+        reason: reportInput.reason,
+        details: reportInput.details
+      })
+      .select('id,photo_id,reason,details,report_status,created_at')
+      .single();
+    if (insertError) throw insertError;
+
+    return json(res, 201, { ...report, test_scope: 'single_operator_private_test' });
+  }
+
+  if (req.method === 'GET' && path === '/v1/operator/reports') {
+    const { data: reports, error: reportsError } = await db.from('photo_reports')
+      .select('id,photo_id,reason,details,report_status,created_at,reviewed_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (reportsError) throw reportsError;
+
+    const photoIds = [...new Set((reports || []).map(report => report.photo_id))];
+    let photos = [];
+    if (photoIds.length) {
+      const { data, error } = await db.from('photos')
+        .select('id,photo_type,publication_status,caption,created_at')
+        .in('id', photoIds);
+      if (error) throw error;
+      photos = data || [];
+    }
+    const photosById = new Map(photos.map(photo => [photo.id, photo]));
+    return json(res, 200, {
+      items: (reports || []).map(report => ({
+        ...report,
+        photo: photosById.get(report.photo_id) || null
+      })),
+      limit: 100,
+      test_scope: 'single_operator_private_test'
+    });
+  }
+
+  const reportReviewMatch = path.match(/^\/v1\/operator\/reports\/([0-9a-f-]{36})$/i);
+  if (req.method === 'PATCH' && reportReviewMatch) {
+    const reportId = reportReviewMatch[1];
+    let nextStatus;
+    try {
+      nextStatus = normalizePhotoReportStatus((await readJson(req)).report_status);
+    } catch (error) {
+      return json(res, 400, { error: error.message || 'Invalid report status.' });
+    }
+
+    const { data: report, error: reportError } = await db.from('photo_reports')
+      .select('id,photo_id,report_status')
+      .eq('id', reportId)
+      .maybeSingle();
+    if (reportError) throw reportError;
+    if (!report) return json(res, 404, { error: 'Report not found.' });
+    if (!canTransitionPhotoReportStatus(report.report_status, nextStatus)) {
+      return json(res, 409, { error: 'This report has already been resolved or the requested status transition is not allowed.' });
+    }
+
+    if (nextStatus === 'actioned') {
+      const { data: photo, error: photoError } = await db.from('photos')
+        .select('id,publication_status')
+        .eq('id', report.photo_id)
+        .maybeSingle();
+      if (photoError) throw photoError;
+      if (!photo) return json(res, 409, { error: 'The reported photo no longer exists.' });
+      if (photo.publication_status === 'published') {
+        const { data: hiddenPhoto, error: hideError } = await db.from('photos')
+          .update({ publication_status: 'hidden', updated_at: new Date().toISOString() })
+          .eq('id', photo.id)
+          .eq('publication_status', 'published')
+          .select('id')
+          .maybeSingle();
+        if (hideError) throw hideError;
+        if (!hiddenPhoto) {
+          const { data: latestPhoto, error: latestError } = await db.from('photos')
+            .select('publication_status')
+            .eq('id', photo.id)
+            .maybeSingle();
+          if (latestError) throw latestError;
+          if (!latestPhoto || latestPhoto.publication_status !== 'hidden') {
+            return json(res, 409, { error: 'The photo changed while moderation was in progress. Refresh the queue before retrying.' });
+          }
+        }
+      } else if (photo.publication_status !== 'hidden') {
+        return json(res, 409, { error: 'Only a published photo can be hidden. Private drafts remain unchanged; publication is disabled in this test stage.' });
+      }
+    }
+
+    const resolution = nextStatus === 'reviewing' ? {} : {
+      reviewed_by_user_id: PHOTO_GALLERY_OWNER_ID,
+      reviewed_at: new Date().toISOString()
+    };
+    const { data: updatedReport, error: updateError } = await db.from('photo_reports')
+      .update({ report_status: nextStatus, ...resolution })
+      .eq('id', reportId)
+      .eq('report_status', report.report_status)
+      .select('id,photo_id,reason,report_status,reviewed_at')
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updatedReport) return json(res, 409, { error: 'The report changed while moderation was in progress. Refresh the queue and try again.' });
+    return json(res, 200, { ...updatedReport, test_scope: 'single_operator_private_test' });
   }
 
   const captionMatch = path.match(/^\/v1\/photos\/([0-9a-f-]{36})\/caption$/i);
