@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Szlakownik — wersja 0.84</title>
+<title>Szlakownik — wersja 0.85</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--green:#123b2d;--green2:#1d523d;--gold:#d8b45b;--paper:#f5f4ee;--ink:#1d2923;--line:#e4e8e1;--muted:#66736b}
@@ -473,6 +473,8 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 .trail-photo-server-meta{display:grid;gap:4px;color:#58665c;font-size:11px;line-height:1.4}
 .trail-photo-server-actions{display:flex;flex-wrap:wrap;gap:8px}
 .trail-photo-server-actions button{padding:8px 11px;font-size:12px}
+.trail-photo-server-delete{border:1px solid #d5aaa2!important;background:#fff7f5!important;color:#8b2f24!important}
+.trail-photo-server-delete-note{margin:0;color:#58665c;font-size:11px;line-height:1.4}
 .trail-photo-server-preview{margin:0;padding:8px;border-radius:10px;background:#eef2ec}
 .trail-photo-server-preview img{display:block;width:100%;height:auto;max-height:52vh;object-fit:contain;border-radius:8px;background:#fff}
 .trail-photo-server-preview[hidden]{display:none!important}
@@ -769,7 +771,7 @@ body.navigation-fullscreen #mapPanel>#navigationRecenter[hidden]{display:none!im
 <input id="trailPhotoCameraInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="trailPhotoGalleryInput" type="file" accept="image/*" hidden>
 
-<footer>Szlakownik 0.84 • prywatna galeria zdjęć</footer>
+<footer>Szlakownik 0.85 • zarządzanie prywatnymi szkicami</footer>
 <script>
 (function(){
   var diagnosticState = window.__szlakownikDiagnostic = {lastError:"",clicks:0};
@@ -3171,6 +3173,45 @@ async function renderTrailPhotoServerDrafts(){
     note.className='trail-photo-server-preview-note';
     note.textContent='Podgląd panoramy 360° będzie dostępny po wdrożeniu jej osobnego procesu.';
     actions.append(note);
+   }
+   if(photo.publication_status==='draft'){
+    const deleteButton=document.createElement('button');
+    deleteButton.type='button';
+    deleteButton.className='trail-photo-server-delete';
+    deleteButton.textContent='Usuń prywatny szkic z serwera';
+    deleteButton.addEventListener('click',async()=>{
+     if(!photoGalleryClient||!photoGalleryOperatorToken){
+      deleteButton.disabled=true;
+      return;
+     }
+     const confirmed=window.confirm('Usunąć to prywatne zdjęcie z serwera? Usunięte zostaną oryginał, kopie WebP i rekord szkicu. Ewentualna lokalna kopia zapisana na telefonie pozostanie bez zmian. Tej operacji nie można cofnąć.');
+     if(!confirmed)return;
+     const activeClient=photoGalleryClient;
+     deleteButton.disabled=true;
+     deleteButton.textContent='Usuwanie prywatnego szkicu…';
+     try{
+      const response=await activeClient.deleteOwnPhoto(photo.id);
+      if(!photoGalleryClient||photoGalleryClient!==activeClient||!photoGalleryOperatorToken)return;
+      if(!response||response.deleted!==true)throw new Error('Serwer nie potwierdził usunięcia szkicu.');
+      clearTrailPhotoServerPreviewUrls();
+      await renderTrailPhotoServerDrafts();
+      const notice=document.createElement('p');
+      notice.className='trail-photo-server-preview-note';
+      notice.textContent='Prywatny szkic usunięto z serwera. Lokalna kopia na telefonie — jeśli została zapisana — nie została zmieniona.';
+      list.prepend(notice);
+     }catch(error){
+      deleteButton.disabled=false;
+      deleteButton.textContent='Spróbuj ponownie — usuń szkic';
+      const failure=document.createElement('p');
+      failure.className='trail-photo-server-delete-note';
+      failure.textContent=error&&error.message?error.message:'Nie udało się usunąć prywatnego szkicu.';
+      actions.append(failure);
+     }
+    });
+    const deleteNote=document.createElement('p');
+    deleteNote.className='trail-photo-server-delete-note';
+    deleteNote.textContent='Usunięcie z serwera nie kasuje osobnej kopii zapisanej na tym telefonie.';
+    actions.append(deleteButton,deleteNote);
    }
    card.append(title,meta,actions);
    list.append(card);
