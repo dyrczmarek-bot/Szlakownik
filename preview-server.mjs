@@ -99,7 +99,7 @@ export function createPreviewServer(options = {}) {
     if (!hasValidCredentials(req.headers.authorization, username, password)) {
       return send(res, 401, 'Private Szlakownik preview. Sign in to continue.', {
         ...headers,
-        'WWW-Authenticate': 'Basic realm="Szlakownik - prywatny test panoramy", charset="UTF-8"
+        'WWW-Authenticate': 'Basic realm="Szlakownik - prywatny test panoramy", charset="UTF-8"'
       });
     }
 
