@@ -3084,7 +3084,7 @@ function createTrailPhotoServerPreviewControl(photo,role,container){
   state.loading=true;
   try{
    const blob=await photoGalleryClient.getPrivatePreviewBlob(photo.id,role);
-   if(!photoGalleryClient||!photoGalleryOperatorToken)return;
+   if(!photoGalleryClient||!photoGalleryOperatorToken||!$('trailPhotoDialog').open||$('trailPhotoStepServerDrafts').hidden)return;
    if(blob.type&&blob.type.toLowerCase()!=='image/webp')throw new Error('Serwer nie zwrócił bezpiecznej kopii WebP.');
    state.url=URL.createObjectURL(blob);
    photoGalleryServerPreviewUrls.add(state.url);
@@ -3124,7 +3124,7 @@ async function renderTrailPhotoServerDrafts(){
  list.textContent='Wczytywanie prywatnych szkiców…';
  try{
   const result=await photoGalleryClient.listPrivateDrafts();
-  if(!photoGalleryClient||!photoGalleryOperatorToken)return;
+  if(!photoGalleryClient||!photoGalleryOperatorToken||!$('trailPhotoDialog').open||$('trailPhotoStepServerDrafts').hidden)return;
   const items=Array.isArray(result&&result.items)?result.items:[];
   $('trailPhotoShowServerDrafts').textContent='Moje szkice na serwerze ('+items.length+')';
   list.replaceChildren();
