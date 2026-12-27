@@ -28,15 +28,10 @@ PLAN.push({
 });
 
 const $ = id => document.getElementById(id);
-const accessForm = $('accessForm');
-const accessPanel = $('accessPanel');
-const accessStatus = $('accessStatus');
-const tokenInput = $('operatorToken');
-const unlockButton = $('unlockButton');
+const sessionStatus = $('sessionStatus');
 const sessionPanel = $('sessionPanel');
 const sessionList = $('sessionList');
 const newSessionButton = $('newSessionButton');
-const lockButton = $('lockButton');
 const capturePanel = $('capturePanel');
 const captureProgress = $('captureProgress');
 const captureRing = $('captureRing');
@@ -366,7 +361,7 @@ async function showSessions() {
           await deleteSession(item.id);
           await showSessions();
         } catch (error) {
-          setStatus(accessStatus, error?.message || 'Nie udało się usunąć serii.', 'error');
+          setStatus(sessionStatus, error?.message || 'Nie udało się usunąć serii.', 'error');
         }
       });
       actions.append(open, remove);
@@ -385,7 +380,7 @@ async function openSession(sessionId) {
   const sessions = await listSessions();
   currentSession = sessions.find(item => item.id === sessionId) || null;
   if (!currentSession) {
-    setStatus(accessStatus, 'Nie znaleziono lokalnej serii testowej.', 'error');
+    setStatus(sessionStatus, 'Nie znaleziono lokalnej serii testowej.', 'error');
     return;
   }
   const frames = await listFrames(sessionId);
@@ -494,39 +489,6 @@ async function captureFrame() {
   }
 }
 
-async function unlockTest(event) {
-  event.preventDefault();
-  let token = tokenInput.value.trim();
-  tokenInput.value = '';
-  if (!token) {
-    setStatus(accessStatus, 'Wpisz token operatora.', 'error');
-    return;
-  }
-  unlockButton.disabled = true;
-  setStatus(accessStatus, 'Sprawdzam dostęp do prywatnej galerii…');
-  try {
-    const response = await fetch('/v1/operator/drafts', {
-      method: 'GET',
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-      cache: 'no-store',
-      credentials: 'same-origin'
-    });
-    if (response.status === 401) throw new Error('Token operatora jest nieprawidłowy.');
-    if (!response.ok) throw new Error('Nie udało się potwierdzić dostępu do prywatnej galerii (HTTP ' + response.status + ').');
-    const data = await response.json();
-    if (!data || !Array.isArray(data.items)) throw new Error('Serwer nie zwrócił prawidłowej odpowiedzi galerii.');
-    accessPanel.hidden = true;
-    sessionPanel.hidden = false;
-    await showSessions();
-  } catch (error) {
-    setStatus(accessStatus, error?.message || 'Nie udało się sprawdzić tokenu.', 'error');
-  } finally {
-    token = '';
-    unlockButton.disabled = false;
-  }
-}
-
-accessForm.addEventListener('submit', unlockTest);
 newSessionButton.addEventListener('click', async () => {
   try {
     currentSession = await createSession();
@@ -536,17 +498,8 @@ newSessionButton.addEventListener('click', async () => {
     showCaptureStep(currentIndex);
     setStatus(captureStatus, 'Nowa seria testowa. Każda klatka zapisuje się lokalnie i nie jest wysyłana na serwer.');
   } catch (error) {
-    setStatus(accessStatus, error?.message || 'Nie udało się rozpocząć serii.', 'error');
+    setStatus(sessionStatus, error?.message || 'Nie udało się rozpocząć serii.', 'error');
   }
-});
-lockButton.addEventListener('click', () => {
-  stopCamera();
-  clearPreviewUrls();
-  currentSession = null;
-  sessionPanel.hidden = true;
-  accessPanel.hidden = false;
-  tokenInput.value = '';
-  setStatus(accessStatus, 'Test zablokowany. Token nie jest przechowywany.');
 });
 startCameraButton.addEventListener('click', startCamera);
 captureButton.addEventListener('click', captureFrame);
@@ -595,4 +548,8 @@ document.addEventListener('visibilitychange', () => {
     stopCamera();
     setStatus(captureStatus, 'Aparat zatrzymany, ponieważ karta przestała być aktywna. Możesz uruchomić go ponownie.');
   }
+});
+
+showSessions().catch(error => {
+  setStatus(sessionStatus, error?.message || 'Nie udało się wczytać lokalnych serii.', 'error');
 });

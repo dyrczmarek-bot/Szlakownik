@@ -6,10 +6,14 @@ import vm from 'node:vm';
 const serverUrl = new URL('../src/server.mjs', import.meta.url);
 const moduleUrl = new URL('../public/panorama-preview.mjs', import.meta.url);
 
-test('private camera preview HTML is registered on a separate read-only route', async () => {
+test('camera preview routes require server-side HTTP Basic authentication', async () => {
   const server = await readFile(serverUrl, 'utf8');
   assert.match(server, /req\.method === 'GET' && path === '\/panorama-preview'/);
   assert.match(server, /req\.method === 'GET' && path === '\/panorama-preview\.mjs'/);
+  assert.match(server, /authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /www-authenticate': 'Basic realm=/);
+  assert.match(server, /szlakownik-preview:' \+ PHOTO_GALLERY_OPERATOR_TOKEN/);
+  assert.match(server, /timingSafeEqual\(actualBytes, expectedBytes\)/);
   assert.match(server, /script-src 'self' 'unsafe-inline'/);
   assert.match(server, /camera=\(self\), microphone=\(\), geolocation=\(\)/);
   assert.match(server, /x-robots-tag': 'noindex, nofollow, noarchive'/);
@@ -52,13 +56,10 @@ test('camera preview module is valid and keeps test frames separate from the pho
   assert.doesNotMatch(source, /navigator\.geolocation/);
 });
 
-test('operator token is checked through a read-only endpoint and immediately discarded', async () => {
+test('camera preview module does not carry an operator token or call the API', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /fetch\('\/v1\/operator\/drafts'/);
-  assert.match(source, /Authorization: 'Bearer ' \+ token/);
-  assert.match(source, /tokenInput\.value = ''/);
-  assert.match(source, /cache: 'no-store'/);
-  assert.doesNotMatch(source, /indexedDB[^\n]*token/i);
+  assert.doesNotMatch(source, /fetch\s*\(/);
+  assert.doesNotMatch(source, /Authorization|operatorToken|localStorage|sessionStorage/);
 });
 
 test('frame count is updated in the same local transaction as each saved frame', async () => {
