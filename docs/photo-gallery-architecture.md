@@ -56,9 +56,11 @@ Klient w services/photo-gallery-client.mjs jest cienkim, niezależnym od dostawc
 - POST /photos/{id}/quality-review — decyzja autora o jakości panoramy i wskazanie ujęć do zachowania lub ponowienia.
 - POST /photos/{id}/publish — publikacja po spełnieniu warunków.
 - DELETE /photos/{id} — usunięcie własnego zdjęcia.
-- POST /photos/{id}/reports — zgłoszenie fotografii.
+- POST /photos/{id}/reports — zgłoszenie fotografii (w obecnym teście wyłącznie przez operatora).
+- GET /operator/reports — prywatna kolejka zgłoszeń moderatora.
+- PATCH /operator/reports/{id} — zmiana stanu zgłoszenia; decyzja actioned ukrywa wyłącznie zdjęcie już opublikowane.
 
-To kontrakt projektowy, a nie działający serwer. Odpowiedzi i walidacja po stronie serwera muszą zostać zaimplementowane przed podłączeniem klienta.
+Klient zawiera metodę reportPhoto, a backend v0.92 implementuje prywatną symulację zgłoszeń i kolejkę moderatora dla jednego operatora. Nie jest to jeszcze wieloużytkownikowe zgłaszanie: reporter_user_id pochodzi z PHOTO_GALLERY_OWNER_ID, a wszystkie trasy API wymagają tokenu operatora. Publikacja nadal zwraca HTTP 409. Przed podłączeniem publicznego przycisku zgłoszenia potrzebne są SZ-074: logowanie, autoryzacja właściciela/reporta, ograniczenia antyspamowe i role moderatora.
 
 ## Bezpieczeństwo i prywatność
 
