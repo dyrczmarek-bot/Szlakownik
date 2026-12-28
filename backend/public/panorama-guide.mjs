@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const video = $('cameraVideo');
 const stage = $('cameraStage');
 const marker = $('targetMarker');
+const targetLabel = $('targetLabel');
 const startButton = $('startButton');
 const calibrateButton = $('calibrateButton');
 const nextTargetButton = $('nextTargetButton');
@@ -53,6 +54,8 @@ function stopTest(message = 'Test zatrzymany. Aparat i czujniki zostały wyłąc
   video.pause();
   video.srcObject = null;
   stage.hidden = true;
+  marker.hidden = true;
+  targetLabel.hidden = true;
   latestOrientation = null;
   orientationSource = null;
   referenceOrientation = null;
@@ -125,6 +128,7 @@ function renderTarget() {
   }
 
   marker.hidden = !projection.inFront;
+  targetLabel.hidden = !projection.inFront;
   if (!projection.inFront) {
     errorMetric.textContent = projection.angularErrorDeg.toFixed(1) + '°';
     sourceMetric.textContent = orientationSource || '—';
@@ -236,6 +240,8 @@ function calibrate() {
     return;
   }
   referenceOrientation = { ...latestOrientation };
+  marker.hidden = false;
+  targetLabel.hidden = false;
   targetYawOffset = 18;
   targetWorldVector = createTargetWorldVector(referenceOrientation, targetYawOffset, 0);
   alignedSince = null;
