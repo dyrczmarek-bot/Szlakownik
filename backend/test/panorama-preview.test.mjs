@@ -95,6 +95,8 @@ test('guided target page and its modules are operator-protected and same-origin'
   assert.match(html, /nie wykonuje zdjęć, nie zapisuje ich/i);
   assert.match(html, /Ustaw kierunek początkowy/);
   assert.match(html, /Następny punkt \+30°/);
+  assert.match(html, /12 ujęć co 30°/);
+  assert.match(html, /Następny poziomy rząd \+10°/);
 });
 
 test('guided target browser module starts camera and sensors but does not capture or upload photos', async () => {
@@ -104,7 +106,12 @@ test('guided target browser module starts camera and sensors but does not captur
   assert.match(source, /deviceorientation/);
   assert.match(source, /createTargetWorldVector/);
   assert.match(source, /projectTargetToViewport/);
-  assert.match(source, /Cel osiągnięty/);
+  assert.match(source, /ustabilizowany/);
+  assert.match(source, /POINTS_PER_ROW = 12/);
+  assert.match(source, /targetYawOffset = targetIndex \* 30/);
+  assert.match(source, /rowElevationDeg \+= 10/);
+  assert.match(source, /Nie zmieniaj wysokości ani pochylenia rzędu/);
+  assert.match(source, /requestPermission\.call\(window\.DeviceOrientationEvent, true\)/);
   assert.doesNotMatch(source, /canvas|toBlob|captureVideoFrameAsJpeg|saveLocalPanoramaFrame|uploadAsset|completeUpload|fetch\s*\(/i);
   const withoutImport = source.replace(/^import[\s\S]*?;\s*/, '');
   assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-guide.mjs' }));
