@@ -69,18 +69,41 @@ function multiplyMatrixVector(matrix, vector) {
   return matrix.map(row => row.reduce((sum, value, index) => sum + value * vector[index], 0));
 }
 
-export function createTargetWorldVector(referenceOrientation, yawOffsetDeg = 18, pitchOffsetDeg = 0) {
-  if (!Number.isFinite(yawOffsetDeg) || !Number.isFinite(pitchOffsetDeg)) {
-    throw new TypeError('Kąt celu musi być liczbą.');
+// Absolute DeviceOrientation readings use the Earth's ENU frame:
+// X = east, Y = north, Z = up. Build each target in that world frame,
+// not in the phone's slightly tilted local plane. This keeps every point
+// in a row at exactly the same elevation while azimuth changes.
+export function createTargetWorldVector(referenceOrientation, yawOffsetDeg = 30, elevationDeg = 0) {
+  if (!Number.isFinite(yawOffsetDeg) || !Number.isFinite(elevationDeg) ||
+      Math.abs(elevationDeg) >= 90) {
+    throw new TypeError('Nieprawidłowy kąt poziomy lub pionowy celu.');
   }
+
+  const deviceToEarth = orientationMatrix(referenceOrientation);
+  const forwardEarth = multiplyMatrixVector(deviceToEarth, [0, 0, -1]);
+  const horizontalForward = normalizeVector([forwardEarth[0], forwardEarth[1], 0]);
+
+  // A positive yaw offset moves the target to the phone's right.
+  // In ENU coordinates: right = forward × up.
+  const rightEarth = normalizeVector([
+    horizontalForward[1],
+    -horizontalForward[0],
+    0
+  ]);
+
   const yaw = yawOffsetDeg * DEG;
-  const pitch = pitchOffsetDeg * DEG;
-  const localDirection = [
-    Math.sin(yaw) * Math.cos(pitch),
-    Math.sin(pitch),
-    -Math.cos(yaw) * Math.cos(pitch)
+  const elevation = elevationDeg * DEG;
+  const horizontalDirection = [
+    horizontalForward[0] * Math.cos(yaw) + rightEarth[0] * Math.sin(yaw),
+    horizontalForward[1] * Math.cos(yaw) + rightEarth[1] * Math.sin(yaw),
+    0
   ];
-  return normalizeVector(multiplyMatrixVector(orientationMatrix(referenceOrientation), localDirection));
+
+  return normalizeVector([
+    horizontalDirection[0] * Math.cos(elevation),
+    horizontalDirection[1] * Math.cos(elevation),
+    Math.sin(elevation)
+  ]);
 }
 
 export function projectTargetToViewport(targetWorldVector, currentOrientation, width, height, horizontalFovDeg = 68) {
