@@ -52,13 +52,14 @@ footer{max-width:760px;margin:12px auto;color:#68766d;font-size:.78rem;text-alig
 <p class="note">Prywatny prototyp naprowadzania aparatu na znacznik ekranowy, wzorowany na prowadzeniu punktami ze Street View.</p>
 <div class="warning"><strong>Test bez zdjęć:</strong> podgląd aparatu i czujników służy wyłącznie do sprawdzenia naprowadzania. Nie wykonuje zdjęć, nie zapisuje ich, nie pobiera GPS i niczego nie wysyła do serwera ani Supabase.</div>
 <h2>Podgląd i cel</h2>
-<p class="note">Po uruchomieniu ustaw kierunek początkowy. Żółty znacznik pojawi się około 18° na prawo od kierunku bazowego. Porusz telefonem tak, aby przesunąć go do białego celownika pośrodku.</p>
+<p class="note">Po uruchomieniu ustaw kierunek początkowy. Pierwszy żółty znacznik pojawi się 30° w prawo. Kolejne punkty tworzą jeden poziomy rząd: 12 ujęć co 30° na pełne 360°. W obrębie rzędu nie podnoś telefonu — wszystkie cele mają dokładnie tę samą wysokość względem poziomu.</p>
 <div id="cameraStage" class="stage" hidden>
   <video id="cameraVideo" autoplay playsinline muted aria-label="Podgląd z tylnego aparatu"></video>
   <div id="targetMarker" class="target" aria-hidden="true" hidden></div>
   <div class="crosshair" aria-hidden="true"></div>
   <div id="targetLabel" class="target-label" hidden>NAKIERUJ DO ŚRODKA</div>
 </div>
+<p id="progressText" class="note">Rząd poziomy 1 · punkt 0/12 · elewacja 0°</p>
 <div class="metrics">
  <div class="metric"><strong id="errorMetric">—</strong><small>odchylenie od celu</small></div>
  <div class="metric"><strong id="sourceMetric">—</strong><small>źródło czujnika</small></div>
@@ -69,9 +70,10 @@ footer{max-width:760px;margin:12px auto;color:#68766d;font-size:.78rem;text-alig
  <button id="startButton" class="primary" type="button">Uruchom aparat i czujniki</button>
  <button id="calibrateButton" type="button" disabled>Ustaw kierunek początkowy</button>
  <button id="nextTargetButton" type="button" disabled>Następny punkt +30°</button>
+ <button id="nextRowButton" type="button" disabled hidden>Następny poziomy rząd +10°</button>
  <button id="stopButton" type="button" disabled>Zatrzymaj test</button>
 </div>
-<p class="note">Naprowadzanie jest na razie orientacyjne. Pole widzenia obrazu jest szacowane, a dokładność zależy od kalibracji kompasu, czujników oraz sposobu trzymania telefonu. Automatyczna migawka zostanie dodana dopiero po sprawdzeniu tego etapu.</p>
+<p class="note">Naprowadzanie jest na razie orientacyjne. Jeden rząd obejmuje 12 punktów w poziomie. Dopiero po ukończeniu pełnych 360° można przejść do osobnego, równoległego rzędu +10°. W trakcie pojedynczego rzędu kąt pionowy celu nie zmienia się. Pole widzenia obrazu jest szacowane; automatyczna migawka zostanie dodana dopiero po sprawdzeniu tego etapu.</p>
 </main>
 <footer>Szlakownik • SZ-075 • prototyp naprowadzania • brak zdjęć, GPS i wysyłania plików</footer>
 <script type="module" src="/panorama-guide.mjs"></script>
