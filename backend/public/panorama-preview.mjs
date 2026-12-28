@@ -677,10 +677,12 @@ finishButton.addEventListener('click', async () => {
 });
 
 window.addEventListener('pagehide', () => {
+  stopOrientationDiagnostics();
   stopCamera();
   clearPreviewUrls();
 });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopOrientationDiagnostics();
   if (document.hidden && cameraStream) {
     stopCamera();
     setStatus(captureStatus, 'Aparat zatrzymany, ponieważ karta przestała być aktywna. Możesz uruchomić go ponownie.');
