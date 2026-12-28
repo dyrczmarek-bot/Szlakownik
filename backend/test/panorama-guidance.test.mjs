@@ -26,23 +26,23 @@ test('identity orientation points the camera along the local negative Z axis', (
 });
 
 test('a positive yaw target appears on the right before the phone is turned toward it', () => {
-  const target = createTargetWorldVector(zero, 20, 0);
-  const result = projectTargetToViewport(target, zero, 400, 600);
+  const target = createTargetWorldVector(upright, 20, 0);
+  const result = projectTargetToViewport(target, upright, 400, 600);
   assert.ok(result.x > 200);
   assert.ok(result.angularErrorDeg > 19 && result.angularErrorDeg < 21);
 });
 
 test('turning the phone to the target yaw brings the target to screen centre', () => {
-  const target = createTargetWorldVector(zero, 20, 0);
-  const result = projectTargetToViewport(target, { alpha: 20, beta: 0, gamma: 0 }, 400, 600);
+  const target = createTargetWorldVector(upright, 20, 0);
+  const result = projectTargetToViewport(target, { alpha: -20, beta: 90, gamma: 0 }, 400, 600);
   assert.ok(Math.abs(result.x - 200) < 1e-8);
   assert.ok(Math.abs(result.y - 300) < 1e-8);
   assert.ok(result.angularErrorDeg < 1e-6);
 });
 
 test('pitch target aligns after matching the phone pitch while yaw and roll stay fixed', () => {
-  const target = createTargetWorldVector(zero, 0, 12);
-  const result = projectTargetToViewport(target, { alpha: 0, beta: 12, gamma: 0 }, 400, 600);
+  const target = createTargetWorldVector(upright, 0, 12);
+  const result = projectTargetToViewport(target, { alpha: 0, beta: 102, gamma: 0 }, 400, 600);
   assert.ok(Math.abs(result.x - 200) < 1e-8);
   assert.ok(Math.abs(result.y - 300) < 1e-8);
   assert.ok(result.angularErrorDeg < 1e-6);
