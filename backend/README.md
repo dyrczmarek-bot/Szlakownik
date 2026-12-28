@@ -134,3 +134,17 @@ To jest **test aparatu**, a nie dodawanie prawdziwej fotografii do Szlakownika:
 Strona wymaga HTTPS i zgody Chrome na tylny aparat. Aparat zatrzymuje się po ukryciu karty lub zamknięciu strony. Lokalne serie pozostają w IndexedDB do czasu ich usunięcia albo wyczyszczenia danych witryny. Nie należy czyścić danych witryny, jeśli serie mają zostać zachowane.
 
 Adres strony nie jest ukryty, ale oba zasoby `/panorama-preview` i `/panorama-preview.mjs` wymagają poprawnego HTTP Basic Authentication. Dostęp jest chroniony po stronie serwera przez istniejący token operatora. Nie dodano żadnych nowych zmiennych środowiskowych ani sekretów. Ten endpoint nie zmienia zwykłej galerii, tabel SQL, RLS, Storage, bucketu ani publikacji.
+
+
+## Prowadzenie aparatu do punktu — SZ-075 v0.90 (prototyp)
+
+Otwórz `/panorama-guide` na istniejącym prywatnym serwisie Render. Strona i jej moduły JavaScript są chronione tym samym HTTP Basic Authentication co `/panorama-preview`: użytkownik `szlakownik-preview` i aktualny `PHOTO_GALLERY_OPERATOR_TOKEN`.
+
+Prototyp:
+- uruchamia tylny aparat i odczyt `deviceorientationabsolute` (z ostrożnym fallbackiem do `deviceorientation`);
+- ustala kierunek bazowy, tworzy cel w przestrzeni odniesienia i wyświetla jego położenie względem obrazu kamery;
+- pokazuje odchylenie kątowe i informację o osiągnięciu/stabilizacji celu;
+- pozwala przesunąć kolejny punkt testowy o 30°;
+- dopasowuje nakładkę do rzeczywistych proporcji obrazu kamery.
+
+To wyłącznie test naprowadzania. Nie wykonuje zdjęć, nie zapisuje klatek ani lokalizacji, nie korzysta z GPS, IndexedDB, API galerii lub Supabase i nie wysyła danych. Pole widzenia kamery jest na razie przybliżone; wyniki wymagają oceny na fizycznym telefonie i dalszej kalibracji przed wdrożeniem automatycznej migawki. Nie włączać tego prototypu do zwykłego fotografowania na trasie.

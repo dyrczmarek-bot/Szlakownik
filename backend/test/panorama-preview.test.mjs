@@ -79,3 +79,33 @@ test('guided panorama groundwork exposes read-only device orientation diagnostic
   assert.match(source, /brakuje kierunku alpha/i);
   assert.doesNotMatch(source, /fetch\s*\(/);
 });
+
+
+test('guided target page and its modules are operator-protected and same-origin', async () => {
+  const server = await readFile(serverUrl, 'utf8');
+  assert.match(server, /PANORAMA_GUIDE_HTML = await readFile/);
+  assert.match(server, /PANORAMA_GUIDE_SCRIPT = await readFile/);
+  assert.match(server, /PANORAMA_ORIENTATION_SCRIPT = await readFile/);
+  assert.match(server, /path === '\/panorama-guide'/);
+  assert.match(server, /path === '\/panorama-guide\.mjs'/);
+  assert.match(server, /path === '\/panorama-orientation\.mjs'/);
+  assert.match(server, /if \(!authorizedPanoramaPreview\(req\)\) return panoramaPreviewUnauthorized\(res\)/);
+  const html = await readFile(new URL('../public/panorama-guide.html', import.meta.url), 'utf8');
+  assert.match(html, /src="\/panorama-guide\.mjs"/);
+  assert.match(html, /nie wykonuje zdjęć, nie zapisuje ich/i);
+  assert.match(html, /Ustaw kierunek początkowy/);
+  assert.match(html, /Następny punkt \+30°/);
+});
+
+test('guided target browser module starts camera and sensors but does not capture or upload photos', async () => {
+  const source = await readFile(new URL('../public/panorama-guide.mjs', import.meta.url), 'utf8');
+  assert.match(source, /getUserMedia/);
+  assert.match(source, /deviceorientationabsolute/);
+  assert.match(source, /deviceorientation/);
+  assert.match(source, /createTargetWorldVector/);
+  assert.match(source, /projectTargetToViewport/);
+  assert.match(source, /Cel osiągnięty/);
+  assert.doesNotMatch(source, /canvas|toBlob|captureVideoFrameAsJpeg|saveLocalPanoramaFrame|uploadAsset|completeUpload|fetch\s*\(/i);
+  const withoutImport = source.replace(/^import[\s\S]*?;\s*/, '');
+  assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-guide.mjs' }));
+});
