@@ -51,6 +51,18 @@ const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
   'utf8'
 );
+const PANORAMA_GUIDE_HTML = await readFile(
+  new URL('../public/panorama-guide.html', import.meta.url),
+  'utf8'
+);
+const PANORAMA_GUIDE_SCRIPT = await readFile(
+  new URL('../public/panorama-guide.mjs', import.meta.url),
+  'utf8'
+);
+const PANORAMA_ORIENTATION_SCRIPT = await readFile(
+  new URL('../public/panorama-orientation.mjs', import.meta.url),
+  'utf8'
+);
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -1221,6 +1233,38 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/operator-moderation') {
     return html(res, 200, OPERATOR_MODERATION_HTML);
+  }
+  if (req.method === 'GET' && path === '/panorama-guide') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    return html(res, 200, PANORAMA_GUIDE_HTML);
+  }
+  if (req.method === 'GET' && path === '/panorama-guide.mjs') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    const body = Buffer.from(PANORAMA_GUIDE_SCRIPT);
+    res.writeHead(200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(body);
+  }
+  if (req.method === 'GET' && path === '/panorama-orientation.mjs') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    const body = Buffer.from(PANORAMA_ORIENTATION_SCRIPT);
+    res.writeHead(200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(body);
   }
   if (req.method === 'GET' && path === '/panorama-preview') {
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
