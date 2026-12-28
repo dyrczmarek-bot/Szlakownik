@@ -136,15 +136,17 @@ Strona wymaga HTTPS i zgody Chrome na tylny aparat. Aparat zatrzymuje się po uk
 Adres strony nie jest ukryty, ale oba zasoby `/panorama-preview` i `/panorama-preview.mjs` wymagają poprawnego HTTP Basic Authentication. Dostęp jest chroniony po stronie serwera przez istniejący token operatora. Nie dodano żadnych nowych zmiennych środowiskowych ani sekretów. Ten endpoint nie zmienia zwykłej galerii, tabel SQL, RLS, Storage, bucketu ani publikacji.
 
 
-## Prowadzenie aparatu do punktu — SZ-075 v0.90 (prototyp)
+## Prowadzenie aparatu do punktów — SZ-075 v0.91 (poziome rzędy)
 
 Otwórz `/panorama-guide` na istniejącym prywatnym serwisie Render. Strona i jej moduły JavaScript są chronione tym samym HTTP Basic Authentication co `/panorama-preview`: użytkownik `szlakownik-preview` i aktualny `PHOTO_GALLERY_OPERATOR_TOKEN`.
 
-Prototyp:
-- uruchamia tylny aparat i odczyt `deviceorientationabsolute` (z ostrożnym fallbackiem do `deviceorientation`);
-- ustala kierunek bazowy, tworzy cel w przestrzeni odniesienia i wyświetla jego położenie względem obrazu kamery;
-- pokazuje odchylenie kątowe i informację o osiągnięciu/stabilizacji celu;
-- pozwala przesunąć kolejny punkt testowy o 30°;
-- dopasowuje nakładkę do rzeczywistych proporcji obrazu kamery.
+Zasada geometrii:
+- jeden rząd zawiera 12 punktów co 30°, obejmujących pełne 360°;
+- wszystkie 12 punktów jednego rzędu mają identyczną elewację względem ziemskiego poziomu;
+- azymut jest wyznaczany z kierunku aparatu rzutowanego na płaszczyznę poziomą, a nie z lokalnej osi telefonu — lekki przechył telefonu podczas kalibracji nie może pochylić całego rzędu;
+- przejście na kolejny poziomy rząd jest osobną czynnością, dopiero po ustabilizowaniu punktu 12/12; nowy rząd otrzymuje stałą elewację +10° dla całego obiegu;
+- do kalibracji wymagany jest absolutny odczyt kierunku kompasu (Earth/ENU). Odczyt względny nie wystarcza do wyznaczania rzędu względem poziomu Ziemi.
 
-To wyłącznie test naprowadzania. Nie wykonuje zdjęć, nie zapisuje klatek ani lokalizacji, nie korzysta z GPS, IndexedDB, API galerii lub Supabase i nie wysyła danych. Pole widzenia kamery jest na razie przybliżone; wyniki wymagają oceny na fizycznym telefonie i dalszej kalibracji przed wdrożeniem automatycznej migawki. Nie włączać tego prototypu do zwykłego fotografowania na trasie.
+Prototyp uruchamia tylny aparat i czujniki, pokazuje centralny celownik oraz żółty znacznik celu, odchylenie kątowe i stabilizację. Dopasowuje nakładkę do rzeczywistych proporcji obrazu kamery.
+
+To wyłącznie test naprowadzania. Nie wykonuje zdjęć, nie zapisuje klatek ani lokalizacji, nie korzysta z GPS, IndexedDB, API galerii lub Supabase i nie wysyła danych. Pole widzenia kamery jest nadal przybliżone; wyniki wymagają oceny na fizycznym telefonie i dalszej kalibracji przed wdrożeniem automatycznej migawki. Nie włączać tego prototypu do zwykłego fotografowania na trasie.
