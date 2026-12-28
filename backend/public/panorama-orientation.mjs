@@ -21,9 +21,14 @@ function normalizeVector(vector) {
 }
 
 export function normalizeOrientation(event) {
-  const alpha = Number(event?.alpha);
-  const beta = Number(event?.beta);
-  const gamma = Number(event?.gamma);
+  if ([event?.alpha, event?.beta, event?.gamma].some(value =>
+    value === null || value === undefined || !Number.isFinite(Number(value))
+  )) {
+    throw new TypeError('Brakuje pełnych danych orientacji telefonu.');
+  }
+  const alpha = Number(event.alpha);
+  const beta = Number(event.beta);
+  const gamma = Number(event.gamma);
   if (![alpha, beta, gamma].every(Number.isFinite)) {
     throw new TypeError('Brakuje pełnych danych orientacji telefonu.');
   }
