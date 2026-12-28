@@ -156,6 +156,10 @@ function renderTarget() {
     sourceMetric.textContent = orientationSource || '—';
     qualityMetric.textContent = 'za aparatem';
     alignedSince = null;
+    nextTargetButton.disabled = true;
+    nextRowButton.disabled = true;
+    nextRowButton.hidden = true;
+    rowComplete = false;
     marker.classList.remove('aligned');
     setStatus('Cel znajduje się za kierunkiem aparatu. Obracaj telefon powoli, aż znacznik pojawi się w kadrze.');
     return;
@@ -254,7 +258,7 @@ async function startTest() {
     stage.hidden = false;
     window.addEventListener('deviceorientationabsolute', onAbsoluteOrientation, true);
     window.addEventListener('deviceorientation', onRelativeOrientation, true);
-    calibrateButton.disabled = !latestOrientation;
+    calibrateButton.disabled = !latestOrientation || orientationSource !== 'absolutny';
     nextTargetButton.disabled = true;
     stopButton.disabled = false;
     setStatus('Aparat działa. Czekam na dane z czujników. Trzymaj telefon pionowo.');
