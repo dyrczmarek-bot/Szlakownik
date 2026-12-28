@@ -50,6 +50,143 @@ const finishButton = $('finishButton');
 const reviewBackButton = $('reviewBackButton');
 const reviewStatus = $('reviewStatus');
 
+
+const orientationPanel = document.createElement('section');
+orientationPanel.className = 'panel';
+const orientationHeading = document.createElement('h2');
+orientationHeading.textContent = 'Sprawdzenie czujników ruchu telefonu';
+const orientationHelp = document.createElement('p');
+orientationHelp.className = 'note';
+orientationHelp.textContent = 'To jest bezpieczny test odczytu kierunku i pochylenia. Nie robi zdjęć, nie zapisuje lokalizacji i niczego nie wysyła. Najpierw uruchom odczyt, potem ustaw punkt odniesienia i delikatnie nakieruj telefon w lewo, prawo, górę i dół.';
+const orientationOutput = document.createElement('pre');
+orientationOutput.className = 'status';
+orientationOutput.setAttribute('role', 'status');
+orientationOutput.setAttribute('aria-live', 'polite');
+orientationOutput.textContent = 'Czujniki nie zostały jeszcze uruchomione.';
+const orientationMessage = document.createElement('p');
+orientationMessage.className = 'note';
+orientationMessage.textContent = 'Ten test sprawdzi, czy Chrome udostępnia kąty potrzebne do prowadzenia aparatu po punktach.';
+const orientationActions = document.createElement('div');
+orientationActions.className = 'actions';
+const orientationStartButton = document.createElement('button');
+orientationStartButton.type = 'button';
+orientationStartButton.className = 'primary';
+orientationStartButton.textContent = 'Uruchom test czujników';
+const orientationCalibrateButton = document.createElement('button');
+orientationCalibrateButton.type = 'button';
+orientationCalibrateButton.textContent = 'Ustaw punkt odniesienia';
+orientationCalibrateButton.disabled = true;
+const orientationStopButton = document.createElement('button');
+orientationStopButton.type = 'button';
+orientationStopButton.textContent = 'Zatrzymaj test';
+orientationStopButton.disabled = true;
+orientationActions.append(orientationStartButton, orientationCalibrateButton, orientationStopButton);
+orientationPanel.append(orientationHeading, orientationHelp, orientationOutput, orientationMessage, orientationActions);
+const sessionActions = sessionPanel.querySelector('.actions');
+sessionPanel.insertBefore(orientationPanel, sessionActions || null);
+
+let orientationListening = false;
+let orientationBaseline = null;
+let latestOrientation = null;
+let orientationEventCount = 0;
+
+function wrappedAngleDelta(value, origin) {
+  if (!Number.isFinite(value) || !Number.isFinite(origin)) return null;
+  return ((value - origin + 540) % 360) - 180;
+}
+
+function formatAngle(value) {
+  return Number.isFinite(value) ? value.toFixed(1) + '°' : 'brak danych';
+}
+
+function renderOrientationReadout(eventType, absolute) {
+  if (!latestOrientation) return;
+  const sample = latestOrientation;
+  const lines = [
+    'Kierunek (alpha): ' + formatAngle(sample.alpha),
+    'Pochylenie przód/tył (beta): ' + formatAngle(sample.beta),
+    'Przechył boczny (gamma): ' + formatAngle(sample.gamma),
+    'Źródło: ' + eventType + (absolute ? ' — odczyt absolutny' : ' — odczyt względny lub bez potwierdzenia'),
+    'Liczba odczytów: ' + orientationEventCount
+  ];
+  if (orientationBaseline) {
+    lines.push('');
+    lines.push('Zmiana względem punktu odniesienia:');
+    lines.push('Kierunek: ' + formatAngle(wrappedAngleDelta(sample.alpha, orientationBaseline.alpha)));
+    lines.push('Pochylenie przód/tył: ' + formatAngle(wrappedAngleDelta(sample.beta, orientationBaseline.beta)));
+    lines.push('Przechył boczny: ' + formatAngle(wrappedAngleDelta(sample.gamma, orientationBaseline.gamma)));
+  }
+  orientationOutput.textContent = lines.join('\n');
+  orientationCalibrateButton.disabled = false;
+  orientationMessage.textContent = Number.isFinite(sample.alpha)
+    ? 'Chrome przekazuje kierunek alpha. Porusz delikatnie telefonem i sprawdź, czy wartości zmieniają się płynnie.'
+    : 'Czujniki przekazują część danych, ale brakuje kierunku alpha. Do automatycznego celowania potrzebujemy wiarygodnego odczytu kierunku.';
+}
+
+function handleOrientation(event) {
+  const sample = {
+    alpha: Number.isFinite(event.alpha) ? event.alpha : null,
+    beta: Number.isFinite(event.beta) ? event.beta : null,
+    gamma: Number.isFinite(event.gamma) ? event.gamma : null
+  };
+  if (sample.alpha === null && sample.beta === null && sample.gamma === null) return;
+  latestOrientation = sample;
+  orientationEventCount += 1;
+  const absolute = event.absolute === true || event.type === 'deviceorientationabsolute';
+  renderOrientationReadout(event.type || 'deviceorientation', absolute);
+}
+
+async function startOrientationDiagnostics() {
+  if (orientationListening) return;
+  try {
+    if (typeof window.DeviceOrientationEvent === 'undefined') {
+      throw new Error('Ta przeglądarka nie udostępnia czujników orientacji urządzenia.');
+    }
+    const requestPermission = window.DeviceOrientationEvent.requestPermission;
+    if (typeof requestPermission === 'function') {
+      const permission = await requestPermission.call(window.DeviceOrientationEvent);
+      if (permission !== 'granted') {
+        throw new Error('Nie przyznano zgody na odczyt czujników ruchu.');
+      }
+    }
+    latestOrientation = null;
+    orientationBaseline = null;
+    orientationEventCount = 0;
+    window.addEventListener('deviceorientation', handleOrientation, true);
+    window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+    orientationListening = true;
+    orientationStartButton.disabled = true;
+    orientationStopButton.disabled = false;
+    orientationCalibrateButton.disabled = true;
+    orientationOutput.textContent = 'Oczekuję na dane z czujników telefonu…';
+    orientationMessage.textContent = 'Trzymaj telefon pionowo i delikatnie nim porusz.';
+  } catch (error) {
+    orientationMessage.textContent = error?.message || 'Nie udało się uruchomić czujników.';
+    orientationOutput.textContent = 'Test czujników nie został uruchomiony.';
+  }
+}
+
+function stopOrientationDiagnostics() {
+  if (orientationListening) {
+    window.removeEventListener('deviceorientation', handleOrientation, true);
+    window.removeEventListener('deviceorientationabsolute', handleOrientation, true);
+  }
+  orientationListening = false;
+  orientationStartButton.disabled = false;
+  orientationStopButton.disabled = true;
+  orientationCalibrateButton.disabled = true;
+  orientationMessage.textContent = 'Test czujników zatrzymany.';
+}
+
+orientationStartButton.addEventListener('click', startOrientationDiagnostics);
+orientationCalibrateButton.addEventListener('click', () => {
+  if (!latestOrientation) return;
+  orientationBaseline = { ...latestOrientation };
+  renderOrientationReadout('punkt odniesienia ustawiony', false);
+  orientationMessage.textContent = 'Punkt odniesienia zapisany tylko w pamięci tej karty. Delikatnie zmieniaj kierunek telefonu; obserwujemy różnicę kątów.';
+});
+orientationStopButton.addEventListener('click', stopOrientationDiagnostics);
+
 let cameraStream = null;
 let currentSession = null;
 let currentIndex = 0;
