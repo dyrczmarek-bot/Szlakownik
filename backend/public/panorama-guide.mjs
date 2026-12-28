@@ -104,9 +104,13 @@ function readOrientation(event, source) {
     latestOrientation = orientation;
   }
   if (latestOrientation && !targetWorldVector) {
-    calibrateButton.disabled = false;
+    calibrateButton.disabled = orientationSource !== 'absolutny';
     sourceMetric.textContent = orientationSource;
-    setStatus('Czujniki działają. Przytrzymaj telefon pionowo i kliknij „Ustaw kierunek początkowy”.');
+    if (orientationSource === 'absolutny') {
+      setStatus('Czujniki absolutne działają. Przytrzymaj telefon pionowo i kliknij „Ustaw kierunek początkowy”.');
+    } else {
+      setStatus('Do poziomego rzędu potrzebny jest odczyt absolutny kompasu. Ten telefon/przeglądarka udostępnia teraz tylko odczyt względny.', 'error');
+    }
   }
   scheduleRender();
 }
@@ -230,7 +234,7 @@ async function startTest() {
     let permission = 'granted';
     const requestPermission = window.DeviceOrientationEvent.requestPermission;
     if (typeof requestPermission === 'function') {
-      permission = await requestPermission.call(window.DeviceOrientationEvent);
+      permission = await requestPermission.call(window.DeviceOrientationEvent, true);
     }
     if (permission !== 'granted') throw new Error('Nie przyznano zgody na czujniki ruchu.');
 
@@ -269,6 +273,10 @@ async function startTest() {
 function calibrate() {
   if (!latestOrientation) {
     setStatus('Najpierw poczekaj na dane z czujników telefonu.', 'error');
+    return;
+  }
+  if (orientationSource !== 'absolutny') {
+    setStatus('Nie można ustawić poziomego rzędu bez absolutnego kierunku kompasu. Użyj urządzenia/przeglądarki z odczytem absolutnym.', 'error');
     return;
   }
   referenceOrientation = { ...latestOrientation };
