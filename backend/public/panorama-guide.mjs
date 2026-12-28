@@ -124,6 +124,16 @@ function renderTarget() {
     return;
   }
 
+  marker.hidden = !projection.inFront;
+  if (!projection.inFront) {
+    errorMetric.textContent = projection.angularErrorDeg.toFixed(1) + '°';
+    sourceMetric.textContent = orientationSource || '—';
+    qualityMetric.textContent = 'za aparatem';
+    alignedSince = null;
+    marker.classList.remove('aligned');
+    setStatus('Cel znajduje się za kierunkiem aparatu. Obracaj telefon powoli, aż znacznik pojawi się w kadrze.');
+    return;
+  }
   const edge = 22;
   const x = Math.max(edge, Math.min(bounds.width - edge, projection.x));
   const y = Math.max(edge, Math.min(bounds.height - edge, projection.y));
@@ -138,6 +148,7 @@ function renderTarget() {
     projection.y >= edge && projection.y <= bounds.height - edge;
 
   if (error <= 4 && inBounds) {
+    marker.hidden = false;
     marker.classList.add('aligned');
     qualityMetric.textContent = 'blisko celu';
     if (alignedSince === null) alignedSince = performance.now();
@@ -149,12 +160,11 @@ function renderTarget() {
       setStatus('Prawie idealnie. Utrzymaj telefon spokojnie przez chwilę.');
     }
   } else {
+    marker.hidden = false;
     marker.classList.remove('aligned');
     alignedSince = null;
-    qualityMetric.textContent = projection.inFront ? 'naprowadzanie' : 'za aparatem';
-    if (!projection.inFront) {
-      setStatus('Cel znajduje się za kierunkiem aparatu. Powoli obróć telefon, obserwując znacznik przy krawędzi.');
-    } else if (projection.x < edge) {
+    qualityMetric.textContent = 'naprowadzanie';
+    if (projection.x < edge) {
       setStatus('Przesuń telefon w lewo — cel jest przy lewej krawędzi.');
     } else if (projection.x > bounds.width - edge) {
       setStatus('Przesuń telefon w prawo — cel jest przy prawej krawędzi.');
