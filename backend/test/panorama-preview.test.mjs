@@ -106,6 +106,6 @@ test('guided target browser module starts camera and sensors but does not captur
   assert.match(source, /projectTargetToViewport/);
   assert.match(source, /Cel osiągnięty/);
   assert.doesNotMatch(source, /canvas|toBlob|captureVideoFrameAsJpeg|saveLocalPanoramaFrame|uploadAsset|completeUpload|fetch\s*\(/i);
-  const withoutImport = source.replace(/^import\\s*\\{[\\s\\S]*?\\}\\s*from\\s*['\"][^'\"]+['\"];?\\s*/, '');
+  const withoutImport = source.replace(/^import[\s\S]*?;\s*/, '');
   assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-guide.mjs' }));
 });
