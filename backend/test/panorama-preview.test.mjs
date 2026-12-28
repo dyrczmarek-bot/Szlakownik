@@ -76,6 +76,6 @@ test('guided panorama groundwork exposes read-only device orientation diagnostic
   assert.match(source, /Ustaw punkt odniesienia/);
   assert.match(source, /wrappedAngleDelta/);
   assert.match(source, /Nie robi zdjęć, nie zapisuje lokalizacji i niczego nie wysyła/);
-  assert.match(source, /Brakuje kierunku alpha/);
+  assert.match(source, /brakuje kierunku alpha/i);
   assert.doesNotMatch(source, /fetch\s*\(/);
 });
