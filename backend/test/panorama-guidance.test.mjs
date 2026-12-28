@@ -49,7 +49,7 @@ test('a raised horizontal row aligns only after the phone is tilted upward', () 
 });
 
 test('target projection rejects invalid viewport sizes and orientations', () => {
-  const target = createTargetWorldVector(zero, 18, 0);
+  const target = createTargetWorldVector(upright, 18, 0);
   assert.throws(() => projectTargetToViewport(target, zero, 0, 600), /Nieprawidłowy rozmiar/);
   assert.throws(() => projectTargetToViewport(target, { alpha: 1, beta: NaN, gamma: 2 }, 400, 600), /pełnych danych/);
 });
