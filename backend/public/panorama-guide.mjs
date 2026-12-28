@@ -12,6 +12,8 @@ const targetLabel = $('targetLabel');
 const startButton = $('startButton');
 const calibrateButton = $('calibrateButton');
 const nextTargetButton = $('nextTargetButton');
+const nextRowButton = $('nextRowButton');
+const progressNode = $('progressText');
 const stopButton = $('stopButton');
 const statusNode = $('guideStatus');
 const errorMetric = $('errorMetric');
@@ -23,7 +25,12 @@ let latestOrientation = null;
 let orientationSource = null;
 let referenceOrientation = null;
 let targetWorldVector = null;
-let targetYawOffset = 18;
+const POINTS_PER_ROW = 12;
+let targetYawOffset = 30;
+let targetIndex = 0;
+let rowNumber = 1;
+let rowElevationDeg = 0;
+let rowComplete = false;
 let cameraStarting = false;
 let alignedSince = null;
 let animationRequest = 0;
@@ -35,6 +42,10 @@ function resizeCameraStage() {
   const maximumWidth = Math.floor(maximumHeight * ratio);
   stage.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
   stage.style.width = 'min(100%, ' + maximumWidth + 'px)';
+}
+
+function updateProgress() {
+  progressNode.textContent = `Rząd poziomy ${rowNumber} · punkt ${targetIndex}/${POINTS_PER_ROW} · elewacja ${rowElevationDeg.toFixed(0)}°`;
 }
 
 function setStatus(message, state = 'info') {
@@ -64,6 +75,13 @@ function stopTest(message = 'Test zatrzymany. Aparat i czujniki zostały wyłąc
   startButton.disabled = false;
   calibrateButton.disabled = true;
   nextTargetButton.disabled = true;
+  nextRowButton.disabled = true;
+  nextRowButton.hidden = true;
+  targetIndex = 0;
+  rowNumber = 1;
+  rowElevationDeg = 0;
+  rowComplete = false;
+  updateProgress();
   stopButton.disabled = true;
   errorMetric.textContent = '—';
   sourceMetric.textContent = '—';
@@ -159,11 +177,25 @@ function renderTarget() {
     const stableFor = performance.now() - alignedSince;
     if (stableFor >= 900) {
       qualityMetric.textContent = 'ustabilizowany';
-      setStatus('Cel osiągnięty — znacznik jest blisko środka i utrzymuje się stabilnie. To tylko test naprowadzania; nie wykonujemy zdjęcia.', 'success');
+      if (targetIndex === POINTS_PER_ROW) {
+        rowComplete = true;
+        nextTargetButton.disabled = true;
+        nextRowButton.hidden = false;
+        nextRowButton.disabled = false;
+        setStatus(`Rząd poziomy ukończony: ${POINTS_PER_ROW}/${POINTS_PER_ROW}. Wszystkie punkty pozostały na tej samej wysokości. Możesz rozpocząć osobny rząd +10° lub zatrzymać test.`, 'success');
+      } else {
+        nextTargetButton.disabled = false;
+        setStatus(`Punkt ${targetIndex}/${POINTS_PER_ROW} osiągnięty i ustabilizowany. Możesz przejść do następnego punktu w tym samym poziomym rzędzie.`, 'success');
+      }
     } else {
+      nextTargetButton.disabled = true;
       setStatus('Prawie idealnie. Utrzymaj telefon spokojnie przez chwilę.');
     }
   } else {
+    nextTargetButton.disabled = true;
+    nextRowButton.disabled = true;
+    nextRowButton.hidden = true;
+    rowComplete = false;
     marker.hidden = false;
     marker.classList.remove('aligned');
     alignedSince = null;
@@ -242,28 +274,64 @@ function calibrate() {
   referenceOrientation = { ...latestOrientation };
   marker.hidden = false;
   targetLabel.hidden = false;
-  targetYawOffset = 18;
-  targetWorldVector = createTargetWorldVector(referenceOrientation, targetYawOffset, 0);
+  rowNumber = 1;
+  rowElevationDeg = 0;
+  targetIndex = 1;
+  targetYawOffset = 30;
+  rowComplete = false;
+  targetWorldVector = createTargetWorldVector(referenceOrientation, targetYawOffset, rowElevationDeg);
   alignedSince = null;
-  nextTargetButton.disabled = false;
-  setStatus('Ustawiono kierunek początkowy. Żółty cel jest około 18° na prawo od kierunku bazowego.');
+  nextTargetButton.disabled = true;
+  nextRowButton.disabled = true;
+  nextRowButton.hidden = true;
+  updateProgress();
+  qualityMetric.textContent = 'naprowadzanie';
+  setStatus('Punkt 1/12: pierwszy rząd jest poziomy. Nakieruj znacznik na środek; nie podnoś telefonu między punktami.');
   scheduleRender();
 }
 
 function nextTarget() {
-  if (!referenceOrientation) return;
-  targetYawOffset += 30;
-  if (targetYawOffset > 150) targetYawOffset = -150;
-  targetWorldVector = createTargetWorldVector(referenceOrientation, targetYawOffset, 0);
+  if (!referenceOrientation || rowComplete || targetIndex >= POINTS_PER_ROW) return;
+  targetIndex += 1;
+  targetYawOffset = targetIndex * 30;
+  targetWorldVector = createTargetWorldVector(referenceOrientation, targetYawOffset, rowElevationDeg);
   alignedSince = null;
+  nextTargetButton.disabled = true;
+  nextRowButton.disabled = true;
+  nextRowButton.hidden = true;
   qualityMetric.textContent = 'nowy punkt';
-  setStatus('Następny punkt ustawiony. Nakieruj znacznik na środek celownika.');
+  updateProgress();
+  setStatus(`Punkt ${targetIndex}/${POINTS_PER_ROW}: obróć telefon tylko w poziomie o kolejne 30°. Nie zmieniaj wysokości ani pochylenia rzędu.`);
+  scheduleRender();
+}
+
+function nextRow() {
+  if (!referenceOrientation || !rowComplete) return;
+  if (rowElevationDeg >= 60) {
+    nextRowButton.disabled = true;
+    setStatus('Zakończono testowe poziome rzędy do +60°. Zatrzymaj test; zakres pionowy wymaga osobnego planu kalibracji.');
+    return;
+  }
+  rowNumber += 1;
+  rowElevationDeg += 10;
+  targetIndex = 1;
+  targetYawOffset = 30;
+  rowComplete = false;
+  targetWorldVector = createTargetWorldVector(referenceOrientation, targetYawOffset, rowElevationDeg);
+  alignedSince = null;
+  nextTargetButton.disabled = true;
+  nextRowButton.disabled = true;
+  nextRowButton.hidden = true;
+  qualityMetric.textContent = 'nowy rząd';
+  updateProgress();
+  setStatus(`Rozpoczęto osobny rząd poziomy ${rowNumber}, na stałej elewacji +${rowElevationDeg}°. W tym rzędzie wszystkie 12 punktów pozostają na tej samej wysokości kątowej.`);
   scheduleRender();
 }
 
 startButton.addEventListener('click', startTest);
 calibrateButton.addEventListener('click', calibrate);
 nextTargetButton.addEventListener('click', nextTarget);
+nextRowButton.addEventListener('click', nextRow);
 stopButton.addEventListener('click', () => stopTest());
 window.addEventListener('pagehide', () => stopTest());
 document.addEventListener('visibilitychange', () => {
