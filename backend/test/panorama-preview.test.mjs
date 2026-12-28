@@ -106,7 +106,7 @@ test('guided target browser module starts camera and sensors but does not captur
   assert.match(source, /deviceorientation/);
   assert.match(source, /createTargetWorldVector/);
   assert.match(source, /projectTargetToViewport/);
-  assert.match(source, /Cel osiągnięty/);
+  assert.match(source, /ustabilizowany/);
   assert.match(source, /POINTS_PER_ROW = 12/);
   assert.match(source, /targetYawOffset = targetIndex \* 30/);
   assert.match(source, /rowElevationDeg \+= 10/);
