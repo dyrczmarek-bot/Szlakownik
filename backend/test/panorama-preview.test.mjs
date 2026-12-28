@@ -66,3 +66,16 @@ test('frame count is updated in the same local transaction as each saved frame',
   assert.match(source, /getAllKeys\(sessionId\)/);
   assert.match(source, /frameCount: countRequest\.result\.length/);
 });
+
+
+test('guided panorama groundwork exposes read-only device orientation diagnostics without capturing or uploading', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /deviceorientationabsolute/);
+  assert.match(source, /deviceorientation/);
+  assert.match(source, /DeviceOrientationEvent\.requestPermission/);
+  assert.match(source, /Ustaw punkt odniesienia/);
+  assert.match(source, /wrappedAngleDelta/);
+  assert.match(source, /Nie robi zdjęć, nie zapisuje lokalizacji i niczego nie wysyła/);
+  assert.match(source, /brakuje kierunku alpha/i);
+  assert.doesNotMatch(source, /fetch\s*\(/);
+});
