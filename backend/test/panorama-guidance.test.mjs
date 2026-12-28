@@ -7,7 +7,8 @@ import {
   projectTargetToViewport
 } from '../public/panorama-orientation.mjs';
 
-const zero = { alpha: 0, beta: 0, gamma: 0 };\nconst upright = { alpha: 0, beta: 90, gamma: 0 };
+const zero = { alpha: 0, beta: 0, gamma: 0 };
+const upright = { alpha: 0, beta: 90, gamma: 0 };
 
 test('normalizes only complete finite device orientation readings', () => {
   assert.deepEqual(normalizeOrientation({ alpha: 12, beta: -4, gamma: 7 }), {
