@@ -27,6 +27,15 @@ let cameraStarting = false;
 let alignedSince = null;
 let animationRequest = 0;
 
+function resizeCameraStage() {
+  if (!video.videoWidth || !video.videoHeight) return;
+  const ratio = video.videoWidth / video.videoHeight;
+  const maximumHeight = Math.floor(window.innerHeight * 0.58);
+  const maximumWidth = Math.floor(maximumHeight * ratio);
+  stage.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+  stage.style.width = 'min(100%, ' + maximumWidth + 'px)';
+}
+
 function setStatus(message, state = 'info') {
   statusNode.textContent = message;
   statusNode.dataset.state = state;
@@ -191,6 +200,7 @@ async function startTest() {
     video.muted = true;
     video.playsInline = true;
     await video.play();
+    resizeCameraStage();
     stage.hidden = false;
     window.addEventListener('deviceorientationabsolute', onAbsoluteOrientation, true);
     window.addEventListener('deviceorientation', onRelativeOrientation, true);
@@ -243,5 +253,5 @@ window.addEventListener('pagehide', () => stopTest());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && stream) stopTest('Test zatrzymany, ponieważ karta przestała być aktywna.');
 });
-window.addEventListener('resize', scheduleRender);
+window.addEventListener('resize', () => { resizeCameraStage(); scheduleRender(); });
 
