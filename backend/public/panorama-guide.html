@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Szlakownik — prowadzenie do punktu 360°</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f4f7f3;color:#193326}
+*{box-sizing:border-box}
+body{margin:0;padding:14px 12px calc(24px + env(safe-area-inset-bottom));line-height:1.45}
+main{max-width:760px;margin:0 auto;background:#fff;border:1px solid #dfe7df;border-radius:16px;padding:17px;box-shadow:0 4px 18px #173b2b12}
+h1{font-size:1.35rem;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.05rem;margin:16px 0 7px}
+p{margin:8px 0}
+.note{font-size:.9rem;color:#596b60}
+.warning{padding:11px 12px;border:1px solid #e6d6a5;background:#fff8e6;border-radius:10px;color:#664b14;font-size:.9rem;margin:12px 0}
+button{min-height:44px;border:1px solid #b9c9bd;border-radius:10px;background:#f4f8f3;color:#183d2b;padding:10px 13px;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#17603f;color:#fff;border-color:#17603f}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.actions button{flex:1 1 145px}
+.status{min-height:48px;padding:11px 12px;border-radius:10px;background:#edf3ed;color:#354b3c;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
+.status[data-state="error"]{background:#fff0eb;color:#8a321e}
+.status[data-state="success"]{background:#e8f5e9;color:#245b36}
+.stage{position:relative;width:100%;aspect-ratio:3/4;max-height:58dvh;margin:12px auto;overflow:hidden;border-radius:13px;background:#07170f;border:1px solid #233b2d}
+.stage[hidden]{display:none!important}
+video{display:block;width:100%;height:100%;object-fit:contain;background:#07170f}
+.crosshair{position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.94);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:none}
+.crosshair:before,.crosshair:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
+.crosshair:before{width:2px;height:58px;left:17px;top:-11px}
+.crosshair:after{height:2px;width:58px;top:17px;left:-11px}
+.target{position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);border:3px solid #ffdc52;border-radius:50%;background:#ffdc5230;box-shadow:0 0 0 3px #07170f66,0 0 18px #ffdc52;pointer-events:none}
+.target:before,.target:after{content:"";position:absolute;background:#ffdc52}
+.target:before{width:2px;height:62px;left:18px;top:-12px}
+.target:after{height:2px;width:62px;top:18px;left:-12px}
+.target.aligned{border-color:#54ec9b;background:#54ec9b33;box-shadow:0 0 0 3px #07170f66,0 0 20px #54ec9b}
+.target.aligned:before,.target.aligned:after{background:#54ec9b}
+.target-label{position:absolute;left:50%;top:calc(50% + 33px);transform:translateX(-50%);padding:3px 8px;border-radius:99px;background:#07170fd9;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;pointer-events:none}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.metric{padding:9px 7px;background:#f4f8f3;border:1px solid #dce5dc;border-radius:9px;text-align:center;min-width:0}
+.metric strong{display:block;font-size:1rem;font-variant-numeric:tabular-nums}
+.metric small{display:block;color:#66756a;font-size:.72rem}
+footer{max-width:760px;margin:12px auto;color:#68766d;font-size:.78rem;text-align:center}
+@media(min-width:600px){body{padding:26px 18px}main{padding:24px}.stage{max-height:62dvh}}
+</style>
+</head>
+<body>
+<main>
+<h1>Szlakownik — prowadzenie do punktu 360°</h1>
+<p class="note">Prywatny prototyp naprowadzania aparatu na znacznik ekranowy, wzorowany na prowadzeniu punktami ze Street View.</p>
+<div class="warning"><strong>Test bez zdjęć:</strong> podgląd aparatu i czujników służy wyłącznie do sprawdzenia naprowadzania. Nie wykonuje zdjęć, nie zapisuje ich, nie pobiera GPS i niczego nie wysyła do serwera ani Supabase.</div>
+<h2>Podgląd i cel</h2>
+<p class="note">Po uruchomieniu ustaw kierunek początkowy. Żółty znacznik pojawi się około 18° na prawo od kierunku bazowego. Porusz telefonem tak, aby przesunąć go do białego celownika pośrodku.</p>
+<div id="cameraStage" class="stage" hidden>
+  <video id="cameraVideo" autoplay playsinline muted aria-label="Podgląd z tylnego aparatu"></video>
+  <div id="targetMarker" class="target" aria-hidden="true"></div>
+  <div class="crosshair" aria-hidden="true"></div>
+  <div class="target-label">NAKIERUJ DO ŚRODKA</div>
+</div>
+<div class="metrics">
+ <div class="metric"><strong id="errorMetric">—</strong><small>odchylenie od celu</small></div>
+ <div class="metric"><strong id="sourceMetric">—</strong><small>źródło czujnika</small></div>
+ <div class="metric"><strong id="qualityMetric">—</strong><small>stan celu</small></div>
+</div>
+<div id="guideStatus" class="status" role="status" aria-live="polite">Uruchom aparat i czujniki, aby rozpocząć test.</div>
+<div class="actions">
+ <button id="startButton" class="primary" type="button">Uruchom aparat i czujniki</button>
+ <button id="calibrateButton" type="button" disabled>Ustaw kierunek początkowy</button>
+ <button id="nextTargetButton" type="button" disabled>Następny punkt +30°</button>
+ <button id="stopButton" type="button" disabled>Zatrzymaj test</button>
+</div>
+<p class="note">Naprowadzanie jest na razie orientacyjne. Pole widzenia obrazu jest szacowane, a dokładność zależy od kalibracji kompasu, czujników oraz sposobu trzymania telefonu. Automatyczna migawka zostanie dodana dopiero po sprawdzeniu tego etapu.</p>
+</main>
+<footer>Szlakownik • SZ-075 • prototyp naprowadzania • brak zdjęć, GPS i wysyłania plików</footer>
+<script type="module" src="/panorama-guide.mjs"></script>
+</body>
+</html>
