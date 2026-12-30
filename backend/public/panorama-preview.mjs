@@ -4,6 +4,12 @@ import {
   orientationMatrix,
   projectTargetToViewport
 } from './panorama-orientation.mjs';
+import {
+  detectBriefFeatures,
+  matchBriefFeatures,
+  estimateRelativeRotation,
+  rotationAngularDifferenceDeg
+} from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
 const DB_VERSION = 1;
@@ -82,13 +88,13 @@ const stitchPanel = document.createElement('section');
 stitchPanel.className = 'panel';
 stitchPanel.style.marginTop = '14px';
 const stitchHeading = document.createElement('h2');
-stitchHeading.textContent = 'Własny algorytm panoramy 360° — etap 1';
+stitchHeading.textContent = 'Własny algorytm panoramy 360° — etap 2';
 const stitchHelp = document.createElement('p');
 stitchHelp.className = 'note';
-stitchHelp.textContent = 'Lokalny podgląd sferyczny z 38 zdjęć. Wykorzystuje znany plan kadrów i ich nakładanie; nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy. Oryginały pozostają bez zmian.';
+stitchHelp.textContent = 'Lokalne wykrywanie wspólnych cech i dopasowanie względnego obrotu sąsiednich kadrów. Gdy para nie ma wystarczających punktów, algorytm zachowuje pozycję planowaną. Oryginały pozostają bez zmian; to nadal prototyp przed pełną korekcją paralaksy i szwów.';
 const stitchButton = document.createElement('button');
 stitchButton.type = 'button';
-stitchButton.textContent = 'Zbuduj roboczy podgląd 360°';
+stitchButton.textContent = 'Zbuduj dopasowany podgląd 360°';
 stitchButton.disabled = true;
 const stitchStatus = document.createElement('pre');
 stitchStatus.className = 'status';
@@ -1111,6 +1117,254 @@ function buildNominalCameraPose(item, referenceOrientation, baseRight, storedOri
   return { forward, right, up };
 }
 
+const STITCH_FEATURE_WIDTH = 320;
+const STITCH_FEATURE_HEIGHT = 240;
+
+function transposeMatrix3(matrix) {
+  return [
+    [matrix[0][0], matrix[1][0], matrix[2][0]],
+    [matrix[0][1], matrix[1][1], matrix[2][1]],
+    [matrix[0][2], matrix[1][2], matrix[2][2]]
+  ];
+}
+
+function multiplyMatrix3(left, right) {
+  const result = Array.from({ length: 3 }, () => [0, 0, 0]);
+  for (let row = 0; row < 3; row += 1) {
+    for (let column = 0; column < 3; column += 1) {
+      for (let inner = 0; inner < 3; inner += 1) {
+        result[row][column] += left[row][inner] * right[inner][column];
+      }
+    }
+  }
+  return result;
+}
+
+function poseToMatrix(pose) {
+  return [
+    [pose.right[0], pose.up[0], pose.forward[0]],
+    [pose.right[1], pose.up[1], pose.forward[1]],
+    [pose.right[2], pose.up[2], pose.forward[2]]
+  ];
+}
+
+function poseFromMatrix(matrix) {
+  return {
+    right: normalize3([matrix[0][0], matrix[1][0], matrix[2][0]]),
+    up: normalize3([matrix[0][1], matrix[1][1], matrix[2][1]]),
+    forward: normalize3([matrix[0][2], matrix[1][2], matrix[2][2]])
+  };
+}
+
+function applyRelativeCameraRotation(previousPose, relativeRotation) {
+  // The matched rays map from camera A to camera B. Camera-to-world poses
+  // therefore advance by the transpose of that relative rotation.
+  return poseFromMatrix(multiplyMatrix3(
+    poseToMatrix(previousPose),
+    transposeMatrix3(relativeRotation)
+  ));
+}
+
+async function extractFeatureSets(records, byIndex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = STITCH_FEATURE_WIDTH;
+  canvas.height = STITCH_FEATURE_HEIGHT;
+  const context = canvas.getContext('2d', {
+    willReadFrequently: true,
+    alpha: false
+  });
+  if (!context) throw new Error('Nie udało się przygotować obrazu do wykrywania punktów.');
+
+  const featureSets = new Map();
+  for (let index = 0; index < PLAN.length; index += 1) {
+    const item = PLAN[index];
+    const record = byIndex.get(item.index);
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(record.blob);
+      context.clearRect(0, 0, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT);
+      context.drawImage(bitmap, 0, 0, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT);
+      const pixels = context.getImageData(0, 0, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT);
+      const features = detectBriefFeatures(pixels, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT, {
+        maxFeatures: 360,
+        threshold: 16
+      });
+      featureSets.set(item.index, { features });
+      stitchStatus.textContent = 'Wykrywanie wspólnych cech: ' + (index + 1) + '/' +
+        TOTAL_FRAMES + ' zdjęć · znaleziono ' + features.length + ' punktów.';
+    } finally {
+      bitmap?.close?.();
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  canvas.width = 0;
+  canvas.height = 0;
+  return featureSets;
+}
+
+function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, kind) {
+  const first = featureSets.get(firstIndex);
+  const second = featureSets.get(secondIndex);
+  const matches = first && second
+    ? matchBriefFeatures(first.features, second.features, {
+        width: STITCH_FEATURE_WIDTH,
+        height: STITCH_FEATURE_HEIGHT,
+        firstRegion: regions?.firstRegion,
+        secondRegion: regions?.secondRegion,
+        ratio: 0.84,
+        maxDistance: 88
+      })
+    : [];
+  const estimate = estimateRelativeRotation(matches, {
+    width: STITCH_FEATURE_WIDTH,
+    height: STITCH_FEATURE_HEIGHT,
+    horizontalFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    thresholdDeg: 2.5,
+    minimumInliers: 7,
+    iterations: 280
+  });
+  return {
+    kind,
+    fromIndex: firstIndex,
+    toIndex: secondIndex,
+    matchCount: matches.length,
+    inlierCount: estimate?.inlierCount || 0,
+    rmseDeg: estimate?.rmseDeg ?? null,
+    confidence: estimate?.confidence || 0,
+    rotation: estimate?.rotation || null
+  };
+}
+
+function summarizeFeatureAlignments(alignments, closures) {
+  const used = alignments.filter(item => item.rotation);
+  const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
+  const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
+  return {
+    attemptedPairs: alignments.length,
+    usedPairs: used.length,
+    totalMatches: alignments.reduce((sum, item) => sum + item.matchCount, 0),
+    totalInliers: inliers,
+    averageRmseDeg: rmseValues.length
+      ? rmseValues.reduce((sum, value) => sum + value, 0) / rmseValues.length
+      : null,
+    closures
+  };
+}
+
+async function refineCameraPoses(records, byIndex, referenceOrientation, baseRight) {
+  const featureSets = await extractFeatureSets(records, byIndex);
+  const poses = new Map();
+  const alignments = [];
+  const closures = [];
+
+  const nominalPose = index => {
+    const item = PLAN.find(candidate => candidate.index === index);
+    const record = byIndex.get(index);
+    return buildNominalCameraPose(
+      item,
+      referenceOrientation,
+      baseRight,
+      record?.orientation || null
+    );
+  };
+
+  const linkPose = (fromIndex, toIndex, fromPose, regions, kind) => {
+    const alignment = buildFeatureAlignment(fromIndex, toIndex, featureSets, regions, kind);
+    alignments.push(alignment);
+    return alignment.rotation
+      ? applyRelativeCameraRotation(fromPose, alignment.rotation)
+      : null;
+  };
+
+  const horizontalAnchor = nominalPose(0);
+  poses.set(0, horizontalAnchor);
+
+  const lowerRegions = {
+    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
+    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
+  };
+  const upperRegions = {
+    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
+    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
+  };
+
+  const lowerAnchor = linkPose(0, 12, horizontalAnchor, lowerRegions, 'poziomy → dolny');
+  const upperAnchor = linkPose(0, 24, horizontalAnchor, upperRegions, 'poziomy → górny');
+  poses.set(12, lowerAnchor || nominalPose(12));
+  poses.set(24, upperAnchor || nominalPose(24));
+
+  const rowItems = [
+    { key: 'horizon', start: 0 },
+    { key: 'lower', start: 12 },
+    { key: 'upper', start: 24 }
+  ];
+  const adjacentRegions = {
+    firstRegion: { minXRatio: 0.39, maxXRatio: 0.99, minYRatio: 0.03, maxYRatio: 0.97 },
+    secondRegion: { minXRatio: 0.01, maxXRatio: 0.61, minYRatio: 0.03, maxYRatio: 0.97 }
+  };
+
+  for (const row of rowItems) {
+    const startPose = poses.get(row.start) || nominalPose(row.start);
+    poses.set(row.start, startPose);
+    let previousPose = startPose;
+    for (let step = 0; step < 11; step += 1) {
+      const fromIndex = row.start + step;
+      const toIndex = row.start + step + 1;
+      const aligned = linkPose(
+        fromIndex,
+        toIndex,
+        previousPose,
+        adjacentRegions,
+        row.key + ' · ' + (step + 1) + '→' + (step + 2)
+      );
+      const nextPose = aligned || nominalPose(toIndex);
+      poses.set(toIndex, nextPose);
+      previousPose = nextPose;
+      stitchStatus.textContent = 'Dopasowywanie wspólnych punktów: ' +
+        alignments.length + '/' + (rowItems.length * 11 + 4) + ' par…';
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    const closing = linkPose(
+      row.start + 11,
+      row.start,
+      previousPose,
+      adjacentRegions,
+      row.key + ' · domknięcie 360°'
+    );
+    if (closing) {
+      const predictedStart = applyRelativeCameraRotation(previousPose, closing.rotation);
+      closures.push({
+        row: row.key,
+        errorDeg: rotationAngularDifferenceDeg(
+          poseToMatrix(startPose),
+          poseToMatrix(predictedStart)
+        )
+      });
+    } else {
+      closures.push({ row: row.key, errorDeg: null });
+    }
+  }
+
+  const zenithRegions = {
+    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
+    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
+  };
+  const nadirRegions = {
+    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
+    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
+  };
+  const zenithPose = linkPose(24, 36, poses.get(24) || nominalPose(24), zenithRegions, 'górny → zenit');
+  const nadirPose = linkPose(12, 37, poses.get(12) || nominalPose(12), nadirRegions, 'dolny → nadir');
+  poses.set(36, zenithPose || nominalPose(36));
+  poses.set(37, nadirPose || nominalPose(37));
+
+  return {
+    poses,
+    summary: summarizeFeatureAlignments(alignments, closures)
+  };
+}
+
 function smoothFeatherWeight(normalizedEdgeDistance) {
   const value = Math.max(0, Math.min(1, normalizedEdgeDistance / 0.18));
   return value * value * (3 - 2 * value);
@@ -1149,6 +1403,9 @@ async function createLocalSphericalPreview(records, session) {
   if (missing.length) {
     throw new Error('Brakuje ujęć: ' + missing.map(item => item.index + 1).join(', ') + '.');
   }
+
+  stitchStatus.textContent = 'Przygotowuję lokalne dopasowanie 38 kadrów…';
+  const alignment = await refineCameraPoses(records, byIndex, referenceOrientation, baseRight);
 
   const outputWidth = STITCH_PREVIEW_WIDTH;
   const outputHeight = STITCH_PREVIEW_HEIGHT;
@@ -1203,7 +1460,7 @@ async function createLocalSphericalPreview(records, session) {
       sourceCanvas.width = 0;
       sourceCanvas.height = 0;
 
-      const pose = buildNominalCameraPose(item, referenceOrientation, baseRight, record.orientation || null);
+      const pose = alignment.poses.get(item.index) || buildNominalCameraPose(item, referenceOrientation, baseRight, record.orientation || null);
       const focalLength = (width / 2) / Math.tan(horizontalFov / 2);
       const verticalFov = 2 * Math.atan(Math.tan(horizontalFov / 2) * height / width);
       const verticalFocalLength = (height / 2) / Math.tan(verticalFov / 2);
@@ -1225,7 +1482,13 @@ async function createLocalSphericalPreview(records, session) {
 
         const edgeX = Math.min(sourceX, width - 1 - sourceX) / (width / 2);
         const edgeY = Math.min(sourceY, height - 1 - sourceY) / (height / 2);
-        const weight = Math.max(0.015, smoothFeatherWeight(Math.min(edgeX, edgeY)));
+        const feather = smoothFeatherWeight(Math.min(edgeX, edgeY));
+        const centreWeight = Math.pow(
+          1 / (1 + cameraX * cameraX + cameraY * cameraY),
+          3
+        );
+        const weight = feather * centreWeight;
+        if (weight <= 0.0005) continue;
         sampleBilinear(pixels, width, height, sourceX, sourceY, sampledColor);
         sumRed[offset] += sampledColor[0] * weight;
         sumGreen[offset] += sampledColor[1] * weight;
@@ -1275,7 +1538,8 @@ async function createLocalSphericalPreview(records, session) {
     blob,
     coveredPercent: coveredPixels / pixelCount * 100,
     width: outputWidth,
-    height: outputHeight
+    height: outputHeight,
+    alignmentSummary: alignment.summary
   };
 }
 
@@ -1298,9 +1562,22 @@ async function buildLocalSphericalPreview() {
     previewUrls.push(stitchPreviewUrl);
     stitchImage.src = stitchPreviewUrl;
     stitchImage.hidden = false;
-    stitchStatus.textContent = 'Wstępny podgląd gotowy: ' + result.width + '×' + result.height +
+    const alignment = result.alignmentSummary;
+    const closureText = alignment.closures
+      .map(item => item.row + ': ' + (Number.isFinite(item.errorDeg)
+        ? item.errorDeg.toFixed(1).replace('.', ',') + '°'
+        : 'brak dopasowania'))
+      .join(' · ');
+    const meanRmse = Number.isFinite(alignment.averageRmseDeg)
+      ? alignment.averageRmseDeg.toFixed(2).replace('.', ',') + '°'
+      : 'brak danych';
+    stitchStatus.textContent = 'Dopasowany podgląd gotowy: ' + result.width + '×' + result.height +
       ' px. Pokrycie sfery: ' + result.coveredPercent.toFixed(1).replace('.', ',') +
-      '%. To etap geometrii nominalnej — następny etap będzie dopasowywał wspólne punkty i poprawiał łączenia.';
+      '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
+      ', zgodne punkty: ' + alignment.totalInliers +
+      ', średni błąd dopasowania: ' + meanRmse +
+      '. Kontrola domknięcia rzędów: ' + closureText +
+      '. Pary bez wystarczających cech pozostawiono na geometrii nominalnej.';
   } catch (error) {
     stitchStatus.textContent = error?.message || 'Nie udało się zbudować podglądu sferycznego.';
   } finally {
