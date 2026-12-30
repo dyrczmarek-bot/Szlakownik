@@ -4,6 +4,7 @@ import {
   detectBriefFeatures,
   matchBriefFeatures,
   estimateRelativeRotation,
+  estimateRelativeRotationAcrossFov,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   inspectRotationPoseGraph,
@@ -113,10 +114,9 @@ function rotateImageData(data, width, height, degrees) {
   return output;
 }
 
-function syntheticMatches(rotation, count = 28) {
+function syntheticMatches(rotation, count = 28, horizontalFovDeg = 68) {
   const width = 320;
   const height = 240;
-  const horizontalFovDeg = 68;
   const matches = [];
   for (let index = 0; index < count; index += 1) {
     const x = 0.18 + (index % 7) * 0.075;
@@ -238,6 +238,26 @@ test('RANSAC estimates camera rotation despite several false feature matches', (
   assert.ok(result.rmseDeg < 0.5, 'inlier reprojection should be angularly tight');
   assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8,
     'estimated rotation should be close to the known camera rotation');
+});
+
+test('adaptive FOV estimation recovers a camera rotation with a different true field of view', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 80);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [60, 64, 68, 72, 76, 80, 84],
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.ok(result.rotation, 'a supported FOV candidate should recover the rotation');
+  assert.equal(result.horizontalFovDeg, 80, 'the true FOV should be selected');
+  assert.ok(result.inlierCount >= 24, 'real correspondences should dominate the outliers');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+  assert.deepEqual(result.testedFovDegs, [68, 64, 72, 60, 76, 80, 84]
+    .sort((left, right) => Math.abs(left - 68) - Math.abs(right - 68) || left - right));
 });
 
 test('rotation estimator rejects too few correspondences', () => {
