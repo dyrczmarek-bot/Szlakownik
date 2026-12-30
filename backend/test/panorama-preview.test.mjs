@@ -29,6 +29,16 @@ test('feature matching module is served only through the protected private previ
   assert.ok(server.includes("if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);"));
 });
 
+test('preview exposes per-pair feature counts, failed pairs and low-confidence estimates', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /firstFeatureCount/);
+  assert.match(source, /secondFeatureCount/);
+  assert.match(source, /failures:/);
+  assert.match(source, /lowConfidence:/);
+  assert.match(source, /Pary bez dopasowania/);
+  assert.match(source, /Słabe dopasowania/);
+});
+
 test('preview uses feature matches and robust relative camera rotation for local alignment', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.ok(source.includes("from './panorama-stitching.mjs'"));
