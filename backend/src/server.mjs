@@ -63,6 +63,10 @@ const PANORAMA_ORIENTATION_SCRIPT = await readFile(
   new URL('../public/panorama-orientation.mjs', import.meta.url),
   'utf8'
 );
+const PANORAMA_STITCHING_SCRIPT = await readFile(
+  new URL('../public/panorama-stitching.mjs', import.meta.url),
+  'utf8'
+);
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -1255,6 +1259,20 @@ async function handle(req, res) {
   if (req.method === 'GET' && path === '/panorama-orientation.mjs') {
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     const body = Buffer.from(PANORAMA_ORIENTATION_SCRIPT);
+    res.writeHead(200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(body);
+  }
+  if (req.method === 'GET' && path === '/panorama-stitching.mjs') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    const body = Buffer.from(PANORAMA_STITCHING_SCRIPT);
     res.writeHead(200, {
       'content-type': 'text/javascript; charset=utf-8',
       'content-length': body.length,

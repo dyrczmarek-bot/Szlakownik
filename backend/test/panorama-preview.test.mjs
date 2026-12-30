@@ -21,6 +21,29 @@ test('camera preview routes require server-side HTTP Basic authentication', asyn
   assert.match(server, /new URL\('\.\.\/public\/panorama-preview\.mjs'/);
 });
 
+test('feature matching module is served only through the protected private preview route', async () => {
+  const server = await readFile(serverUrl, 'utf8');
+  assert.ok(server.includes("PANORAMA_STITCHING_SCRIPT = await readFile"));
+  assert.ok(server.includes("new URL('../public/panorama-stitching.mjs', import.meta.url)"));
+  assert.ok(server.includes("path === '/panorama-stitching.mjs'"));
+  assert.ok(server.includes("if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);"));
+});
+
+test('preview uses feature matches and robust relative camera rotation for local alignment', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.ok(source.includes("from './panorama-stitching.mjs'"));
+  assert.match(source, /detectBriefFeatures/);
+  assert.match(source, /matchBriefFeatures/);
+  assert.match(source, /estimateRelativeRotation/);
+  assert.match(source, /Dopasowywanie wspólnych punktów/);
+  assert.match(source, /estimateRelativeRotation/);
+  assert.match(source, /async function refineCameraPoses/);
+  assert.match(source, /applyRelativeCameraRotation/);
+  assert.match(source, /Dopasowane pary/);
+  assert.match(source, /centreWeight/);
+  assert.match(source, /Oryginały pozostają bez zmian/);
+});
+
 test('preview page loads its same-origin module and explains test-only local storage', async () => {
   const server = await readFile(serverUrl, 'utf8');
   const marker = 'const PANORAMA_PREVIEW_HTML = ';
@@ -40,7 +63,7 @@ test('preview page loads its same-origin module and explains test-only local sto
 
 test('camera preview module is valid and keeps test frames separate from the photo gallery', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  const withoutImport = source.replace(/^import[\s\S]*?;\s*/, '');
+  const withoutImport = source.replace(/^import[\s\S]*?;\s*/gm, '');
   assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-preview.mjs' }));
   assert.match(source, /szlakownik_panorama_camera_test_v1/);
   assert.match(source, /facingMode: \{ ideal: 'environment' \}/);
@@ -68,23 +91,23 @@ test('camera capture continues from the completed upward calibration into the lo
   assert.match(source, /item\.ring === 'upper' \? 45 : item\.ring === 'lower' \? -45 : 0/);
 });
 
-test('the first spherical panorama renderer uses all 38 local frames and feather blending', async () => {
+test('the feature-aligned spherical panorama renderer uses all 38 local frames', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /Własny algorytm panoramy 360° — etap 1/);
-  assert.match(source, /Zbuduj roboczy podgląd 360°/);
+  assert.match(source, /Własny algorytm panoramy 360° — etap 2/);
+  assert.match(source, /Zbuduj dopasowany podgląd 360°/);
   assert.match(source, /STITCH_PREVIEW_WIDTH = 1024/);
   assert.match(source, /STITCH_PREVIEW_HEIGHT = 512/);
   assert.match(source, /async function createLocalSphericalPreview\(records, session\)/);
-  assert.match(source, /PLAN\.filter\(item => !byIndex\.has\(item\.index\)\)/);
-  assert.match(source, /buildNominalCameraPose\(item, referenceOrientation, baseRight, record\.orientation \|\| null\)/);
+  assert.match(source, /async function refineCameraPoses/);
+  assert.match(source, /matchBriefFeatures/);
+  assert.match(source, /estimateRelativeRotation/);
+  assert.match(source, /Dopasowywanie wspólnych punktów/);
   assert.match(source, /smoothFeatherWeight/);
   assert.match(source, /sampleBilinear/);
   assert.match(source, /outputContext\.putImageData/);
-  assert.match(source, /toBlob\(result => result[\s\S]*?'image\/png'/);
-  assert.match(source, /CoveredPercent|coveredPercent/);
+  assert.match(source, /coveredPercent/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
-  assert.match(source, /nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy/);
 });
 
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
