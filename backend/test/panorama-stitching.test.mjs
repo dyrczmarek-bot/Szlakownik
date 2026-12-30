@@ -260,6 +260,24 @@ test('adaptive FOV estimation recovers a camera rotation with a different true f
     .sort((left, right) => Math.abs(left - 68) - Math.abs(right - 68) || left - right));
 });
 
+test('adaptive FOV search can recover a camera field of view below the previous 60-degree limit', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 52);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88],
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.ok(result.rotation, 'a lower-FOV candidate should recover the rotation');
+  assert.equal(result.horizontalFovDeg, 52, 'the true sub-60-degree FOV should be selected');
+  assert.ok(result.inlierCount >= 24, 'real correspondences should dominate the outliers');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
 test('rotation estimator rejects too few correspondences', () => {
   assert.equal(estimateRelativeRotation([
     { a: { x: 20, y: 30 }, b: { x: 25, y: 32 } },
