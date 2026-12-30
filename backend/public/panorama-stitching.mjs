@@ -65,12 +65,33 @@ function fastCornerScore(gray, width, x, y, threshold) {
   return best > threshold ? best : 0;
 }
 
-function describeFeature(gray, width, x, y) {
+function featureOrientation(gray, width, x, y) {
+  let momentX = 0;
+  let momentY = 0;
+  for (let offsetY = -BRIEF_RADIUS; offsetY <= BRIEF_RADIUS; offsetY += 1) {
+    for (let offsetX = -BRIEF_RADIUS; offsetX <= BRIEF_RADIUS; offsetX += 1) {
+      if (offsetX * offsetX + offsetY * offsetY > BRIEF_RADIUS * BRIEF_RADIUS) continue;
+      const intensity = gray[(y + offsetY) * width + x + offsetX];
+      momentX += offsetX * intensity;
+      momentY += offsetY * intensity;
+    }
+  }
+  if (Math.abs(momentX) + Math.abs(momentY) < 1e-6) return 0;
+  return Math.atan2(momentY, momentX);
+}
+
+function describeFeature(gray, width, x, y, angle) {
   const descriptor = new Uint32Array(DESCRIPTOR_WORDS);
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
   for (let bit = 0; bit < DESCRIPTOR_BITS; bit += 1) {
     const [first, second] = BRIEF_PATTERN[bit];
-    const firstValue = gray[(y + first.y) * width + x + first.x];
-    const secondValue = gray[(y + second.y) * width + x + second.x];
+    const firstX = Math.round(first.x * cosine - first.y * sine);
+    const firstY = Math.round(first.x * sine + first.y * cosine);
+    const secondX = Math.round(second.x * cosine - second.y * sine);
+    const secondY = Math.round(second.x * sine + second.y * cosine);
+    const firstValue = gray[(y + firstY) * width + x + firstX];
+    const secondValue = gray[(y + secondY) * width + x + secondX];
     if (firstValue < secondValue) {
       descriptor[bit >>> 5] |= (1 << (bit & 31));
     }
@@ -141,12 +162,16 @@ export function detectBriefFeatures(imageData, width, height, options = {}) {
     if (selected.length >= maxFeatures) break;
   }
 
-  return selected.map(point => ({
-    x: point.x,
-    y: point.y,
-    score: point.score,
-    descriptor: describeFeature(gray, width, point.x, point.y)
-  }));
+  return selected.map(point => {
+    const angle = featureOrientation(gray, width, point.x, point.y);
+    return {
+      x: point.x,
+      y: point.y,
+      score: point.score,
+      angle,
+      descriptor: describeFeature(gray, width, point.x, point.y, angle)
+    };
+  });
 }
 
 function popcount32(input) {
