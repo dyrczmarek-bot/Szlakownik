@@ -336,6 +336,7 @@ test('global FOV calibration uses a weighted median of reliable pair estimates',
   assert.equal(result.horizontalFovDeg, 48);
   assert.equal(result.sampleCount, 3);
   assert.equal(result.usedFallback, false);
+  assert.equal(result.layoutSupported, true);
 });
 
 test('global FOV calibration preserves a measured narrow field of view and reports capture gaps', () => {
