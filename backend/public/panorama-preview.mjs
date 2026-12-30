@@ -9,7 +9,8 @@ import {
   matchBriefFeatures,
   estimateRelativeRotation,
   rotationAngularDifferenceDeg,
-  optimizeRotationPoseGraph
+  optimizeRotationPoseGraph,
+  selectPoseGraphCandidatePairs
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -1203,7 +1204,7 @@ async function extractFeatureSets(records, byIndex) {
   return featureSets;
 }
 
-function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, kind) {
+function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, kind, matchOptions = {}) {
   const first = featureSets.get(firstIndex);
   const second = featureSets.get(secondIndex);
   const matches = first && second
@@ -1212,8 +1213,8 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
         height: STITCH_FEATURE_HEIGHT,
         firstRegion: regions?.firstRegion,
         secondRegion: regions?.secondRegion,
-        ratio: 0.84,
-        maxDistance: 88
+        ratio: Number.isFinite(matchOptions.ratio) ? matchOptions.ratio : 0.84,
+        maxDistance: Number.isFinite(matchOptions.maxDistance) ? matchOptions.maxDistance : 88
       })
     : [];
   const countInRegion = (features, region) => features.filter(feature =>
@@ -1229,9 +1230,9 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
     horizontalFovDeg: STITCH_HORIZONTAL_FOV_DEG,
-    thresholdDeg: 2.5,
-    minimumInliers: 7,
-    iterations: 280
+    thresholdDeg: Number.isFinite(matchOptions.thresholdDeg) ? matchOptions.thresholdDeg : 2.5,
+    minimumInliers: Number.isFinite(matchOptions.minimumInliers) ? matchOptions.minimumInliers : 7,
+    iterations: Number.isFinite(matchOptions.iterations) ? matchOptions.iterations : 280
   });
   return {
     kind,
@@ -1261,7 +1262,9 @@ function summarizeFeatureAlignments(alignments, graph) {
       ? rmseValues.reduce((sum, value) => sum + value, 0) / rmseValues.length
       : null,
     failures: alignments
-      .filter(item => !item.rotation)
+      .filter(item => !item.rotation && !used.some(success =>
+        success.fromIndex === item.fromIndex && success.toIndex === item.toIndex
+      ))
       .map(item => ({
         kind: item.kind,
         firstFeatureCount: item.firstFeatureCount,
@@ -1295,7 +1298,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   const initialPoses = new Map();
   const alignments = [];
   const graphEdges = [];
-  const totalPairs = 62;
+  const totalPairs = 126;
 
   const nominalPose = index => {
     const item = PLAN.find(candidate => candidate.index === index);
@@ -1396,6 +1399,79 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   };
   await addAlignment(24, 36, zenithRegions, 'górny → zenit');
   await addAlignment(12, 37, nadirRegions, 'dolny → nadir');
+
+  // Search for alternative image overlaps to bridge disconnected components,
+  // then add independent loop constraints so the graph can verify itself.
+  const fullFrameRegions = {
+    firstRegion: { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 },
+    secondRegion: { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 }
+  };
+  const maxAdditionalAttempts = 64;
+  let additionalAttempts = 0;
+  let additionalConnections = 0;
+  let additionalLoopEdges = 0;
+  for (; additionalAttempts < maxAdditionalAttempts; additionalAttempts += 1) {
+    const candidateSet = selectPoseGraphCandidatePairs(
+      initialPoses,
+      graphEdges,
+      alignments,
+      { maxCenterAngleDeg: 88, limit: 240 }
+    );
+    let candidate = candidateSet.candidates.find(item => item.crossesComponents);
+    if (!candidate && candidateSet.componentCount > 1) {
+      const expanded = selectPoseGraphCandidatePairs(
+        initialPoses,
+        graphEdges,
+        alignments,
+        { maxCenterAngleDeg: 108, limit: 240 }
+      );
+      candidate = expanded.candidates.find(item => item.crossesComponents);
+    }
+    if (!candidate && candidateSet.componentCount === 1 && candidateSet.cycleRank < 8) {
+      candidate = candidateSet.candidates[0] || null;
+    }
+    if (!candidate) break;
+
+    const beforeComponents = candidateSet.componentCount;
+    const beforeCycleRank = candidateSet.cycleRank;
+    const bridgeKind = 'graf dodatkowy · ' + (candidate.fromIndex + 1) +
+      '↔' + (candidate.toIndex + 1) + ' · ' + candidate.angleDeg.toFixed(1) + '°';
+    stitchStatus.textContent = 'Wyszukiwanie dodatkowych połączeń: ' +
+      (additionalAttempts + 1) + '/' + maxAdditionalAttempts +
+      ' · ' + beforeComponents + ' grup · ' + beforeCycleRank + ' cykli kontrolnych…';
+
+    const alignment = buildFeatureAlignment(
+      candidate.fromIndex,
+      candidate.toIndex,
+      featureSets,
+      fullFrameRegions,
+      bridgeKind,
+      { ratio: 0.88, maxDistance: 96, thresholdDeg: 2.5, minimumInliers: 7, iterations: 320 }
+    );
+    alignments.push(alignment);
+    if (alignment.rotation) {
+      const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
+      const confidence = 0.35 + 0.65 * alignment.confidence;
+      const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
+      const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
+      graphEdges.push({
+        fromIndex: candidate.fromIndex,
+        toIndex: candidate.toIndex,
+        rotation: alignment.rotation,
+        weight,
+        kind: bridgeKind
+      });
+      const afterConnectivity = selectPoseGraphCandidatePairs(
+        initialPoses,
+        graphEdges,
+        alignments,
+        { maxCenterAngleDeg: 108, limit: 1 }
+      );
+      if (afterConnectivity.componentCount < beforeComponents) additionalConnections += 1;
+      else additionalLoopEdges += 1;
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
 
   const graph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
     fixedNodeIds: [0],
@@ -1648,8 +1724,12 @@ async function buildLocalSphericalPreview() {
       ', średni błąd dopasowania: ' + meanRmse +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
-      ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe, ' +
-      graph.iterations + ' iteracji; średnia reszta ważona ' + graphBefore +
+      ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +
+      graph.componentSizes.join('/') + ' kadrów), ' + graph.cycleRank +
+      ' cykli kontrolnych; dodatkowe próby ' + additionalAttempts +
+      ', nowe mosty ' + additionalConnections + ', połączenia kontrolne ' +
+      additionalLoopEdges + ', ' + graph.iterations +
+      ' iteracji; średnia reszta ważona ' + graphBefore +
       ' → ' + graphAverage + ', maksymalna reszta ' +
       (Number.isFinite(graph.maxResidualAfterDeg)
         ? graph.maxResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
