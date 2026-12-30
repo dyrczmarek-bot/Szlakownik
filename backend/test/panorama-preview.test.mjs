@@ -68,6 +68,35 @@ test('camera capture continues from the completed upward calibration into the lo
   assert.match(source, /item\.ring === 'upper' \? 45 : item\.ring === 'lower' \? -45 : 0/);
 });
 
+test('the first spherical panorama renderer uses all 38 local frames and feather blending', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /Własny algorytm panoramy 360° — etap 1/);
+  assert.match(source, /Zbuduj roboczy podgląd 360°/);
+  assert.match(source, /STITCH_PREVIEW_WIDTH = 1024/);
+  assert.match(source, /STITCH_PREVIEW_HEIGHT = 512/);
+  assert.match(source, /async function createLocalSphericalPreview\(records, session\)/);
+  assert.match(source, /PLAN\.filter\(item => !byIndex\.has\(item\.index\)\)/);
+  assert.match(source, /buildNominalCameraPose\(item, referenceOrientation, baseRight, record\.orientation \|\| null\)/);
+  assert.match(source, /smoothFeatherWeight/);
+  assert.match(source, /sampleBilinear/);
+  assert.match(source, /outputContext\.putImageData/);
+  assert.match(source, /toBlob\(result => result[\s\S]*?'image\/png'/);
+  assert.match(source, /CoveredPercent|coveredPercent/);
+  assert.match(source, /stitchButton\.disabled = !complete/);
+  assert.match(source, /createObjectURL\(result\.blob\)/);
+  assert.match(source, /nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy/);
+});
+
+test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /async function saveFrame\(sessionId, index, blob, width, height, orientation = null\)/);
+  assert.match(source, /orientation,/);
+  assert.match(source, /const capturedOrientation = normalizeOrientation\(latestCaptureOrientation\)/);
+  assert.match(source, /orientationMatrix/);
+  assert.match(source, /poseFromStoredOrientation/);
+  assert.match(source, /record\.orientation \|\| null/);
+  assert.doesNotMatch(source, /fetch\s*\(/);
+});
 test('completed panorama series has a local read-only image quality check', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /Kontrola jakości 38 zdjęć/);

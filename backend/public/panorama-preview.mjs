@@ -1,6 +1,7 @@
 import {
   createTargetWorldVector,
   normalizeOrientation,
+  orientationMatrix,
   projectTargetToViewport
 } from './panorama-orientation.mjs';
 
@@ -76,6 +77,34 @@ qualityOutput.setAttribute('aria-live', 'polite');
 qualityOutput.textContent = 'Kontrola będzie dostępna po otwarciu kompletnej serii 38 ujęć.';
 qualityPanel.append(qualityHeading, qualityHelp, qualityButton, qualityOutput);
 reviewGrid.after(qualityPanel);
+
+const stitchPanel = document.createElement('section');
+stitchPanel.className = 'panel';
+stitchPanel.style.marginTop = '14px';
+const stitchHeading = document.createElement('h2');
+stitchHeading.textContent = 'Własny algorytm panoramy 360° — etap 1';
+const stitchHelp = document.createElement('p');
+stitchHelp.className = 'note';
+stitchHelp.textContent = 'Lokalny podgląd sferyczny z 38 zdjęć. Wykorzystuje znany plan kadrów i ich nakładanie; nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy. Oryginały pozostają bez zmian.';
+const stitchButton = document.createElement('button');
+stitchButton.type = 'button';
+stitchButton.textContent = 'Zbuduj roboczy podgląd 360°';
+stitchButton.disabled = true;
+const stitchStatus = document.createElement('pre');
+stitchStatus.className = 'status';
+stitchStatus.setAttribute('role', 'status');
+stitchStatus.setAttribute('aria-live', 'polite');
+stitchStatus.textContent = 'Podgląd będzie dostępny po otwarciu kompletnej serii 38 ujęć.';
+const stitchImage = document.createElement('img');
+stitchImage.alt = 'Roboczy, płaski podgląd equirektangularny panoramy 360 stopni';
+stitchImage.hidden = true;
+stitchImage.style.width = '100%';
+stitchImage.style.height = 'auto';
+stitchImage.style.marginTop = '12px';
+stitchImage.style.borderRadius = '12px';
+stitchImage.style.background = '#101814';
+stitchPanel.append(stitchHeading, stitchHelp, stitchButton, stitchStatus, stitchImage);
+qualityPanel.after(stitchPanel);
 
 
 const orientationPanel = document.createElement('section');
@@ -220,6 +249,7 @@ let currentIndex = 0;
 let retakeIndex = null;
 let previewUrls = [];
 let cameraStarting = false;
+let stitchPreviewUrl = null;
 let latestCaptureOrientation = null;
 let captureOrientationSource = null;
 let referenceOrientation = null;
@@ -399,7 +429,7 @@ async function createSession() {
   }
 }
 
-async function saveFrame(sessionId, index, blob, width, height) {
+async function saveFrame(sessionId, index, blob, width, height, orientation = null) {
   const db = await openDatabase();
   try {
     const tx = db.transaction(['sessions', 'frames'], 'readwrite');
@@ -407,6 +437,7 @@ async function saveFrame(sessionId, index, blob, width, height) {
     const frames = tx.objectStore('frames');
     frames.put({
       sessionId, index, blob, width, height,
+      orientation,
       byteSize: blob.size,
       mimeType: 'image/jpeg',
       capturedAt: Date.now()
@@ -545,6 +576,7 @@ function stopCamera() {
 function clearPreviewUrls() {
   for (const url of previewUrls) URL.revokeObjectURL(url);
   previewUrls = [];
+  stitchPreviewUrl = null;
 }
 
 function resizeCaptureStage() {
@@ -1032,6 +1064,252 @@ async function runLocalQualityCheck() {
 
 qualityButton.addEventListener('click', runLocalQualityCheck);
 
+const STITCH_HORIZONTAL_FOV_DEG = 68;
+const STITCH_PREVIEW_WIDTH = 1024;
+const STITCH_PREVIEW_HEIGHT = 512;
+
+function cross3(left, right) {
+  return [
+    left[1] * right[2] - left[2] * right[1],
+    left[2] * right[0] - left[0] * right[2],
+    left[0] * right[1] - left[1] * right[0]
+  ];
+}
+
+function normalize3(vector) {
+  const magnitude = Math.hypot(...vector);
+  if (!Number.isFinite(magnitude) || magnitude < 1e-8) return [0, 0, 1];
+  return vector.map(value => value / magnitude);
+}
+
+function poseFromStoredOrientation(orientation) {
+  const matrix = orientationMatrix(orientation);
+  return {
+    right: [matrix[0][0], matrix[1][0], matrix[2][0]],
+    up: [matrix[0][1], matrix[1][1], matrix[2][1]],
+    forward: [-matrix[0][2], -matrix[1][2], -matrix[2][2]]
+  };
+}
+
+function buildNominalCameraPose(item, referenceOrientation, baseRight, storedOrientation = null) {
+  if (storedOrientation) return poseFromStoredOrientation(storedOrientation);
+  if (item.ring === 'zenith' || item.ring === 'nadir') {
+    const forward = item.ring === 'zenith' ? [0, 0, 1] : [0, 0, -1];
+    return { forward, right: baseRight, up: normalize3(cross3(baseRight, forward)) };
+  }
+
+  const elevation = item.ring === 'upper' ? 45 : item.ring === 'lower' ? -45 : 0;
+  const forward = referenceOrientation
+    ? createTargetWorldVector(referenceOrientation, item.bearing, elevation)
+    : (() => {
+        const yaw = item.bearing * Math.PI / 180;
+        const pitch = elevation * Math.PI / 180;
+        return [Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)];
+      })();
+  const right = normalize3(cross3(forward, [0, 0, 1]));
+  const up = normalize3(cross3(right, forward));
+  return { forward, right, up };
+}
+
+function smoothFeatherWeight(normalizedEdgeDistance) {
+  const value = Math.max(0, Math.min(1, normalizedEdgeDistance / 0.18));
+  return value * value * (3 - 2 * value);
+}
+
+function sampleBilinear(data, width, height, x, y, result) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const x1 = Math.min(width - 1, x0 + 1);
+  const y1 = Math.min(height - 1, y0 + 1);
+  const fx = x - x0;
+  const fy = y - y0;
+  const i00 = (y0 * width + x0) * 4;
+  const i10 = (y0 * width + x1) * 4;
+  const i01 = (y1 * width + x0) * 4;
+  const i11 = (y1 * width + x1) * 4;
+  for (let channel = 0; channel < 3; channel += 1) {
+    const top = data[i00 + channel] * (1 - fx) + data[i10 + channel] * fx;
+    const bottom = data[i01 + channel] * (1 - fx) + data[i11 + channel] * fx;
+    result[channel] = top * (1 - fy) + bottom * fy;
+  }
+}
+
+async function createLocalSphericalPreview(records, session) {
+  if (typeof createImageBitmap !== 'function') {
+    throw new Error('Chrome nie udostępnia lokalnego dekodowania obrazów.');
+  }
+  const byIndex = new Map(records.map(frame => [frame.index, frame]));
+  const firstStoredOrientation = records.find(frame => frame.orientation)?.orientation || null;
+  const referenceOrientation = session?.referenceOrientation || firstStoredOrientation || null;
+  const baseForward = referenceOrientation
+    ? createTargetWorldVector(referenceOrientation, 0, 0)
+    : [0, 1, 0];
+  const baseRight = normalize3([baseForward[1], -baseForward[0], 0]);
+  const missing = PLAN.filter(item => !byIndex.has(item.index));
+  if (missing.length) {
+    throw new Error('Brakuje ujęć: ' + missing.map(item => item.index + 1).join(', ') + '.');
+  }
+
+  const outputWidth = STITCH_PREVIEW_WIDTH;
+  const outputHeight = STITCH_PREVIEW_HEIGHT;
+  const pixelCount = outputWidth * outputHeight;
+  const sumRed = new Float32Array(pixelCount);
+  const sumGreen = new Float32Array(pixelCount);
+  const sumBlue = new Float32Array(pixelCount);
+  const sumWeight = new Float32Array(pixelCount);
+  const rayX = new Float32Array(pixelCount);
+  const rayY = new Float32Array(pixelCount);
+  const rayZ = new Float32Array(pixelCount);
+
+  for (let y = 0; y < outputHeight; y += 1) {
+    const latitude = Math.PI / 2 - Math.PI * (y + 0.5) / outputHeight;
+    const cosLatitude = Math.cos(latitude);
+    const sinLatitude = Math.sin(latitude);
+    for (let x = 0; x < outputWidth; x += 1) {
+      const longitude = -Math.PI + 2 * Math.PI * (x + 0.5) / outputWidth;
+      const offset = y * outputWidth + x;
+      rayX[offset] = baseRight[0] * cosLatitude * Math.sin(longitude) +
+        baseForward[0] * cosLatitude * Math.cos(longitude);
+      rayY[offset] = baseRight[1] * cosLatitude * Math.sin(longitude) +
+        baseForward[1] * cosLatitude * Math.cos(longitude);
+      rayZ[offset] = sinLatitude;
+    }
+  }
+
+  const horizontalFov = STITCH_HORIZONTAL_FOV_DEG * Math.PI / 180;
+  const sampledColor = [0, 0, 0];
+  let loaded = 0;
+  for (const item of PLAN) {
+    const record = byIndex.get(item.index);
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(record.blob);
+      const width = bitmap.width;
+      const height = bitmap.height;
+      if (!width || !height) {
+        throw new Error('Ujęcie ' + (item.index + 1) + ' ma nieprawidłowe wymiary.');
+      }
+
+      const sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = width;
+      sourceCanvas.height = height;
+      const sourceContext = sourceCanvas.getContext('2d', {
+        willReadFrequently: true,
+        alpha: false
+      });
+      if (!sourceContext) throw new Error('Nie udało się odczytać ujęcia ' + (item.index + 1) + '.');
+      sourceContext.drawImage(bitmap, 0, 0, width, height);
+      const pixels = sourceContext.getImageData(0, 0, width, height).data;
+      sourceCanvas.width = 0;
+      sourceCanvas.height = 0;
+
+      const pose = buildNominalCameraPose(item, referenceOrientation, baseRight, record.orientation || null);
+      const focalLength = (width / 2) / Math.tan(horizontalFov / 2);
+      const verticalFov = 2 * Math.atan(Math.tan(horizontalFov / 2) * height / width);
+      const verticalFocalLength = (height / 2) / Math.tan(verticalFov / 2);
+      const centerX = (width - 1) / 2;
+      const centerY = (height - 1) / 2;
+
+      for (let offset = 0; offset < pixelCount; offset += 1) {
+        const depth = rayX[offset] * pose.forward[0] +
+          rayY[offset] * pose.forward[1] + rayZ[offset] * pose.forward[2];
+        if (depth <= 0.001) continue;
+
+        const cameraX = (rayX[offset] * pose.right[0] +
+          rayY[offset] * pose.right[1] + rayZ[offset] * pose.right[2]) / depth;
+        const cameraY = (rayX[offset] * pose.up[0] +
+          rayY[offset] * pose.up[1] + rayZ[offset] * pose.up[2]) / depth;
+        const sourceX = centerX + cameraX * focalLength;
+        const sourceY = centerY - cameraY * verticalFocalLength;
+        if (sourceX < 0 || sourceY < 0 || sourceX > width - 1 || sourceY > height - 1) continue;
+
+        const edgeX = Math.min(sourceX, width - 1 - sourceX) / (width / 2);
+        const edgeY = Math.min(sourceY, height - 1 - sourceY) / (height / 2);
+        const weight = Math.max(0.015, smoothFeatherWeight(Math.min(edgeX, edgeY)));
+        sampleBilinear(pixels, width, height, sourceX, sourceY, sampledColor);
+        sumRed[offset] += sampledColor[0] * weight;
+        sumGreen[offset] += sampledColor[1] * weight;
+        sumBlue[offset] += sampledColor[2] * weight;
+        sumWeight[offset] += weight;
+      }
+    } finally {
+      bitmap?.close?.();
+    }
+
+    loaded += 1;
+    stitchStatus.textContent = 'Składanie wstępnego podglądu: ' + loaded + '/' + TOTAL_FRAMES + ' zdjęć…';
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+
+  const outputCanvas = document.createElement('canvas');
+  outputCanvas.width = outputWidth;
+  outputCanvas.height = outputHeight;
+  const outputContext = outputCanvas.getContext('2d', { alpha: true });
+  if (!outputContext) throw new Error('Nie udało się utworzyć obrazu panoramy.');
+  const output = outputContext.createImageData(outputWidth, outputHeight);
+  let coveredPixels = 0;
+  for (let offset = 0; offset < pixelCount; offset += 1) {
+    const weight = sumWeight[offset];
+    const target = offset * 4;
+    if (weight <= 0) {
+      output.data[target + 3] = 0;
+      continue;
+    }
+    output.data[target] = Math.round(sumRed[offset] / weight);
+    output.data[target + 1] = Math.round(sumGreen[offset] / weight);
+    output.data[target + 2] = Math.round(sumBlue[offset] / weight);
+    output.data[target + 3] = 255;
+    coveredPixels += 1;
+  }
+  outputContext.putImageData(output, 0, 0);
+
+  const blob = await new Promise((resolve, reject) => {
+    outputCanvas.toBlob(result => result
+      ? resolve(result)
+      : reject(new Error('Nie udało się przygotować obrazu podglądu.')),
+    'image/png');
+  });
+  outputCanvas.width = 0;
+  outputCanvas.height = 0;
+  return {
+    blob,
+    coveredPercent: coveredPixels / pixelCount * 100,
+    width: outputWidth,
+    height: outputHeight
+  };
+}
+
+async function buildLocalSphericalPreview() {
+  if (!currentSession || stitchButton.disabled) return;
+  stitchButton.disabled = true;
+  stitchImage.hidden = true;
+  stitchStatus.textContent = 'Przygotowuję zdjęcia do lokalnego składania…';
+  try {
+    const records = await listFrames(currentSession.id);
+    if (records.length !== TOTAL_FRAMES) {
+      throw new Error('Podgląd wymaga kompletu 38/38 zdjęć. Aktualnie: ' + records.length + '/38.');
+    }
+    const result = await createLocalSphericalPreview(records, currentSession);
+    if (stitchPreviewUrl) {
+      URL.revokeObjectURL(stitchPreviewUrl);
+      previewUrls = previewUrls.filter(url => url !== stitchPreviewUrl);
+    }
+    stitchPreviewUrl = URL.createObjectURL(result.blob);
+    previewUrls.push(stitchPreviewUrl);
+    stitchImage.src = stitchPreviewUrl;
+    stitchImage.hidden = false;
+    stitchStatus.textContent = 'Wstępny podgląd gotowy: ' + result.width + '×' + result.height +
+      ' px. Pokrycie sfery: ' + result.coveredPercent.toFixed(1).replace('.', ',') +
+      '%. To etap geometrii nominalnej — następny etap będzie dopasowywał wspólne punkty i poprawiał łączenia.';
+  } catch (error) {
+    stitchStatus.textContent = error?.message || 'Nie udało się zbudować podglądu sferycznego.';
+  } finally {
+    stitchButton.disabled = false;
+  }
+}
+
+stitchButton.addEventListener('click', buildLocalSphericalPreview);
+
 async function showReview() {
   stopCamera();
   clearPreviewUrls();
@@ -1084,6 +1362,11 @@ async function showReview() {
   qualityOutput.textContent = complete
     ? 'Seria kompletna. Kontrola sprawdzi tylko odczyt zdjęć, wymiary i orientacyjne parametry obrazu.'
     : 'Kontrola będzie dostępna po otwarciu kompletnej serii 38 ujęć.';
+  stitchButton.disabled = !complete;
+  stitchStatus.textContent = complete
+    ? 'Gotowe do lokalnego utworzenia pierwszego podglądu sferycznego.'
+    : 'Podgląd będzie dostępny po otwarciu kompletnej serii 38 ujęć.';
+  stitchImage.hidden = true;
   setStatus(reviewStatus,
     complete
       ? 'Komplet 38 ujęć jest zapisany lokalnie. To nadal tylko seria testowa, nie zdjęcie z trasy.'
@@ -1103,7 +1386,8 @@ async function captureFrame() {
   try {
     const index = retakeIndex === null ? currentIndex : retakeIndex;
     const frame = await captureJpeg();
-    await saveFrame(currentSession.id, index, frame.blob, frame.width, frame.height);
+    const capturedOrientation = normalizeOrientation(latestCaptureOrientation);
+    await saveFrame(currentSession.id, index, frame.blob, frame.width, frame.height, capturedOrientation);
     const records = await listFrames(currentSession.id);
     currentSession.frameCount = records.length;
     currentSession.updatedAt = Date.now();
