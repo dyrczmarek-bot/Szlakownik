@@ -30,6 +30,85 @@ function projectRay(ray, width, height, horizontalFovDeg) {
   };
 }
 
+function rotateAroundZ(degrees) {
+  const angle = degrees * Math.PI / 180;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  return [
+    [cosine, -sine, 0],
+    [sine, cosine, 0],
+    [0, 0, 1]
+  ];
+}
+
+function structuredTexture(width, height) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const offset = pixel * 4;
+    data[offset] = 118;
+    data[offset + 1] = 118;
+    data[offset + 2] = 118;
+    data[offset + 3] = 255;
+  }
+  let seed = 0x7f4a7c15;
+  const random = max => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed % max;
+  };
+  const rect = (left, top, rectWidth, rectHeight, value) => {
+    for (let y = top; y < top + rectHeight; y += 1) {
+      for (let x = left; x < left + rectWidth; x += 1) {
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        const offset = (y * width + x) * 4;
+        data[offset] = value;
+        data[offset + 1] = value;
+        data[offset + 2] = value;
+      }
+    }
+  };
+  for (let index = 0; index < 70; index += 1) {
+    const x = 16 + random(width - 36);
+    const y = 16 + random(height - 36);
+    const w = 7 + random(17);
+    const h = 7 + random(17);
+    const value = 20 + random(216);
+    rect(x, y, w, h, value);
+    if (index % 3 === 0) rect(x + 2, y + 2, Math.max(2, w - 4), 2, 255 - value);
+  }
+  return data;
+}
+
+function rotateImageData(data, width, height, degrees) {
+  const output = new Uint8ClampedArray(data.length);
+  const radians = -degrees * Math.PI / 180;
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+  const centreX = (width - 1) / 2;
+  const centreY = (height - 1) / 2;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const dx = x - centreX;
+      const dy = y - centreY;
+      const sourceX = Math.round(centreX + dx * cosine - dy * sine);
+      const sourceY = Math.round(centreY + dx * sine + dy * cosine);
+      const targetOffset = (y * width + x) * 4;
+      if (sourceX < 0 || sourceY < 0 || sourceX >= width || sourceY >= height) {
+        output[targetOffset] = 118;
+        output[targetOffset + 1] = 118;
+        output[targetOffset + 2] = 118;
+        output[targetOffset + 3] = 255;
+        continue;
+      }
+      const sourceOffset = (sourceY * width + sourceX) * 4;
+      output[targetOffset] = data[sourceOffset];
+      output[targetOffset + 1] = data[sourceOffset + 1];
+      output[targetOffset + 2] = data[sourceOffset + 2];
+      output[targetOffset + 3] = 255;
+    }
+  }
+  return output;
+}
+
 function syntheticMatches(rotation, count = 28) {
   const width = 320;
   const height = 240;
@@ -88,6 +167,55 @@ test('FAST-BRIEF finds repeatable local image features and matches the same imag
     secondRegion: { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 }
   });
   assert.ok(matches.length >= 20, 'the same image should have many mutual descriptor matches');
+});
+
+test('oriented BRIEF descriptors keep matches under small handheld camera roll', () => {
+  const width = 320;
+  const height = 240;
+  const original = structuredTexture(width, height);
+  const rotated = rotateImageData(original, width, height, 7);
+  const first = detectBriefFeatures(original, width, height, {
+    maxFeatures: 520,
+    threshold: 12
+  });
+  const second = detectBriefFeatures(rotated, width, height, {
+    maxFeatures: 520,
+    threshold: 12
+  });
+  const fullFrame = {
+    minXRatio: 0.06,
+    maxXRatio: 0.94,
+    minYRatio: 0.06,
+    maxYRatio: 0.94
+  };
+  const matches = matchBriefFeatures(first, second, {
+    width,
+    height,
+    firstRegion: fullFrame,
+    secondRegion: fullFrame,
+    ratio: 0.9,
+    maxDistance: 104
+  });
+  assert.ok(first.some(feature => Number.isFinite(feature.angle)),
+    'detected features should carry a local orientation');
+  assert.ok(matches.length >= 8,
+    'rotated images should retain enough mutually consistent local descriptors');
+});
+
+test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
+  const expected = rotateAroundZ(8);
+  const input = syntheticMatches(expected);
+  const result = estimateRelativeRotation(input.matches, {
+    width: input.width,
+    height: input.height,
+    horizontalFovDeg: input.horizontalFovDeg,
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.ok(result, 'a handheld roll should be recoverable');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8,
+    'the estimated optical-axis roll should match the known rotation');
 });
 
 test('RANSAC estimates camera rotation despite several false feature matches', () => {
