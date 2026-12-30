@@ -1215,6 +1215,15 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
         maxDistance: 88
       })
     : [];
+  const countInRegion = (features, region) => features.filter(feature =>
+    !region || (
+      feature.x >= (region.minXRatio ?? 0) * STITCH_FEATURE_WIDTH &&
+      feature.x <= (region.maxXRatio ?? 1) * STITCH_FEATURE_WIDTH &&
+      feature.y >= (region.minYRatio ?? 0) * STITCH_FEATURE_HEIGHT &&
+      feature.y <= (region.maxYRatio ?? 1) * STITCH_FEATURE_HEIGHT
+    )).length;
+  const firstFeatureCount = countInRegion(first?.features || [], regions?.firstRegion);
+  const secondFeatureCount = countInRegion(second?.features || [], regions?.secondRegion);
   const estimate = estimateRelativeRotation(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
@@ -1227,6 +1236,8 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     kind,
     fromIndex: firstIndex,
     toIndex: secondIndex,
+    firstFeatureCount,
+    secondFeatureCount,
     matchCount: matches.length,
     inlierCount: estimate?.inlierCount || 0,
     rmseDeg: estimate?.rmseDeg ?? null,
@@ -1247,6 +1258,22 @@ function summarizeFeatureAlignments(alignments, closures) {
     averageRmseDeg: rmseValues.length
       ? rmseValues.reduce((sum, value) => sum + value, 0) / rmseValues.length
       : null,
+    failures: alignments
+      .filter(item => !item.rotation)
+      .map(item => ({
+        kind: item.kind,
+        firstFeatureCount: item.firstFeatureCount,
+        secondFeatureCount: item.secondFeatureCount,
+        matchCount: item.matchCount
+      })),
+    lowConfidence: used
+      .filter(item => item.confidence < 0.55 || item.rmseDeg > 1.5)
+      .map(item => ({
+        kind: item.kind,
+        inlierCount: item.inlierCount,
+        rmseDeg: item.rmseDeg,
+        confidence: item.confidence
+      })),
     closures
   };
 }
@@ -1570,13 +1597,27 @@ async function buildLocalSphericalPreview() {
     const meanRmse = Number.isFinite(alignment.averageRmseDeg)
       ? alignment.averageRmseDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
+    const failureText = alignment.failures.length
+      ? alignment.failures.map(item =>
+          item.kind + ' (cechy ' + item.firstFeatureCount + '/' + item.secondFeatureCount +
+          ', dopasowania ' + item.matchCount + ')'
+        ).join(' · ')
+      : 'brak';
+    const lowConfidenceText = alignment.lowConfidence.length
+      ? alignment.lowConfidence.map(item =>
+          item.kind + ' (' + item.inlierCount + ' pkt, ' +
+          item.rmseDeg.toFixed(2).replace('.', ',') + '°)'
+        ).join(' · ')
+      : 'brak';
     stitchStatus.textContent = 'Dopasowany podgląd gotowy: ' + result.width + '×' + result.height +
       ' px. Pokrycie sfery: ' + result.coveredPercent.toFixed(1).replace('.', ',') +
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
       '. Kontrola domknięcia rzędów: ' + closureText +
-      '. Pary bez wystarczających cech pozostawiono na geometrii nominalnej.';
+      '. Pary bez dopasowania: ' + failureText +
+      '. Słabe dopasowania: ' + lowConfidenceText +
+      '. Niezgodne pary pozostawiono na geometrii nominalnej.';
   } catch (error) {
     stitchStatus.textContent = error?.message || 'Nie udało się zbudować podglądu sferycznego.';
   } finally {
