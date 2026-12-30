@@ -57,6 +57,17 @@ test('camera preview module is valid and keeps test frames separate from the pho
 });
 
 
+test('camera capture continues from the completed upward calibration into the lower ring before the upper ring', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  const ringPlan = source.match(/const RINGS = \[([\s\S]*?)\n\];/);
+  assert.ok(ringPlan, 'camera ring plan must exist');
+  assert.ok(ringPlan[1].indexOf("key: 'lower'") < ringPlan[1].indexOf("key: 'upper'"),
+    'the next ring after the horizon must be the lower ring');
+  assert.match(ringPlan[1], /key: 'lower',[\s\S]*?tilt: -45/);
+  assert.match(ringPlan[1], /key: 'upper',[\s\S]*?tilt: 45/);
+  assert.match(source, /item\.ring === 'upper' \? 45 : item\.ring === 'lower' \? -45 : 0/);
+});
+
 test('camera capture uses the shared absolute-orientation guide and automatic stable-target shutter', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /from '\.\/panorama-orientation\.mjs'/);

@@ -9,8 +9,8 @@ const DB_VERSION = 1;
 const TOTAL_FRAMES = 38;
 const RINGS = [
   { key: 'horizon', label: 'Rząd poziomy', tilt: 0, instruction: 'Trzymaj telefon pionowo, obiektywem na wysokości oczu. Obracaj się wokół własnej osi.' },
-  { key: 'upper', label: 'Górny rząd', tilt: 45, instruction: 'Nakieruj aparat około 45° w górę. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' },
-  { key: 'lower', label: 'Dolny rząd', tilt: -45, instruction: 'Nakieruj aparat około 45° w dół. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' }
+  { key: 'lower', label: 'Dolny rząd', tilt: -45, instruction: 'Nakieruj aparat około 45° w dół. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' },
+  { key: 'upper', label: 'Górny rząd', tilt: 45, instruction: 'Nakieruj aparat około 45° w górę. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' }
 ];
 const PLAN = [];
 for (const ring of RINGS) {
@@ -845,7 +845,7 @@ async function openSession(sessionId) {
   currentIndex = PLAN.findIndex(item => !captured.has(item.index));
   referenceOrientation = currentSession.referenceOrientation || null;
   if (!referenceOrientation && frames.length > 0) {
-    captureGuidanceHelp.textContent = 'Ta seria zawiera ' + frames.length + ' wcześniej zapisane ujęcia bez naprowadzania. Po ustawieniu kierunku początkowego wróć do podglądu i powtórz te zdjęcia, aby cała seria korzystała z prowadzenia znacznikiem.';
+    captureGuidanceHelp.textContent = 'Ta seria zawiera ' + frames.length + ' wcześniej zapisane ujęcia wykonane bez prowadzenia. Możesz je pozostawić albo — jeśli zechcesz — powtórzyć po kalibracji ze znacznikiem.';
   } else {
     captureGuidanceHelp.textContent = 'Znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
   }
