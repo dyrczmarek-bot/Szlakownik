@@ -68,6 +68,25 @@ test('camera capture continues from the completed upward calibration into the lo
   assert.match(source, /item\.ring === 'upper' \? 45 : item\.ring === 'lower' \? -45 : 0/);
 });
 
+test('completed panorama series has a local read-only image quality check', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /Kontrola jakości 38 zdjęć/);
+  assert.match(source, /Sprawdź jakość zdjęć/);
+  assert.match(source, /function inspectFrameQuality\(record\)/);
+  assert.match(source, /createImageBitmap\(record\.blob\)/);
+  assert.match(source, /averageLuminance/);
+  assert.match(source, /detailScore/);
+  assert.match(source, /darkPercent/);
+  assert.match(source, /brightPercent/);
+  assert.match(source, /qualityButton\.disabled = !complete/);
+  assert.match(source, /38 zdjęć/);
+
+  const start = source.indexOf('async function inspectFrameQuality(record)');
+  const end = source.indexOf('async function showReview()', start);
+  assert.ok(start >= 0 && end > start, 'quality-check functions must be present');
+  const qualityCode = source.slice(start, end);
+  assert.doesNotMatch(qualityCode, /saveFrame|updateSession|fetch\s*\(|indexedDB\.open|\.put\s*\(/);
+});
 test('camera capture uses the shared absolute-orientation guide and automatic stable-target shutter', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /from '\.\/panorama-orientation\.mjs'/);
