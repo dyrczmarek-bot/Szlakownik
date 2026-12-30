@@ -1,10 +1,16 @@
+import {
+  createTargetWorldVector,
+  normalizeOrientation,
+  projectTargetToViewport
+} from './panorama-orientation.mjs';
+
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
 const DB_VERSION = 1;
 const TOTAL_FRAMES = 38;
 const RINGS = [
-  { key: 'horizon', label: 'Rząd poziomy', tilt: 0, instruction: 'Trzymaj telefon pionowo, obiektywem na wysokości oczu. Obracaj całe ciało w miejscu.' },
-  { key: 'upper', label: 'Górny rząd', tilt: 45, instruction: 'Skieruj obiektyw około 45° w górę. Pozostań w tym samym miejscu.' },
-  { key: 'lower', label: 'Dolny rząd', tilt: -45, instruction: 'Skieruj obiektyw około 45° w dół. Nie przesuwaj stóp.' }
+  { key: 'horizon', label: 'Rząd poziomy', tilt: 0, instruction: 'Trzymaj telefon pionowo, obiektywem na wysokości oczu. Obracaj się wokół własnej osi.' },
+  { key: 'upper', label: 'Górny rząd', tilt: 45, instruction: 'Nakieruj aparat około 45° w górę. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' },
+  { key: 'lower', label: 'Dolny rząd', tilt: -45, instruction: 'Nakieruj aparat około 45° w dół. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' }
 ];
 const PLAN = [];
 for (const ring of RINGS) {
@@ -193,11 +199,100 @@ let currentIndex = 0;
 let retakeIndex = null;
 let previewUrls = [];
 let cameraStarting = false;
+let latestCaptureOrientation = null;
+let captureOrientationSource = null;
+let referenceOrientation = null;
+let targetWorldVector = null;
+let alignedSince = null;
+let alignmentTimer = 0;
+let guidanceAnimationFrame = 0;
+let captureInProgress = false;
+let orientationListenersActive = false;
 
 function setStatus(node, message, state = 'info') {
   node.textContent = message;
   node.dataset.state = state;
 }
+
+// The capture screen reuses the same absolute-orientation geometry as the
+// guided-point prototype. The 38-frame plan itself remains unchanged.
+const captureGuidancePanel = document.createElement('section');
+captureGuidancePanel.className = 'panel';
+captureGuidancePanel.style.marginTop = '10px';
+const captureCalibrationButton = document.createElement('button');
+captureCalibrationButton.type = 'button';
+captureCalibrationButton.textContent = 'Ustaw kierunek początkowy';
+captureCalibrationButton.disabled = true;
+captureCalibrationButton.style.width = '100%';
+const captureGuidanceStatus = document.createElement('div');
+captureGuidanceStatus.className = 'status';
+captureGuidanceStatus.setAttribute('role', 'status');
+captureGuidanceStatus.setAttribute('aria-live', 'polite');
+captureGuidanceStatus.textContent = 'Uruchom aparat i czujniki, a następnie ustaw kierunek początkowy.';
+const captureGuidanceHelp = document.createElement('p');
+captureGuidanceHelp.className = 'note';
+captureGuidanceHelp.textContent = 'Zielony znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
+captureGuidancePanel.append(captureCalibrationButton, captureGuidanceStatus, captureGuidanceHelp);
+capturePanel.insertBefore(captureGuidancePanel, captureActionsAfterStatus());
+
+function captureActionsAfterStatus() {
+  return captureStatus.nextSibling;
+}
+
+// Draw an always-visible centre reticle and a movable target marker over the
+// exact camera preview bounds.
+cameraStage.style.position = 'relative';
+cameraStage.style.overflow = 'hidden';
+cameraStage.style.background = '#07170f';
+video.style.display = 'block';
+video.style.width = '100%';
+video.style.height = '100%';
+video.style.objectFit = 'contain';
+const centreReticle = document.createElement('div');
+Object.assign(centreReticle.style, {
+  position: 'absolute', left: '50%', top: '50%', width: '42px', height: '42px',
+  transform: 'translate(-50%, -50%)', border: '2px solid rgba(255,255,255,.95)',
+  borderRadius: '50%', boxShadow: '0 0 0 1px rgba(0,0,0,.55)', pointerEvents: 'none'
+});
+const reticleVertical = document.createElement('div');
+Object.assign(reticleVertical.style, {
+  position: 'absolute', left: '19px', top: '-10px', width: '2px', height: '58px',
+  background: '#fff', boxShadow: '0 0 2px #000'
+});
+const reticleHorizontal = document.createElement('div');
+Object.assign(reticleHorizontal.style, {
+  position: 'absolute', left: '-10px', top: '19px', width: '58px', height: '2px',
+  background: '#fff', boxShadow: '0 0 2px #000'
+});
+centreReticle.append(reticleVertical, reticleHorizontal);
+const captureTargetMarker = document.createElement('div');
+Object.assign(captureTargetMarker.style, {
+  position: 'absolute', left: '50%', top: '50%', width: '48px', height: '48px',
+  transform: 'translate(-50%, -50%)', border: '3px solid #ffdc52', borderRadius: '50%',
+  background: '#ffdc5230', boxShadow: '0 0 0 3px #07170f88, 0 0 18px #ffdc52',
+  pointerEvents: 'none', display: 'none'
+});
+const targetVertical = document.createElement('div');
+Object.assign(targetVertical.style, {
+  position: 'absolute', left: '19px', top: '-12px', width: '2px', height: '66px', background: '#ffdc52'
+});
+const targetHorizontal = document.createElement('div');
+Object.assign(targetHorizontal.style, {
+  position: 'absolute', left: '-12px', top: '19px', width: '66px', height: '2px', background: '#ffdc52'
+});
+captureTargetMarker.append(targetVertical, targetHorizontal);
+const captureTargetLabel = document.createElement('div');
+Object.assign(captureTargetLabel.style, {
+  position: 'absolute', left: '50%', top: 'calc(50% + 34px)', transform: 'translateX(-50%)',
+  padding: '4px 9px', borderRadius: '99px', background: '#07170fe8', color: '#fff',
+  fontSize: '12px', lineHeight: '1.3', fontWeight: '800', whiteSpace: 'nowrap',
+  pointerEvents: 'none', display: 'none'
+});
+captureTargetLabel.textContent = 'NAKIERUJ DO ŚRODKA';
+cameraStage.append(centreReticle, captureTargetMarker, captureTargetLabel);
+startCameraButton.textContent = 'Uruchom tylny aparat i czujniki';
+captureButton.hidden = true;
+captureCalibrationButton.addEventListener('click', calibrateCaptureDirection);
 
 function makeId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -269,7 +364,8 @@ async function createSession() {
     status: 'capturing',
     planVersion: 'camera-test-38-v1',
     totalFrames: TOTAL_FRAMES,
-    frameCount: 0
+    frameCount: 0,
+    referenceOrientation: null
   };
   const db = await openDatabase();
   try {
@@ -384,7 +480,29 @@ async function captureJpeg() {
   return { blob, width, height };
 }
 
+function resetCaptureAlignment() {
+  alignedSince = null;
+  if (alignmentTimer) clearTimeout(alignmentTimer);
+  alignmentTimer = 0;
+  captureTargetMarker.style.borderColor = '#ffdc52';
+  captureTargetMarker.style.background = '#ffdc5230';
+  captureTargetMarker.style.boxShadow = '0 0 0 3px #07170f88, 0 0 18px #ffdc52';
+  targetVertical.style.background = '#ffdc52';
+  targetHorizontal.style.background = '#ffdc52';
+}
+
+function stopCaptureOrientationListeners() {
+  if (!orientationListenersActive) return;
+  window.removeEventListener('deviceorientationabsolute', onAbsoluteCaptureOrientation, true);
+  window.removeEventListener('deviceorientation', onRelativeCaptureOrientation, true);
+  orientationListenersActive = false;
+}
+
 function stopCamera() {
+  stopCaptureOrientationListeners();
+  resetCaptureAlignment();
+  if (guidanceAnimationFrame) cancelAnimationFrame(guidanceAnimationFrame);
+  guidanceAnimationFrame = 0;
   if (cameraStream) {
     for (const track of cameraStream.getTracks()) track.stop();
     cameraStream = null;
@@ -393,12 +511,179 @@ function stopCamera() {
   video.srcObject = null;
   cameraStage.hidden = true;
   captureButton.disabled = true;
+  captureTargetMarker.style.display = 'none';
+  captureTargetLabel.style.display = 'none';
+  centreReticle.style.display = 'none';
   startCameraButton.hidden = false;
+  captureCalibrationButton.disabled = true;
+  latestCaptureOrientation = null;
+  captureOrientationSource = null;
+  captureInProgress = false;
 }
 
 function clearPreviewUrls() {
   for (const url of previewUrls) URL.revokeObjectURL(url);
   previewUrls = [];
+}
+
+function resizeCaptureStage() {
+  if (!video.videoWidth || !video.videoHeight) return;
+  const ratio = video.videoWidth / video.videoHeight;
+  const maximumHeight = Math.floor(window.innerHeight * 0.48);
+  const maximumWidth = Math.floor(maximumHeight * ratio);
+  cameraStage.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+  cameraStage.style.width = 'min(100%, ' + maximumWidth + 'px)';
+  cameraStage.style.maxHeight = maximumHeight + 'px';
+}
+
+function captureTargetForFrame(item) {
+  if (item.ring === 'zenith') return [0, 0, 1];
+  if (item.ring === 'nadir') return [0, 0, -1];
+  const elevation = item.ring === 'upper' ? 45 : item.ring === 'lower' ? -45 : 0;
+  return createTargetWorldVector(referenceOrientation, item.bearing, elevation);
+}
+
+function scheduleCaptureGuidance() {
+  if (guidanceAnimationFrame || !cameraStream) return;
+  guidanceAnimationFrame = requestAnimationFrame(() => {
+    guidanceAnimationFrame = 0;
+    renderCaptureGuidance();
+  });
+}
+
+function renderCaptureGuidance() {
+  if (!cameraStream || cameraStage.hidden || !latestCaptureOrientation || !referenceOrientation || !currentSession) return;
+  const item = PLAN[retakeIndex === null ? currentIndex : retakeIndex];
+  if (!item) return;
+  const bounds = cameraStage.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) return;
+
+  let projection;
+  try {
+    projection = projectTargetToViewport(
+      targetWorldVector || captureTargetForFrame(item),
+      latestCaptureOrientation,
+      bounds.width,
+      bounds.height,
+      68
+    );
+  } catch (error) {
+    captureTargetMarker.style.display = 'none';
+    captureTargetLabel.style.display = 'none';
+    setStatus(captureGuidanceStatus, error?.message || 'Nie udało się obliczyć położenia celu.', 'error');
+    resetCaptureAlignment();
+    return;
+  }
+
+  if (!projection.inFront) {
+    captureTargetMarker.style.display = 'none';
+    captureTargetLabel.style.display = 'none';
+    setStatus(captureGuidanceStatus, 'Cel znajduje się poza kierunkiem aparatu. Obracaj telefon powoli, aż znacznik pojawi się w podglądzie.');
+    resetCaptureAlignment();
+    return;
+  }
+
+  const edge = 26;
+  const x = Math.max(edge, Math.min(bounds.width - edge, projection.x));
+  const y = Math.max(edge, Math.min(bounds.height - edge, projection.y));
+  captureTargetMarker.style.left = x + 'px';
+  captureTargetMarker.style.top = y + 'px';
+  captureTargetMarker.style.display = 'block';
+  captureTargetLabel.style.left = x + 'px';
+  captureTargetLabel.style.top = Math.min(bounds.height - 24, y + 34) + 'px';
+  captureTargetLabel.style.display = 'block';
+
+  const inBounds = projection.x >= edge && projection.x <= bounds.width - edge &&
+    projection.y >= edge && projection.y <= bounds.height - edge;
+  const aligned = projection.angularErrorDeg <= 4 && inBounds;
+  if (aligned) {
+    captureTargetMarker.style.borderColor = '#54ec9b';
+    captureTargetMarker.style.background = '#54ec9b33';
+    captureTargetMarker.style.boxShadow = '0 0 0 3px #07170f88, 0 0 20px #54ec9b';
+    targetVertical.style.background = '#54ec9b';
+    targetHorizontal.style.background = '#54ec9b';
+    captureTargetLabel.textContent = 'UTRZYMAJ CHWILĘ';
+    if (alignedSince === null) {
+      alignedSince = performance.now();
+      setStatus(captureGuidanceStatus, 'Cel jest na środku. Utrzymaj telefon spokojnie — zdjęcie wykona się automatycznie.');
+      alignmentTimer = setTimeout(() => {
+        alignmentTimer = 0;
+        scheduleCaptureGuidance();
+      }, 950);
+    } else if (performance.now() - alignedSince >= 900 && !captureInProgress) {
+      captureTargetLabel.textContent = 'ZDJĘCIE…';
+      setStatus(captureGuidanceStatus, 'Cel ustabilizowany. Wykonuję zdjęcie automatycznie…', 'success');
+      void captureFrame();
+    }
+    return;
+  }
+
+  resetCaptureAlignment();
+  captureTargetLabel.textContent = 'NAKIERUJ DO ŚRODKA';
+  if (!inBounds && projection.x < edge) {
+    setStatus(captureGuidanceStatus, 'Przesuń telefon w lewo — znacznik jest przy lewej krawędzi.');
+  } else if (!inBounds && projection.x > bounds.width - edge) {
+    setStatus(captureGuidanceStatus, 'Przesuń telefon w prawo — znacznik jest przy prawej krawędzi.');
+  } else if (!inBounds && projection.y < edge) {
+    setStatus(captureGuidanceStatus, 'Skieruj telefon trochę wyżej — znacznik jest przy górnej krawędzi.');
+  } else if (!inBounds && projection.y > bounds.height - edge) {
+    setStatus(captureGuidanceStatus, 'Skieruj telefon trochę niżej — znacznik jest przy dolnej krawędzi.');
+  } else {
+    setStatus(captureGuidanceStatus, 'Nakieruj zielony znacznik na biały celownik pośrodku obrazu.');
+  }
+}
+
+function handleCaptureOrientation(event, source) {
+  let orientation;
+  try {
+    orientation = normalizeOrientation(event);
+  } catch {
+    return;
+  }
+  if (source === 'absolutny' || event.absolute === true) {
+    captureOrientationSource = 'absolutny';
+    latestCaptureOrientation = orientation;
+  } else if (captureOrientationSource !== 'absolutny') {
+    captureOrientationSource = 'względny';
+    latestCaptureOrientation = orientation;
+  }
+  captureCalibrationButton.disabled = captureOrientationSource !== 'absolutny' || !cameraStream;
+  captureCalibrationButton.textContent = referenceOrientation
+    ? 'Ustaw kierunek ponownie'
+    : 'Ustaw kierunek początkowy';
+  if (captureOrientationSource === 'absolutny' && referenceOrientation) {
+    scheduleCaptureGuidance();
+  } else if (captureOrientationSource !== 'absolutny') {
+    setStatus(captureGuidanceStatus, 'Do automatycznego prowadzenia potrzebny jest absolutny odczyt kompasu. Odczyt względny nie wystarcza.', 'error');
+  }
+}
+
+function onAbsoluteCaptureOrientation(event) {
+  handleCaptureOrientation(event, 'absolutny');
+}
+
+function onRelativeCaptureOrientation(event) {
+  handleCaptureOrientation(event, event.absolute === true ? 'absolutny' : 'względny');
+}
+
+async function calibrateCaptureDirection() {
+  if (!latestCaptureOrientation || captureOrientationSource !== 'absolutny' || !currentSession) {
+    setStatus(captureGuidanceStatus, 'Poczekaj na absolutny odczyt kompasu, zanim ustawisz kierunek początkowy.', 'error');
+    return;
+  }
+  try {
+    referenceOrientation = normalizeOrientation(latestCaptureOrientation);
+    currentSession.referenceOrientation = referenceOrientation;
+    await updateSession(currentSession.id, { referenceOrientation, calibratedAt: Date.now() });
+    const item = PLAN[retakeIndex === null ? currentIndex : retakeIndex];
+    targetWorldVector = item ? captureTargetForFrame(item) : null;
+    resetCaptureAlignment();
+    captureCalibrationButton.textContent = 'Ustaw kierunek ponownie';
+    setStatus(captureGuidanceStatus, 'Kierunek początkowy zapisany. Nakieruj zielony znacznik na biały celownik. Zdjęcia będą wykonywane automatycznie po stabilizacji.', 'success');
+    scheduleCaptureGuidance();
+  } catch (error) {
+    setStatus(captureGuidanceStatus, error?.message || 'Nie udało się zapisać kierunku początkowego.', 'error');
+  }
 }
 
 function showCaptureStep(index) {
@@ -408,11 +693,19 @@ function showCaptureStep(index) {
   reviewPanel.hidden = true;
   captureProgress.textContent = 'Ujęcie ' + (index + 1) + ' z ' + TOTAL_FRAMES;
   captureRing.textContent = item.label + (item.bearing === null ? '' : ' • kierunek około ' + item.bearing + '°');
-  captureInstruction.textContent = item.instruction + (item.bearing === null
-    ? ''
-    : ' Obróć się o około 30° od poprzedniego zdjęcia.');
-  captureButton.textContent = retakeIndex === null ? 'Zrób ujęcie' : 'Powtórz wybrane ujęcie';
-  captureButton.disabled = !cameraStream;
+  captureInstruction.textContent = item.instruction + ' Nakieruj zielony znacznik na biały celownik. Zdjęcie wykona się automatycznie po ustabilizowaniu.';
+  captureButton.textContent = retakeIndex === null ? 'Migawka automatyczna' : 'Powtórz wybrane ujęcie';
+  captureButton.disabled = true;
+  captureButton.hidden = true;
+  resetCaptureAlignment();
+  targetWorldVector = referenceOrientation ? captureTargetForFrame(item) : null;
+  captureTargetMarker.style.display = 'none';
+  captureTargetLabel.style.display = 'none';
+  if (referenceOrientation) {
+    setStatus(captureGuidanceStatus, 'Kalibracja jest zachowana. Uruchom aparat i nakieruj znacznik na celownik.');
+  } else {
+    setStatus(captureGuidanceStatus, 'Najpierw uruchom aparat i czujniki, a potem ustaw kierunek początkowy.');
+  }
   reviewButton.hidden = false;
 }
 
@@ -420,12 +713,22 @@ async function startCamera() {
   if (cameraStarting || cameraStream) return;
   cameraStarting = true;
   startCameraButton.disabled = true;
-  startCameraButton.textContent = 'Uruchamianie aparatu…';
-  setStatus(captureStatus, 'Proszę trzymać telefon pionowo. Uruchamiam tylny aparat.');
+  startCameraButton.textContent = 'Uruchamianie aparatu i czujników…';
+  setStatus(captureStatus, 'Proszę trzymać telefon pionowo. Uruchamiam tylny aparat i czujniki kierunku.');
   try {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       throw new Error('Aparat wymaga HTTPS i obsługi kamery przez Chrome.');
     }
+    if (typeof window.DeviceOrientationEvent === 'undefined') {
+      throw new Error('Ta przeglądarka nie udostępnia czujników orientacji potrzebnych do automatycznego prowadzenia.');
+    }
+    const requestPermission = window.DeviceOrientationEvent.requestPermission;
+    if (typeof requestPermission === 'function') {
+      const permission = await requestPermission.call(window.DeviceOrientationEvent, true);
+      if (permission !== 'granted') throw new Error('Nie przyznano zgody na czujniki ruchu.');
+    }
+    latestCaptureOrientation = null;
+    captureOrientationSource = null;
     cameraStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
@@ -438,23 +741,35 @@ async function startCamera() {
     video.muted = true;
     video.playsInline = true;
     await video.play();
+    resizeCaptureStage();
     cameraStage.hidden = false;
+    centreReticle.style.display = 'block';
     startCameraButton.hidden = true;
-    captureButton.disabled = false;
-    setStatus(captureStatus, 'Aparat działa. Stań w jednym miejscu i obracaj się powoli.');
+    captureButton.disabled = true;
+    window.addEventListener('deviceorientationabsolute', onAbsoluteCaptureOrientation, true);
+    window.addEventListener('deviceorientation', onRelativeCaptureOrientation, true);
+    orientationListenersActive = true;
+    captureCalibrationButton.disabled = true;
+    captureCalibrationButton.textContent = referenceOrientation ? 'Ustaw kierunek ponownie' : 'Ustaw kierunek początkowy';
+    setStatus(captureStatus, 'Aparat działa. Obracaj się wokół własnej osi i korzystaj ze znacznika.');
+    if (referenceOrientation) {
+      setStatus(captureGuidanceStatus, 'Wczytano zapisaną kalibrację. Poczekaj na absolutny odczyt kompasu.');
+    } else {
+      setStatus(captureGuidanceStatus, 'Czekam na absolutny odczyt kompasu. Następnie ustawimy kierunek początkowy.');
+    }
     showCaptureStep(retakeIndex === null ? currentIndex : retakeIndex);
   } catch (error) {
     stopCamera();
     const message = error?.name === 'NotAllowedError'
-      ? 'Chrome nie ma zgody na aparat. Zezwól na dostęp do kamery i spróbuj ponownie.'
+      ? 'Chrome nie ma zgody na aparat lub czujniki. Zezwól na dostęp i spróbuj ponownie.'
       : error?.name === 'NotFoundError'
         ? 'Nie znaleziono tylnego aparatu w urządzeniu.'
-        : error?.message || 'Nie udało się uruchomić aparatu.';
+        : error?.message || 'Nie udało się uruchomić aparatu i czujników.';
     setStatus(captureStatus, message, 'error');
   } finally {
     cameraStarting = false;
     startCameraButton.disabled = false;
-    startCameraButton.textContent = 'Uruchom tylny aparat';
+    startCameraButton.textContent = 'Uruchom tylny aparat i czujniki';
   }
 }
 
@@ -523,6 +838,10 @@ async function openSession(sessionId) {
   const frames = await listFrames(sessionId);
   const captured = new Set(frames.map(item => item.index));
   currentIndex = PLAN.findIndex(item => !captured.has(item.index));
+  referenceOrientation = currentSession.referenceOrientation || null;
+  targetWorldVector = null;
+  latestCaptureOrientation = null;
+  captureOrientationSource = null;
   retakeIndex = null;
   sessionPanel.hidden = true;
   if (currentIndex < 0 || currentSession.status === 'saved') {
@@ -589,7 +908,12 @@ async function showReview() {
 }
 
 async function captureFrame() {
-  if (!cameraStream || !currentSession) return;
+  if (!cameraStream || !currentSession || captureInProgress) return;
+  if (!referenceOrientation || captureOrientationSource !== 'absolutny') {
+    setStatus(captureGuidanceStatus, 'Nie wykonuję zdjęcia bez zapisanej kalibracji i absolutnego odczytu kompasu.', 'error');
+    return;
+  }
+  captureInProgress = true;
   captureButton.disabled = true;
   setStatus(captureStatus, 'Zapisuję klatkę wyłącznie na tym telefonie…');
   try {
@@ -602,6 +926,7 @@ async function captureFrame() {
 
     if (retakeIndex !== null) {
       retakeIndex = null;
+      captureInProgress = false;
       await updateSession(currentSession.id, { status: 'review', frameCount: records.length });
       currentSession.status = 'review';
       await showReview();
@@ -609,6 +934,8 @@ async function captureFrame() {
     }
 
     currentIndex = index + 1;
+    captureInProgress = false;
+    resetCaptureAlignment();
     if (currentIndex >= TOTAL_FRAMES) {
       await updateSession(currentSession.id, { status: 'review', frameCount: records.length });
       currentSession.status = 'review';
@@ -616,11 +943,12 @@ async function captureFrame() {
       return;
     }
     showCaptureStep(currentIndex);
-    captureButton.disabled = false;
     setStatus(captureStatus,
       'Ujęcie zapisane lokalnie. Pozostało ' + (TOTAL_FRAMES - currentIndex) + '.',
       'success');
+    scheduleCaptureGuidance();
   } catch (error) {
+    captureInProgress = false;
     captureButton.disabled = false;
     setStatus(captureStatus, error?.message || 'Nie udało się zapisać ujęcia.', 'error');
   }
@@ -630,6 +958,10 @@ newSessionButton.addEventListener('click', async () => {
   try {
     currentSession = await createSession();
     currentIndex = 0;
+    referenceOrientation = null;
+    targetWorldVector = null;
+    latestCaptureOrientation = null;
+    captureOrientationSource = null;
     retakeIndex = null;
     sessionPanel.hidden = true;
     showCaptureStep(currentIndex);
@@ -680,6 +1012,10 @@ window.addEventListener('pagehide', () => {
   stopOrientationDiagnostics();
   stopCamera();
   clearPreviewUrls();
+});
+window.addEventListener('resize', () => {
+  resizeCaptureStage();
+  scheduleCaptureGuidance();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopOrientationDiagnostics();
