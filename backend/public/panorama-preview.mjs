@@ -8,7 +8,8 @@ import {
   detectBriefFeatures,
   matchBriefFeatures,
   estimateRelativeRotation,
-  rotationAngularDifferenceDeg
+  rotationAngularDifferenceDeg,
+  distributeLoopClosureCorrection
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -1360,15 +1361,25 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       row.key + ' · domknięcie 360°'
     );
     if (closing) {
+      const ringIndices = Array.from({ length: 12 }, (_, step) => row.start + step);
+      const ringPoses = ringIndices.map(index =>
+        poseToMatrix(poses.get(index) || nominalPose(index))
+      );
+      const correction = distributeLoopClosureCorrection(
+        ringPoses,
+        poseToMatrix(closing)
+      );
+      ringIndices.forEach((index, step) => {
+        poses.set(index, poseFromMatrix(correction.correctedPoses[step]));
+      });
       closures.push({
         row: row.key,
-        errorDeg: rotationAngularDifferenceDeg(
-          poseToMatrix(startPose),
-          poseToMatrix(closing)
-        )
+        errorDeg: correction.errorAfterDeg,
+        rawErrorDeg: correction.errorBeforeDeg,
+        correctionPerStepDeg: correction.correctionPerStepDeg
       });
     } else {
-      closures.push({ row: row.key, errorDeg: null });
+      closures.push({ row: row.key, errorDeg: null, rawErrorDeg: null, correctionPerStepDeg: null });
     }
   }
 
@@ -1591,7 +1602,9 @@ async function buildLocalSphericalPreview() {
     const alignment = result.alignmentSummary;
     const closureText = alignment.closures
       .map(item => item.row + ': ' + (Number.isFinite(item.errorDeg)
-        ? item.errorDeg.toFixed(1).replace('.', ',') + '°'
+        ? 'pozostało ' + item.errorDeg.toFixed(2).replace('.', ',') + '° (przed korektą ' +
+          item.rawErrorDeg.toFixed(1).replace('.', ',') + '°, rozłożono ' +
+          item.correctionPerStepDeg.toFixed(1).replace('.', ',') + '°/odcinek)'
         : 'brak dopasowania'))
       .join(' · ');
     const meanRmse = Number.isFinite(alignment.averageRmseDeg)
