@@ -262,7 +262,7 @@ test('pose graph refinement returns bridge-search counters with its alignment su
   const end = source.indexOf('\nfunction smoothFeatherWeight', start);
   assert.ok(start >= 0 && end > start, 'pose refinement function must be present');
   const refinement = source.slice(start, end);
-  assert.match(refinement, /const summary = summarizeFeatureAlignments\(alignments, graph\)/);
+  assert.match(refinement, /const summary = summarizeFeatureAlignments\\(alignments, graph, \\{\\s*minimumHorizontalFovDeg\\s*\\}\\)/);
   assert.match(refinement, /summary:\s*\{\s*\.\.\.summary,\s*additionalAttempts,\s*additionalConnections,\s*additionalLoopEdges/s);
   assert.doesNotMatch(refinement, /summary: summarizeFeatureAlignments\(alignments, graph\)/);
   assert.match(source, /alignment\.additionalAttempts/);
