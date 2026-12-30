@@ -1275,7 +1275,7 @@ function summarizeFeatureAlignments(alignments, graph, options = {}) {
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
   const edgeByKind = new Map(graph.edgeResiduals.map(item => [item.kind, item]));
-  const fovCalibration = estimateGlobalHorizontalFov(used, {
+  const fovCalibration = options.fovCalibration || estimateGlobalHorizontalFov(used, {
     fallbackFovDeg: STITCH_HORIZONTAL_FOV_DEG,
     minimumInliers: 8,
     maximumRmseDeg: 2.5,
@@ -1358,7 +1358,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     Number.isFinite(frame.height) && frame.height > 0
   );
   // A 38-frame set has horizontal rings at 0°, +45° and -45°, plus zenith/nadir.
-  // Pairwise pose estimation must use an FOV wide enough for this capture plan.
+  // One shared horizontal FOV must cover at least the 45° vertical row spacing.
   const minimumVerticalFovDeg = 45;
   const minimumHorizontalFovDeg = referenceFrame
     ? 2 * Math.atan(
@@ -1366,35 +1366,6 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         referenceFrame.width / referenceFrame.height
       ) * 180 / Math.PI
     : 58;
-
-  const addAlignment = async (fromIndex, toIndex, regions, kind) => {
-    stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
-      (alignments.length + 1) + '/' + totalPairs + ' par…';
-    const alignment = buildFeatureAlignment(
-      fromIndex,
-      toIndex,
-      featureSets,
-      regions,
-      kind,
-      { minimumHorizontalFovDeg }
-    );
-    alignments.push(alignment);
-
-    if (alignment.rotation) {
-      const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
-      const confidence = 0.35 + 0.65 * alignment.confidence;
-      const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
-      const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
-      graphEdges.push({
-        fromIndex,
-        toIndex,
-        rotation: alignment.rotation,
-        weight,
-        kind
-      });
-    }
-    await new Promise(resolve => setTimeout(resolve, 0));
-  };
 
   const adjacentRegions = {
     firstRegion: { minXRatio: 0.39, maxXRatio: 0.99, minYRatio: 0.03, maxYRatio: 0.97 },
@@ -1408,7 +1379,21 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
   };
+  const zenithRegions = {
+    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
+    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
+  };
+  const nadirRegions = {
+    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
+    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
+  };
 
+  // First collect pairwise FOV measurements. Do not use these provisional
+  // rotations in the graph: one global lens estimate is selected first.
+  const pairSpecs = [];
+  const queuePair = (fromIndex, toIndex, regions, kind) => {
+    pairSpecs.push({ fromIndex, toIndex, regions, kind });
+  };
   const rowItems = [
     { key: 'horizon', start: 0 },
     { key: 'lower', start: 12 },
@@ -1416,14 +1401,14 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   ];
   for (const row of rowItems) {
     for (let step = 0; step < 11; step += 1) {
-      await addAlignment(
+      queuePair(
         row.start + step,
         row.start + step + 1,
         adjacentRegions,
         row.key + ' · ' + (step + 1) + '→' + (step + 2)
       );
     }
-    await addAlignment(
+    queuePair(
       row.start + 11,
       row.start,
       adjacentRegions,
@@ -1434,30 +1419,82 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   // Every azimuth contributes vertical overlap constraints between the
   // completed horizontal ring and both the lower and upper rings.
   for (let step = 0; step < 12; step += 1) {
-    await addAlignment(
+    queuePair(
       step,
       12 + step,
       lowerRegions,
       'poziomy → dolny · ' + (step + 1)
     );
-    await addAlignment(
+    queuePair(
       step,
       24 + step,
       upperRegions,
       'poziomy → górny · ' + (step + 1)
     );
   }
+  queuePair(24, 36, zenithRegions, 'górny → zenit');
+  queuePair(12, 37, nadirRegions, 'dolny → nadir');
 
-  const zenithRegions = {
-    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
-    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
+  const calibrationAlignments = [];
+  for (let index = 0; index < pairSpecs.length; index += 1) {
+    const spec = pairSpecs[index];
+    stitchStatus.textContent = 'Kalibracja wspólnego pola widzenia: ' +
+      (index + 1) + '/' + pairSpecs.length + ' par…';
+    calibrationAlignments.push(buildFeatureAlignment(
+      spec.fromIndex,
+      spec.toIndex,
+      featureSets,
+      spec.regions,
+      spec.kind,
+      { minimumHorizontalFovDeg }
+    ));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+
+  const fovCalibration = estimateGlobalHorizontalFov(calibrationAlignments, {
+    fallbackFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    minimumInliers: 8,
+    maximumRmseDeg: 2.5,
+    minimumHorizontalFovDeg
+  });
+  const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg;
+
+  const addAlignment = async spec => {
+    stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
+      (alignments.length + 1) + '/' + totalPairs + ' par…';
+    const alignment = buildFeatureAlignment(
+      spec.fromIndex,
+      spec.toIndex,
+      featureSets,
+      spec.regions,
+      spec.kind,
+      {
+        minimumHorizontalFovDeg,
+        horizontalFovCandidates: [sharedHorizontalFovDeg]
+      }
+    );
+    alignments.push(alignment);
+
+    if (alignment.rotation) {
+      const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
+      const confidence = 0.35 + 0.65 * alignment.confidence;
+      const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
+      const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
+      graphEdges.push({
+        fromIndex: spec.fromIndex,
+        toIndex: spec.toIndex,
+        rotation: alignment.rotation,
+        weight,
+        kind: spec.kind
+      });
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
   };
-  const nadirRegions = {
-    firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
-    secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
-  };
-  await addAlignment(24, 36, zenithRegions, 'górny → zenit');
-  await addAlignment(12, 37, nadirRegions, 'dolny → nadir');
+
+  // Re-estimate every initial pair with exactly the same camera FOV.
+  for (const spec of pairSpecs) {
+    await addAlignment(spec);
+  }
 
   // Search for alternative image overlaps to bridge disconnected components,
   // then add independent loop constraints so the graph can verify itself.
@@ -1493,12 +1530,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     if (!candidate) break;
 
     const beforeComponents = candidateSet.componentCount;
-    const beforeCycleRank = candidateSet.cycleRank;
     const bridgeKind = 'graf dodatkowy · ' + (candidate.fromIndex + 1) +
       '↔' + (candidate.toIndex + 1) + ' · ' + candidate.angleDeg.toFixed(1) + '°';
     stitchStatus.textContent = 'Wyszukiwanie dodatkowych połączeń: ' +
       (additionalAttempts + 1) + '/' + maxAdditionalAttempts +
-      ' · ' + beforeComponents + ' grup · ' + beforeCycleRank + ' cykli kontrolnych…';
+      ' · ' + beforeComponents + ' grup · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
 
     const alignment = buildFeatureAlignment(
       candidate.fromIndex,
@@ -1512,7 +1548,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         thresholdDeg: 2.5,
         minimumInliers: 7,
         iterations: 320,
-        minimumHorizontalFovDeg
+        minimumHorizontalFovDeg,
+        horizontalFovCandidates: [sharedHorizontalFovDeg]
       }
     );
     alignments.push(alignment);
@@ -1566,7 +1603,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   );
 
   const summary = summarizeFeatureAlignments(alignments, graph, {
-    minimumHorizontalFovDeg
+    minimumHorizontalFovDeg,
+    fovCalibration
   });
   return {
     poses,
