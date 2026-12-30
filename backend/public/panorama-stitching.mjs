@@ -496,3 +496,86 @@ export function rotationAngularDifferenceDeg(left, right) {
   return Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * 180 / Math.PI;
 }
 
+function rotationLogVector(matrix) {
+  const trace = matrix[0][0] + matrix[1][1] + matrix[2][2];
+  const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));
+  if (angle < 1e-8) {
+    return [
+      (matrix[2][1] - matrix[1][2]) / 2,
+      (matrix[0][2] - matrix[2][0]) / 2,
+      (matrix[1][0] - matrix[0][1]) / 2
+    ];
+  }
+  if (Math.PI - angle < 1e-5) {
+    const axis = normalize3([
+      Math.sqrt(Math.max(0, (matrix[0][0] + 1) / 2)),
+      Math.sqrt(Math.max(0, (matrix[1][1] + 1) / 2)),
+      Math.sqrt(Math.max(0, (matrix[2][2] + 1) / 2))
+    ]);
+    if (!axis) throw new TypeError('Nie można wyznaczyć osi korekty domknięcia panoramy.');
+    const signs = [
+      matrix[2][1] - matrix[1][2],
+      matrix[0][2] - matrix[2][0],
+      matrix[1][0] - matrix[0][1]
+    ];
+    const dominant = Math.abs(axis[0]) >= Math.abs(axis[1]) && Math.abs(axis[0]) >= Math.abs(axis[2])
+      ? 0
+      : Math.abs(axis[1]) >= Math.abs(axis[2]) ? 1 : 2;
+    if (signs[dominant] < 0) {
+      return axis.map(value => -value * angle);
+    }
+    return axis.map(value => value * angle);
+  }
+  const scale = angle / (2 * Math.sin(angle));
+  return [
+    (matrix[2][1] - matrix[1][2]) * scale,
+    (matrix[0][2] - matrix[2][0]) * scale,
+    (matrix[1][0] - matrix[0][1]) * scale
+  ];
+}
+
+function rotationPower(matrix, exponent) {
+  return axisAngleMatrix(rotationLogVector(matrix).map(value => value * exponent));
+}
+
+/**
+ * Distributes a measured 360-degree loop-closure error across the camera poses
+ * while keeping the first pose fixed. Matrices map camera coordinates to world.
+ */
+export function distributeLoopClosureCorrection(cameraPoses, predictedStartPose) {
+  if (!Array.isArray(cameraPoses) || cameraPoses.length < 2) {
+    throw new TypeError('Domknięcie panoramy wymaga co najmniej dwóch pozycji aparatu.');
+  }
+  const validateMatrix = matrix => Array.isArray(matrix) &&
+    matrix.length === 3 &&
+    matrix.every(row => Array.isArray(row) && row.length === 3 &&
+      row.every(Number.isFinite));
+  if (!cameraPoses.every(validateMatrix) || !validateMatrix(predictedStartPose)) {
+    throw new TypeError('Nieprawidłowa macierz obrotu przy korekcie domknięcia panoramy.');
+  }
+
+  const startPose = cameraPoses[0];
+  const delta = multiply3(predictedStartPose, transpose3(startPose));
+  const errorBeforeDeg = rotationAngularDifferenceDeg(
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    delta
+  );
+  const errorVector = rotationLogVector(delta);
+  const correctedPoses = cameraPoses.map((pose, index) => {
+    const fraction = index / (cameraPoses.length - 1);
+    const correction = axisAngleMatrix(errorVector.map(value => -value * fraction));
+    return multiply3(correction, pose);
+  });
+  const correctedPrediction = multiply3(
+    rotationPower(delta, -1),
+    predictedStartPose
+  );
+  const errorAfterDeg = rotationAngularDifferenceDeg(startPose, correctedPrediction);
+  return {
+    correctedPoses,
+    errorBeforeDeg,
+    errorAfterDeg,
+    correctionPerStepDeg: errorBeforeDeg / (cameraPoses.length - 1)
+  };
+}
+

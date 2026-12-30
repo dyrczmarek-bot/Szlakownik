@@ -29,6 +29,15 @@ test('feature matching module is served only through the protected private previ
   assert.ok(server.includes("if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);"));
 });
 
+test('preview applies loop-closure balancing and reports the measured correction', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /distributeLoopClosureCorrection/);
+  assert.match(source, /rawErrorDeg/);
+  assert.match(source, /correctionPerStepDeg/);
+  assert.match(source, /przed korektą/);
+  assert.match(source, /rozłożono/);
+});
+
 test('preview exposes per-pair feature counts, failed pairs and low-confidence estimates', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /firstFeatureCount/);

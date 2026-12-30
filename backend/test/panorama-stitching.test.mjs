@@ -4,7 +4,8 @@ import {
   detectBriefFeatures,
   matchBriefFeatures,
   estimateRelativeRotation,
-  rotationAngularDifferenceDeg
+  rotationAngularDifferenceDeg,
+  distributeLoopClosureCorrection
 } from '../public/panorama-stitching.mjs';
 
 function multiplyMatrixVector(matrix, vector) {
@@ -247,3 +248,41 @@ test('rotation estimator validates camera field of view', () => {
   assert.throws(() => estimateRelativeRotation([], { horizontalFovDeg: 180 }),
     /Nieprawidłowe poziome pole widzenia/);
 });
+
+test('loop-closure drift is distributed over the complete camera ring', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const poses = Array.from({ length: 12 }, () => identity.map(row => [...row]));
+  const predictedStart = rotateAroundY(39.5);
+  const result = distributeLoopClosureCorrection(poses, predictedStart);
+
+  assert.equal(result.correctedPoses.length, 12);
+  assert.deepEqual(result.correctedPoses[0], identity,
+    'the first camera pose must remain the fixed reference');
+  assert.ok(Math.abs(result.errorBeforeDeg - 39.5) < 1e-8);
+  assert.ok(result.errorAfterDeg < 1e-6,
+    'the corrected final pose and closing edge should return to the reference');
+  assert.ok(Math.abs(result.correctionPerStepDeg - (39.5 / 11)) < 1e-8);
+  assert.ok(rotationAngularDifferenceDeg(
+    result.correctedPoses[11],
+    rotateAroundY(-39.5)
+  ) < 1e-6);
+});
+
+test('loop-closure correction leaves a perfectly closed ring unchanged', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const poses = Array.from({ length: 12 }, () => identity.map(row => [...row]));
+  const result = distributeLoopClosureCorrection(poses, identity);
+  assert.ok(result.errorBeforeDeg < 1e-8);
+  assert.ok(result.errorAfterDeg < 1e-8);
+  assert.ok(result.correctionPerStepDeg < 1e-8);
+  assert.deepEqual(result.correctedPoses, poses);
+});
+
+test('loop-closure correction rejects invalid camera pose input', () => {
+  assert.throws(() => distributeLoopClosureCorrection([], [[1, 0, 0], [0, 1, 0], [0, 0, 1]]),
+    /co najmniej dwóch pozycji aparatu/);
+  assert.throws(() => distributeLoopClosureCorrection([[[1, 0], [0, 1]], [[1, 0], [0, 1]]],
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]]),
+    /Nieprawidłowa macierz obrotu/);
+});
+
