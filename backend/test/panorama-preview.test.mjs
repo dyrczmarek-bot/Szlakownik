@@ -98,16 +98,16 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
   assert.match(source, /STITCH_PREVIEW_WIDTH = 1024/);
   assert.match(source, /STITCH_PREVIEW_HEIGHT = 512/);
   assert.match(source, /async function createLocalSphericalPreview\(records, session\)/);
-  assert.match(source, /PLAN\.filter\(item => !byIndex\.has\(item\.index\)\)/);
-  assert.match(source, /buildNominalCameraPose\(item, referenceOrientation, baseRight, record\.orientation \|\| null\)/);
+  assert.match(source, /async function refineCameraPoses/);
+  assert.match(source, /matchBriefFeatures/);
+  assert.match(source, /estimateRelativeRotation/);
+  assert.match(source, /Dopasowywanie wspólnych punktów/);
   assert.match(source, /smoothFeatherWeight/);
   assert.match(source, /sampleBilinear/);
   assert.match(source, /outputContext\.putImageData/);
-  assert.match(source, /toBlob\(result => result[\s\S]*?'image\/png'/);
-  assert.match(source, /CoveredPercent|coveredPercent/);
+  assert.match(source, /coveredPercent/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
-  assert.match(source, /matchBriefFeatures/);\n  assert.match(source, /estimateRelativeRotation/);\n  assert.match(source, /Dopasowywanie wspólnych punktów/);
 });
 
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
