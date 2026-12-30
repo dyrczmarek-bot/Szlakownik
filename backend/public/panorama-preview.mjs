@@ -1832,7 +1832,7 @@ async function buildLocalSphericalPreview() {
       ', średni błąd dopasowania: ' + meanRmse +
       '. Wspólne FOV użyte do projekcji: ' + alignment.horizontalFovDeg.toFixed(1).replace('.', ',') +
       '°' + fovDecisionText +
-      '°. Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
+      '. Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
       alignment.featureHeight + ' px (oryginał ' +
       alignment.sourceAspectRatio.toFixed(3).replace('.', ',') +
       ':1, bez rozciągania). Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
