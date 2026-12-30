@@ -32,6 +32,10 @@ test('feature matching module is served only through the protected private previ
 test('preview optimizes all camera rows in one pose graph and reports measured residuals', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /optimizeRotationPoseGraph/);
+  assert.match(source, /selectPoseGraphCandidatePairs/);
+  assert.match(source, /Wyszukiwanie dodatkowych połączeń/);
+  assert.match(source, /cykli kontrolnych/);
+  assert.match(source, /graf dodatkowy/);
   assert.match(source, /poziomy → dolny/);
   assert.match(source, /poziomy → górny/);
   assert.match(source, /connectedComponents/);
