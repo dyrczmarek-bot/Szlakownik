@@ -245,3 +245,19 @@ test('guided target browser module starts camera and sensors but does not captur
   const withoutImport = source.replace(/^import[\s\S]*?;\s*/, '');
   assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-guide.mjs' }));
 });
+
+
+test('pose graph refinement returns bridge-search counters with its alignment summary', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  const start = source.indexOf('async function refineCameraPoses(');
+  const end = source.indexOf('\nfunction smoothFeatherWeight', start);
+  assert.ok(start >= 0 && end > start, 'pose refinement function must be present');
+  const refinement = source.slice(start, end);
+  assert.match(refinement, /const summary = summarizeFeatureAlignments\(alignments, graph\)/);
+  assert.match(refinement, /summary:\s*\{\s*\.\.\.summary,\s*additionalAttempts,\s*additionalConnections,\s*additionalLoopEdges/s);
+  assert.doesNotMatch(refinement, /summary: summarizeFeatureAlignments\(alignments, graph\)/);
+  assert.match(source, /alignment\.additionalAttempts/);
+  assert.match(source, /alignment\.additionalConnections/);
+  assert.match(source, /alignment\.additionalLoopEdges/);
+  assert.doesNotMatch(source, /' \+ additionalAttempts \+/);
+});

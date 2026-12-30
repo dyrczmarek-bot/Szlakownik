@@ -1486,9 +1486,15 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     Array.from(graph.poses, ([index, matrix]) => [index, poseFromMatrix(matrix)])
   );
 
+  const summary = summarizeFeatureAlignments(alignments, graph);
   return {
     poses,
-    summary: summarizeFeatureAlignments(alignments, graph)
+    summary: {
+      ...summary,
+      additionalAttempts,
+      additionalConnections,
+      additionalLoopEdges
+    }
   };
 }
 function smoothFeatherWeight(normalizedEdgeDistance) {
@@ -1726,9 +1732,9 @@ async function buildLocalSphericalPreview() {
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +
       graph.componentSizes.join('/') + ' kadrów), ' + graph.cycleRank +
-      ' cykli kontrolnych; dodatkowe próby ' + additionalAttempts +
-      ', nowe mosty ' + additionalConnections + ', połączenia kontrolne ' +
-      additionalLoopEdges + ', ' + graph.iterations +
+      ' cykli kontrolnych; dodatkowe próby ' + alignment.additionalAttempts +
+      ', nowe mosty ' + alignment.additionalConnections + ', połączenia kontrolne ' +
+      alignment.additionalLoopEdges + ', ' + graph.iterations +
       ' iteracji; średnia reszta ważona ' + graphBefore +
       ' → ' + graphAverage + ', maksymalna reszta ' +
       (Number.isFinite(graph.maxResidualAfterDeg)
