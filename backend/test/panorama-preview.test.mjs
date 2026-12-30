@@ -23,15 +23,15 @@ test('camera preview routes require server-side HTTP Basic authentication', asyn
 
 test('feature matching module is served only through the protected private preview route', async () => {
   const server = await readFile(serverUrl, 'utf8');
-  assert.match(server, /PANORAMA_STITCHING_SCRIPT = await readFile/);
-  assert.match(server, /panorama-stitching\\.mjs/);
-  assert.match(server, /req\\.method === 'GET' && path === '\\/panorama-stitching\\.mjs'/);
-  assert.match(server, /authorizedPanoramaPreview\\(req\\)/);
+  assert.ok(server.includes("PANORAMA_STITCHING_SCRIPT = await readFile"));
+  assert.ok(server.includes("new URL('../public/panorama-stitching.mjs', import.meta.url)"));
+  assert.ok(server.includes("path === '/panorama-stitching.mjs'"));
+  assert.ok(server.includes("if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);"));
 });
 
 test('preview uses feature matches and robust relative camera rotation for local alignment', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /from '\\.\\/panorama-stitching\\.mjs'/);
+  assert.ok(source.includes("from './panorama-stitching.mjs'"));
   assert.match(source, /detectBriefFeatures/);
   assert.match(source, /matchBriefFeatures/);
   assert.match(source, /estimateRelativeRotation/);
@@ -39,7 +39,7 @@ test('preview uses feature matches and robust relative camera rotation for local
   assert.match(source, /applyRelativeCameraRotation/);
   assert.match(source, /Dopasowane pary/);
   assert.match(source, /centreWeight/);
-  assert.match(source, /oryginały pozostają bez zmian|Oryginały pozostają bez zmian/);
+  assert.match(source, /Oryginały pozostają bez zmian/);
 });
 
 test('preview page loads its same-origin module and explains test-only local storage', async () => {
