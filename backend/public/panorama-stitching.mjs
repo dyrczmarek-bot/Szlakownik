@@ -799,12 +799,20 @@ export function selectPoseGraphCandidatePairs(initialPoses, acceptedEdges = [], 
       const angleDeg = Math.acos(Math.max(-1, Math.min(1,
         dot3(firstForward, secondForward)))) * 180 / Math.PI;
       if (!Number.isFinite(angleDeg) || angleDeg > maximumAngle) continue;
+      const firstComponent = connectivity.componentByNode.get(firstId);
+      const secondComponent = connectivity.componentByNode.get(secondId);
+      const crossesComponents = firstComponent !== secondComponent;
+      const componentPairKey = crossesComponents
+        ? (firstComponent < secondComponent
+            ? firstComponent + ':' + secondComponent
+            : secondComponent + ':' + firstComponent)
+        : null;
       candidates.push({
         fromIndex: firstId,
         toIndex: secondId,
         angleDeg,
-        crossesComponents:
-          connectivity.componentByNode.get(firstId) !== connectivity.componentByNode.get(secondId)
+        crossesComponents,
+        componentPairKey
       });
     }
   }
@@ -815,8 +823,37 @@ export function selectPoseGraphCandidatePairs(initialPoses, acceptedEdges = [], 
     left.fromIndex - right.fromIndex ||
     left.toIndex - right.toIndex
   );
+
+  // Do not spend the bridge-search budget on many nearly identical attempts
+  // between the same two disconnected groups. First test the best candidate
+  // for every distinct component pair, then the second-best candidate for
+  // each pair, and so on. This gives small/disconnected groups a fair chance
+  // to connect before one promising-looking pair consumes the whole budget.
+  const bridgeGroups = new Map();
+  const loopCandidates = [];
+  for (const candidate of candidates) {
+    if (!candidate.crossesComponents) {
+      loopCandidates.push(candidate);
+      continue;
+    }
+    const group = bridgeGroups.get(candidate.componentPairKey) || [];
+    group.push(candidate);
+    bridgeGroups.set(candidate.componentPairKey, group);
+  }
+
+  const diversifiedBridges = [];
+  let hasMoreBridgeCandidates = true;
+  while (hasMoreBridgeCandidates) {
+    hasMoreBridgeCandidates = false;
+    for (const group of bridgeGroups.values()) {
+      if (!group.length) continue;
+      diversifiedBridges.push(group.shift());
+      hasMoreBridgeCandidates = true;
+    }
+  }
+
   return {
-    candidates: candidates.slice(0, limit),
+    candidates: [...diversifiedBridges, ...loopCandidates].slice(0, limit),
     componentCount: connectivity.componentCount,
     cycleRank: connectivity.cycleRank,
     componentSizes: connectivity.componentSizes
