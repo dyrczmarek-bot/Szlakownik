@@ -29,13 +29,16 @@ test('feature matching module is served only through the protected private previ
   assert.ok(server.includes("if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);"));
 });
 
-test('preview applies loop-closure balancing and reports the measured correction', async () => {
+test('preview optimizes all camera rows in one pose graph and reports measured residuals', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /distributeLoopClosureCorrection/);
-  assert.match(source, /rawErrorDeg/);
-  assert.match(source, /correctionPerStepDeg/);
-  assert.match(source, /przed korektą/);
-  assert.match(source, /rozłożono/);
+  assert.match(source, /optimizeRotationPoseGraph/);
+  assert.match(source, /poziomy → dolny/);
+  assert.match(source, /poziomy → górny/);
+  assert.match(source, /connectedComponents/);
+  assert.match(source, /initialResidualDeg/);
+  assert.match(source, /finalResidualDeg/);
+  assert.match(source, /rzeczywista reszta po optymalizacji/);
+  assert.doesNotMatch(source, /distributeLoopClosureCorrection/);
 });
 
 test('preview exposes per-pair feature counts, failed pairs and low-confidence estimates', async () => {
@@ -54,7 +57,7 @@ test('preview uses feature matches and robust relative camera rotation for local
   assert.match(source, /detectBriefFeatures/);
   assert.match(source, /matchBriefFeatures/);
   assert.match(source, /estimateRelativeRotation/);
-  assert.match(source, /Dopasowywanie wspólnych punktów/);
+  assert.match(source, /Dopasowywanie połączeń globalnych/);
   assert.match(source, /estimateRelativeRotation/);
   assert.match(source, /async function refineCameraPoses/);
   assert.match(source, /applyRelativeCameraRotation/);
@@ -112,7 +115,7 @@ test('camera capture continues from the completed upward calibration into the lo
 
 test('the feature-aligned spherical panorama renderer uses all 38 local frames', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /Własny algorytm panoramy 360° — etap 2/);
+  assert.match(source, /Własny algorytm panoramy 360° — etap 3/);
   assert.match(source, /Zbuduj dopasowany podgląd 360°/);
   assert.match(source, /STITCH_PREVIEW_WIDTH = 1024/);
   assert.match(source, /STITCH_PREVIEW_HEIGHT = 512/);
@@ -120,7 +123,7 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
   assert.match(source, /async function refineCameraPoses/);
   assert.match(source, /matchBriefFeatures/);
   assert.match(source, /estimateRelativeRotation/);
-  assert.match(source, /Dopasowywanie wspólnych punktów/);
+  assert.match(source, /Dopasowywanie połączeń globalnych/);
   assert.match(source, /smoothFeatherWeight/);
   assert.match(source, /sampleBilinear/);
   assert.match(source, /outputContext\.putImageData/);

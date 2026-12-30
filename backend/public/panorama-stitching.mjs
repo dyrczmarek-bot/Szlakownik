@@ -579,3 +579,207 @@ export function distributeLoopClosureCorrection(cameraPoses, predictedStartPose)
   };
 }
 
+
+
+/**
+ * Globally refines camera-to-world rotations from pairwise image constraints.
+ * Each edge rotation maps rays from camera A to camera B:
+ * C_B = C_A * transpose(R_AB).
+ */
+export function optimizeRotationPoseGraph(initialPoses, edges, options = {}) {
+  if (!(initialPoses instanceof Map) || initialPoses.size < 2) {
+    throw new TypeError('Graf panoramy wymaga co najmniej dwóch pozycji aparatu.');
+  }
+  if (!Array.isArray(edges)) {
+    throw new TypeError('Połączenia grafu panoramy muszą być tablicą.');
+  }
+
+  const validateMatrix = matrix => Array.isArray(matrix) &&
+    matrix.length === 3 &&
+    matrix.every(row => Array.isArray(row) && row.length === 3 &&
+      row.every(Number.isFinite));
+  const cloneMatrix = matrix => matrix.map(row => [...row]);
+  const nodes = Array.from(initialPoses.keys());
+  for (const [id, matrix] of initialPoses) {
+    if (!validateMatrix(matrix)) {
+      throw new TypeError('Nieprawidłowa początkowa pozycja aparatu: ' + id + '.');
+    }
+  }
+
+  const nodeSet = new Set(nodes);
+  const adjacency = new Map(nodes.map(id => [id, []]));
+  const validEdges = edges.map((edge, index) => {
+    if (!edge || !nodeSet.has(edge.fromIndex) || !nodeSet.has(edge.toIndex) ||
+        edge.fromIndex === edge.toIndex || !validateMatrix(edge.rotation)) {
+      throw new TypeError('Nieprawidłowe połączenie grafu panoramy: ' + index + '.');
+    }
+    const weight = Number.isFinite(edge.weight) ? edge.weight : 1;
+    if (weight <= 0) {
+      throw new TypeError('Waga połączenia grafu panoramy musi być dodatnia.');
+    }
+    const normalized = { ...edge, weight };
+    adjacency.get(edge.fromIndex).push(normalized);
+    adjacency.get(edge.toIndex).push(normalized);
+    return normalized;
+  });
+
+  const poses = new Map(nodes.map(id => [id, cloneMatrix(initialPoses.get(id))]));
+  const priors = new Map(nodes.map(id => [id, cloneMatrix(initialPoses.get(id))]));
+  const fixedNodes = new Set(
+    Array.isArray(options.fixedNodeIds) ? options.fixedNodeIds : [nodes[0]]
+  );
+  for (const id of fixedNodes) {
+    if (!nodeSet.has(id)) throw new TypeError('Nieznany stały węzeł grafu panoramy: ' + id + '.');
+  }
+
+  const iterations = Number.isFinite(options.iterations)
+    ? Math.max(1, Math.min(120, Math.floor(options.iterations)))
+    : 48;
+  const priorWeight = Number.isFinite(options.priorWeight)
+    ? Math.max(0, Math.min(1, options.priorWeight))
+    : 0.035;
+  const huberDeltaRad = (Number.isFinite(options.huberDeltaDeg)
+    ? Math.max(0.1, options.huberDeltaDeg)
+    : 2.5) * Math.PI / 180;
+  const damping = Number.isFinite(options.damping)
+    ? Math.max(0.05, Math.min(1, options.damping))
+    : 0.72;
+  const maxUpdateRad = (Number.isFinite(options.maxUpdateDeg)
+    ? Math.max(0.1, options.maxUpdateDeg)
+    : 4) * Math.PI / 180;
+  const convergenceRad = (Number.isFinite(options.convergenceDeg)
+    ? Math.max(0.001, options.convergenceDeg)
+    : 0.015) * Math.PI / 180;
+
+  const vectorMagnitude = vector => Math.hypot(vector[0], vector[1], vector[2]);
+  const robustWeight = residual => residual <= huberDeltaRad
+    ? 1
+    : huberDeltaRad / Math.max(residual, 1e-12);
+
+  const edgeResidual = (edge, poseMap) => {
+    const predictedTo = multiply3(poseMap.get(edge.fromIndex), transpose3(edge.rotation));
+    return rotationAngularDifferenceDeg(predictedTo, poseMap.get(edge.toIndex));
+  };
+  const measureEdges = poseMap => validEdges.map(edge => ({
+    kind: edge.kind || (edge.fromIndex + '→' + edge.toIndex),
+    fromIndex: edge.fromIndex,
+    toIndex: edge.toIndex,
+    weight: edge.weight,
+    residualDeg: edgeResidual(edge, poseMap)
+  }));
+  const summarizeResiduals = residuals => {
+    if (!residuals.length) return { averageDeg: null, weightedAverageDeg: null, maxDeg: null };
+    const totalWeight = residuals.reduce((sum, item) => sum + item.weight, 0);
+    const totalWeighted = residuals.reduce((sum, item) => sum + item.residualDeg * item.weight, 0);
+    return {
+      averageDeg: residuals.reduce((sum, item) => sum + item.residualDeg, 0) / residuals.length,
+      weightedAverageDeg: totalWeight ? totalWeighted / totalWeight : null,
+      maxDeg: Math.max(...residuals.map(item => item.residualDeg))
+    };
+  };
+
+  const beforeResiduals = measureEdges(poses);
+  const before = summarizeResiduals(beforeResiduals);
+  let completedIterations = 0;
+  let converged = false;
+
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    let maximumUpdate = 0;
+
+    for (const nodeId of nodes) {
+      if (fixedNodes.has(nodeId)) continue;
+      const current = poses.get(nodeId);
+      const currentTranspose = transpose3(current);
+      const correction = [0, 0, 0];
+      let totalWeight = 0;
+
+      for (const edge of adjacency.get(nodeId)) {
+        const isFrom = edge.fromIndex === nodeId;
+        const neighborId = isFrom ? edge.toIndex : edge.fromIndex;
+        const neighborPose = poses.get(neighborId);
+        const target = isFrom
+          ? multiply3(neighborPose, edge.rotation)
+          : multiply3(neighborPose, transpose3(edge.rotation));
+        const delta = multiply3(target, currentTranspose);
+        const errorVector = rotationLogVector(delta);
+        const residual = vectorMagnitude(errorVector);
+        const weight = edge.weight * robustWeight(residual);
+        if (!weight) continue;
+        correction[0] += errorVector[0] * weight;
+        correction[1] += errorVector[1] * weight;
+        correction[2] += errorVector[2] * weight;
+        totalWeight += weight;
+      }
+
+      if (priorWeight > 0) {
+        const priorDelta = multiply3(priors.get(nodeId), currentTranspose);
+        const priorVector = rotationLogVector(priorDelta);
+        const priorResidual = vectorMagnitude(priorVector);
+        const weight = priorWeight * robustWeight(priorResidual);
+        correction[0] += priorVector[0] * weight;
+        correction[1] += priorVector[1] * weight;
+        correction[2] += priorVector[2] * weight;
+        totalWeight += weight;
+      }
+
+      if (!totalWeight) continue;
+      let step = correction.map(value => value / totalWeight * damping);
+      const magnitude = vectorMagnitude(step);
+      if (magnitude > maxUpdateRad) {
+        step = step.map(value => value * maxUpdateRad / magnitude);
+      }
+      const appliedMagnitude = vectorMagnitude(step);
+      if (appliedMagnitude > 0) {
+        poses.set(nodeId, multiply3(axisAngleMatrix(step), current));
+        maximumUpdate = Math.max(maximumUpdate, appliedMagnitude);
+      }
+    }
+
+    completedIterations = iteration + 1;
+    if (maximumUpdate <= convergenceRad) {
+      converged = true;
+      break;
+    }
+  }
+
+  const afterResiduals = measureEdges(poses);
+  const after = summarizeResiduals(afterResiduals);
+
+  let connectedComponents = 0;
+  const unseen = new Set(nodes);
+  while (unseen.size) {
+    connectedComponents += 1;
+    const queue = [unseen.values().next().value];
+    unseen.delete(queue[0]);
+    while (queue.length) {
+      const current = queue.pop();
+      for (const edge of adjacency.get(current)) {
+        const neighbor = edge.fromIndex === current ? edge.toIndex : edge.fromIndex;
+        if (unseen.has(neighbor)) {
+          unseen.delete(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+  }
+
+  return {
+    poses,
+    edgeResiduals: afterResiduals.map((item, index) => ({
+      ...item,
+      initialResidualDeg: beforeResiduals[index].residualDeg
+    })),
+    diagnostics: {
+      nodeCount: nodes.length,
+      edgeCount: validEdges.length,
+      connectedComponents,
+      iterations: completedIterations,
+      converged,
+      averageResidualBeforeDeg: before.averageDeg,
+      averageResidualAfterDeg: after.averageDeg,
+      weightedResidualBeforeDeg: before.weightedAverageDeg,
+      weightedResidualAfterDeg: after.weightedAverageDeg,
+      maxResidualAfterDeg: after.maxDeg
+    }
+  };
+}

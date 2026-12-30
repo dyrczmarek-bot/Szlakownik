@@ -5,6 +5,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotation,
   rotationAngularDifferenceDeg,
+  optimizeRotationPoseGraph,
   distributeLoopClosureCorrection
 } from '../public/panorama-stitching.mjs';
 
@@ -286,3 +287,102 @@ test('loop-closure correction rejects invalid camera pose input', () => {
     /Nieprawidłowa macierz obrotu/);
 });
 
+
+
+test('global pose graph reconciles camera rows using shared visual constraints', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const truth = new Map([
+    [0, identity],
+    [1, rotateAroundY(30)],
+    [2, rotateAroundY(60)],
+    [3, rotateAroundY(90)]
+  ]);
+  const initial = new Map([
+    [0, identity],
+    [1, rotateAroundY(36)],
+    [2, rotateAroundY(54)],
+    [3, rotateAroundY(99)]
+  ]);
+  const transpose = matrix => [
+    [matrix[0][0], matrix[1][0], matrix[2][0]],
+    [matrix[0][1], matrix[1][1], matrix[2][1]],
+    [matrix[0][2], matrix[1][2], matrix[2][2]]
+  ];
+  const multiply = (left, right) => {
+    const result = Array.from({ length: 3 }, () => [0, 0, 0]);
+    for (let row = 0; row < 3; row += 1) {
+      for (let column = 0; column < 3; column += 1) {
+        for (let inner = 0; inner < 3; inner += 1) {
+          result[row][column] += left[row][inner] * right[inner][column];
+        }
+      }
+    }
+    return result;
+  };
+  const pairs = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3]];
+  const edges = pairs.map(([fromIndex, toIndex]) => ({
+    fromIndex,
+    toIndex,
+    rotation: multiply(transpose(truth.get(toIndex)), truth.get(fromIndex)),
+    weight: 1
+  }));
+
+  const beforeError = [1, 2, 3].reduce((sum, index) =>
+    sum + rotationAngularDifferenceDeg(truth.get(index), initial.get(index)), 0) / 3;
+  const result = optimizeRotationPoseGraph(initial, edges, {
+    fixedNodeIds: [0],
+    priorWeight: 0.001,
+    iterations: 100,
+    damping: 0.8,
+    huberDeltaDeg: 5,
+    convergenceDeg: 0.005
+  });
+  const afterError = [1, 2, 3].reduce((sum, index) =>
+    sum + rotationAngularDifferenceDeg(truth.get(index), result.poses.get(index)), 0) / 3;
+
+  assert.equal(result.diagnostics.nodeCount, 4);
+  assert.equal(result.diagnostics.edgeCount, 6);
+  assert.equal(result.diagnostics.connectedComponents, 1);
+  assert.ok(afterError < beforeError * 0.15,
+    'global constraints should reconcile the drift in all camera poses');
+  assert.ok(result.diagnostics.averageResidualAfterDeg < 0.1,
+    'consistent cross-row and loop constraints should have low final residual');
+  assert.deepEqual(result.poses.get(0), identity,
+    'the reference camera must remain fixed');
+});
+
+test('global pose graph reports disconnected camera groups instead of hiding them', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const initial = new Map([
+    [0, identity],
+    [1, rotateAroundY(5)],
+    [2, rotateAroundY(15)]
+  ]);
+  const result = optimizeRotationPoseGraph(initial, [{
+    fromIndex: 0,
+    toIndex: 1,
+    rotation: rotateAroundY(-5),
+    weight: 1
+  }], {
+    fixedNodeIds: [0],
+    priorWeight: 0.02,
+    iterations: 20
+  });
+  assert.equal(result.diagnostics.connectedComponents, 2);
+  assert.equal(result.diagnostics.edgeCount, 1);
+  assert.equal(result.diagnostics.nodeCount, 3);
+});
+
+test('global pose graph rejects invalid edges and invalid initial poses', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  assert.throws(() => optimizeRotationPoseGraph(new Map([[0, identity]]), []),
+    /co najmniej dwóch pozycji/);
+  assert.throws(() => optimizeRotationPoseGraph(new Map([
+    [0, identity], [1, identity]
+  ]), [{
+    fromIndex: 0,
+    toIndex: 1,
+    rotation: [[1, 0], [0, 1]],
+    weight: 1
+  }]), /Nieprawidłowe połączenie grafu/);
+});
