@@ -553,6 +553,41 @@ test('pose graph candidate search prioritizes bridges and skips attempted pairs'
   assert.ok(Math.abs(result.candidates[0].angleDeg - 30) < 1e-8);
 });
 
+test('pose graph bridge search diversifies attempts across disconnected component pairs', () => {
+  const rotateY = degrees => {
+    const angle = degrees * Math.PI / 180;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    return [[cosine, 0, sine], [0, 1, 0], [-sine, 0, cosine]];
+  };
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const initial = new Map([
+    [0, rotateY(0)], [1, rotateY(5)],
+    [2, rotateY(10)], [3, rotateY(15)],
+    [4, rotateY(20)], [5, rotateY(25)]
+  ]);
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: identity, weight: 1 },
+    { fromIndex: 2, toIndex: 3, rotation: identity, weight: 1 },
+    { fromIndex: 4, toIndex: 5, rotation: identity, weight: 1 }
+  ];
+
+  const result = selectPoseGraphCandidatePairs(initial, edges, [], {
+    maxCenterAngleDeg: 40,
+    limit: 12
+  });
+  const firstThreePairGroups = result.candidates
+    .slice(0, 3)
+    .map(candidate => candidate.componentPairKey);
+
+  assert.equal(result.componentCount, 3);
+  assert.equal(new Set(firstThreePairGroups).size, 3,
+    'the first three bridge attempts should cover all three disconnected component pairs');
+  assert.ok(result.candidates.every(candidate =>
+    candidate.crossesComponents && typeof candidate.componentPairKey === 'string'
+  ));
+});
+
 test('pose graph candidate search can add independent cycles after connectivity', () => {
   const rotateY = degrees => {
     const angle = degrees * Math.PI / 180;
