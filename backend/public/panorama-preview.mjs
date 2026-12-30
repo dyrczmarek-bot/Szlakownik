@@ -9,8 +9,8 @@ const DB_VERSION = 1;
 const TOTAL_FRAMES = 38;
 const RINGS = [
   { key: 'horizon', label: 'Rząd poziomy', tilt: 0, instruction: 'Trzymaj telefon pionowo, obiektywem na wysokości oczu. Obracaj się wokół własnej osi.' },
-  { key: 'upper', label: 'Górny rząd', tilt: 45, instruction: 'Nakieruj aparat około 45° w górę. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' },
-  { key: 'lower', label: 'Dolny rząd', tilt: -45, instruction: 'Nakieruj aparat około 45° w dół. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' }
+  { key: 'lower', label: 'Dolny rząd', tilt: -45, instruction: 'Nakieruj aparat około 45° w dół. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' },
+  { key: 'upper', label: 'Górny rząd', tilt: 45, instruction: 'Nakieruj aparat około 45° w górę. Pozostań w tym samym miejscu i obracaj się wokół własnej osi.' }
 ];
 const PLAN = [];
 for (const ring of RINGS) {
