@@ -381,10 +381,10 @@ export function estimateRelativeRotation(matches, options = {}) {
   const iterations = Number.isFinite(options.iterations)
     ? Math.max(40, Math.min(1200, Math.floor(options.iterations)))
     : 360;
-  if (!Array.isArray(matches) || matches.length < minimumInliers) return null;
   if (!(horizontalFovDeg > 10 && horizontalFovDeg < 150)) {
     throw new TypeError('Nieprawidłowe poziome pole widzenia aparatu.');
   }
+  if (!Array.isArray(matches) || matches.length < minimumInliers) return null;
 
   const raysA = [];
   const raysB = [];
