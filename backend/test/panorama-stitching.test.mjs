@@ -343,6 +343,18 @@ test('global FOV calibration falls back when there are no reliable estimates', (
   assert.equal(result.usedFallback, true);
 });
 
+test('spherical preview is ready only with a connected graph, a control cycle and at least 98% coverage', () => {
+  const completeGraph = { connectedComponents: 1, cycleRank: 1 };
+  assert.equal(isSphericalPreviewReady(completeGraph, 98), true);
+  assert.equal(isSphericalPreviewReady(completeGraph, 100), true);
+  assert.equal(isSphericalPreviewReady({ connectedComponents: 2, cycleRank: 1 }, 100), false);
+  assert.equal(isSphericalPreviewReady({ connectedComponents: 1, cycleRank: 0 }, 100), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, 97.99), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, Number.NaN), false);
+  assert.equal(isSphericalPreviewReady(null, 100), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, 95, 95), true);
+});
+
 test('rotation estimator rejects too few correspondences', () => {
   assert.equal(estimateRelativeRotation([
     { a: { x: 20, y: 30 }, b: { x: 25, y: 32 } },
