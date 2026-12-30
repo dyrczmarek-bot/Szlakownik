@@ -533,6 +533,20 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
 
 
 /**
+ * Keeps only focal-length hypotheses that can cover the vertical spacing
+ * required by a specific capture plan. Generic matching still supports
+ * narrower lenses; the caller decides the minimum for its panorama layout.
+ */
+export function filterCompatibleHorizontalFovCandidates(candidates, minimumHorizontalFovDeg) {
+  const minimum = Number.isFinite(minimumHorizontalFovDeg)
+    ? Math.max(10, Math.min(140, minimumHorizontalFovDeg))
+    : 10;
+  return Array.from(new Set(Array.isArray(candidates) ? candidates : []))
+    .filter(value => Number.isFinite(value) && value > 10 && value < 150 && value >= minimum)
+    .sort((left, right) => left - right);
+}
+
+/**
  * Estimates one camera field of view from the reliable pairwise alignments.
  * A single lens setting is shared by all captured frames, so the final
  * spherical projection must not use a different focal length for each pair.
