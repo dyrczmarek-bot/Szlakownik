@@ -1,0 +1,473 @@
+const DESCRIPTOR_BITS = 256;
+const DESCRIPTOR_WORDS = DESCRIPTOR_BITS / 32;
+const BRIEF_RADIUS = 8;
+const FAST_CIRCLE = [
+  [-3, 0], [-2, -2], [0, -3], [2, -2],
+  [3, 0], [2, 2], [0, 3], [-2, 2],
+  [-3, -1], [-1, -3], [1, -3], [3, -1],
+  [3, 1], [1, 3], [-1, 3], [-3, 1]
+];
+
+function makeBriefPattern() {
+  let seed = 0x5a17c9e3;
+  const next = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return seed >>> 0;
+  };
+  const pattern = [];
+  while (pattern.length < DESCRIPTOR_BITS) {
+    const point = () => ({
+      x: (next() % (BRIEF_RADIUS * 2 + 1)) - BRIEF_RADIUS,
+      y: (next() % (BRIEF_RADIUS * 2 + 1)) - BRIEF_RADIUS
+    });
+    const first = point();
+    const second = point();
+    if (first.x === second.x && first.y === second.y) continue;
+    if (first.x * first.x + first.y * first.y > BRIEF_RADIUS * BRIEF_RADIUS) continue;
+    if (second.x * second.x + second.y * second.y > BRIEF_RADIUS * BRIEF_RADIUS) continue;
+    pattern.push([first, second]);
+  }
+  return pattern;
+}
+
+const BRIEF_PATTERN = makeBriefPattern();
+
+function grayscale(data, width, height) {
+  if (!data || data.length < width * height * 4) {
+    throw new TypeError('Brakuje danych pikseli do wykrywania cech obrazu.');
+  }
+  const output = new Uint8Array(width * height);
+  for (let pixel = 0, offset = 0; pixel < output.length; pixel += 1, offset += 4) {
+    output[pixel] = Math.round(
+      data[offset] * 0.2126 + data[offset + 1] * 0.7152 + data[offset + 2] * 0.0722
+    );
+  }
+  return output;
+}
+
+function fastCornerScore(gray, width, x, y, threshold) {
+  const centre = gray[y * width + x];
+  let best = 0;
+  for (let start = 0; start < FAST_CIRCLE.length; start += 1) {
+    let bright = 255;
+    let dark = 255;
+    for (let step = 0; step < 9; step += 1) {
+      const [dx, dy] = FAST_CIRCLE[(start + step) % FAST_CIRCLE.length];
+      const difference = gray[(y + dy) * width + x + dx] - centre;
+      bright = Math.min(bright, difference);
+      dark = Math.min(dark, -difference);
+      if (bright <= best && dark <= best) break;
+    }
+    best = Math.max(best, bright, dark);
+  }
+  return best > threshold ? best : 0;
+}
+
+function describeFeature(gray, width, x, y) {
+  const descriptor = new Uint32Array(DESCRIPTOR_WORDS);
+  for (let bit = 0; bit < DESCRIPTOR_BITS; bit += 1) {
+    const [first, second] = BRIEF_PATTERN[bit];
+    const firstValue = gray[(y + first.y) * width + x + first.x];
+    const secondValue = gray[(y + second.y) * width + x + second.x];
+    if (firstValue < secondValue) {
+      descriptor[bit >>> 5] |= (1 << (bit & 31));
+    }
+  }
+  return descriptor;
+}
+
+function distanceSquared(left, right) {
+  const dx = left.x - right.x;
+  const dy = left.y - right.y;
+  return dx * dx + dy * dy;
+}
+
+export function detectBriefFeatures(imageData, width, height, options = {}) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 32 || height < 32) {
+    throw new TypeError('Obraz do wykrywania cech jest za mały.');
+  }
+  const threshold = Number.isFinite(options.threshold) ? options.threshold : 16;
+  const maxFeatures = Number.isFinite(options.maxFeatures)
+    ? Math.max(32, Math.min(1200, Math.floor(options.maxFeatures)))
+    : 520;
+  const gray = grayscale(imageData.data || imageData, width, height);
+  const margin = BRIEF_RADIUS + 2;
+  const scores = new Uint8Array(width * height);
+  const candidates = [];
+
+  for (let y = margin; y < height - margin; y += 1) {
+    for (let x = margin; x < width - margin; x += 1) {
+      const score = fastCornerScore(gray, width, x, y, threshold);
+      if (score) {
+        const index = y * width + x;
+        scores[index] = score;
+        candidates.push({ x, y, score });
+      }
+    }
+  }
+
+  const maxima = candidates.filter(point => {
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (!dx && !dy) continue;
+        if (scores[(point.y + dy) * width + point.x + dx] > point.score) return false;
+      }
+    }
+    return true;
+  });
+  maxima.sort((left, right) => right.score - left.score);
+
+  const cellSize = 18;
+  const columns = Math.ceil(width / cellSize);
+  const rows = Math.ceil(height / cellSize);
+  const cellCounts = new Uint8Array(columns * rows);
+  const selected = [];
+  const minDistanceSquared = 36;
+  for (const point of maxima) {
+    const cell = Math.floor(point.y / cellSize) * columns + Math.floor(point.x / cellSize);
+    if (cellCounts[cell] >= 7) continue;
+    let separated = true;
+    for (const existing of selected) {
+      if (distanceSquared(point, existing) < minDistanceSquared) {
+        separated = false;
+        break;
+      }
+    }
+    if (!separated) continue;
+    cellCounts[cell] += 1;
+    selected.push(point);
+    if (selected.length >= maxFeatures) break;
+  }
+
+  return selected.map(point => ({
+    x: point.x,
+    y: point.y,
+    score: point.score,
+    descriptor: describeFeature(gray, width, point.x, point.y)
+  }));
+}
+
+function popcount32(input) {
+  let value = input >>> 0;
+  value -= (value >>> 1) & 0x55555555;
+  value = (value & 0x33333333) + ((value >>> 2) & 0x33333333);
+  return (((value + (value >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+function hammingDistance(left, right) {
+  let distance = 0;
+  for (let word = 0; word < DESCRIPTOR_WORDS; word += 1) {
+    distance += popcount32(left[word] ^ right[word]);
+  }
+  return distance;
+}
+
+function inRegion(feature, region, width, height) {
+  if (!region) return true;
+  const left = (region.minXRatio ?? 0) * width;
+  const right = (region.maxXRatio ?? 1) * width;
+  const top = (region.minYRatio ?? 0) * height;
+  const bottom = (region.maxYRatio ?? 1) * height;
+  return feature.x >= left && feature.x <= right &&
+    feature.y >= top && feature.y <= bottom;
+}
+
+export function matchBriefFeatures(firstFeatures, secondFeatures, options = {}) {
+  const width = Number.isFinite(options.width) ? options.width : 320;
+  const height = Number.isFinite(options.height) ? options.height : 240;
+  const firstRegion = options.firstRegion || {
+    minXRatio: 0.4, maxXRatio: 0.99, minYRatio: 0.04, maxYRatio: 0.96
+  };
+  const secondRegion = options.secondRegion || {
+    minXRatio: 0.01, maxXRatio: 0.6, minYRatio: 0.04, maxYRatio: 0.96
+  };
+  const ratio = Number.isFinite(options.ratio) ? options.ratio : 0.84;
+  const maxDistance = Number.isFinite(options.maxDistance) ? options.maxDistance : 88;
+  const first = firstFeatures.filter(feature =>
+    inRegion(feature, firstRegion, width, height));
+  const second = secondFeatures.filter(feature =>
+    inRegion(feature, secondRegion, width, height));
+  if (first.length < 2 || second.length < 2) return [];
+
+  const forward = new Int32Array(first.length);
+  forward.fill(-1);
+  const forwardDistance = new Uint16Array(first.length);
+  const reverse = new Int32Array(second.length);
+  reverse.fill(-1);
+  const reverseDistance = new Uint16Array(second.length);
+
+  for (let i = 0; i < first.length; i += 1) {
+    let best = 257;
+    let nextBest = 257;
+    let bestIndex = -1;
+    for (let j = 0; j < second.length; j += 1) {
+      const distance = hammingDistance(first[i].descriptor, second[j].descriptor);
+      if (distance < best) {
+        nextBest = best;
+        best = distance;
+        bestIndex = j;
+      } else if (distance < nextBest) {
+        nextBest = distance;
+      }
+    }
+    if (bestIndex >= 0 && best <= maxDistance && best < nextBest * ratio) {
+      forward[i] = bestIndex;
+      forwardDistance[i] = best;
+    }
+  }
+
+  for (let j = 0; j < second.length; j += 1) {
+    let best = 257;
+    let bestIndex = -1;
+    for (let i = 0; i < first.length; i += 1) {
+      const distance = hammingDistance(second[j].descriptor, first[i].descriptor);
+      if (distance < best) {
+        best = distance;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex >= 0) {
+      reverse[j] = bestIndex;
+      reverseDistance[j] = best;
+    }
+  }
+
+  const matches = [];
+  for (let i = 0; i < forward.length; i += 1) {
+    const j = forward[i];
+    if (j < 0 || reverse[j] !== i || forwardDistance[i] !== reverseDistance[j]) continue;
+    matches.push({
+      a: { x: first[i].x, y: first[i].y },
+      b: { x: second[j].x, y: second[j].y },
+      distance: forwardDistance[i]
+    });
+  }
+  return matches;
+}
+
+function normalize3(vector) {
+  const length = Math.hypot(vector[0], vector[1], vector[2]);
+  if (!Number.isFinite(length) || length < 1e-10) return null;
+  return [vector[0] / length, vector[1] / length, vector[2] / length];
+}
+
+function dot3(left, right) {
+  return left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
+}
+
+function cross3(left, right) {
+  return [
+    left[1] * right[2] - left[2] * right[1],
+    left[2] * right[0] - left[0] * right[2],
+    left[0] * right[1] - left[1] * right[0]
+  ];
+}
+
+function multiply3(left, right) {
+  const result = Array.from({ length: 3 }, () => [0, 0, 0]);
+  for (let row = 0; row < 3; row += 1) {
+    for (let column = 0; column < 3; column += 1) {
+      for (let k = 0; k < 3; k += 1) {
+        result[row][column] += left[row][k] * right[k][column];
+      }
+    }
+  }
+  return result;
+}
+
+function transpose3(matrix) {
+  return [
+    [matrix[0][0], matrix[1][0], matrix[2][0]],
+    [matrix[0][1], matrix[1][1], matrix[2][1]],
+    [matrix[0][2], matrix[1][2], matrix[2][2]]
+  ];
+}
+
+function multiply3Vector(matrix, vector) {
+  return [
+    dot3(matrix[0], vector),
+    dot3(matrix[1], vector),
+    dot3(matrix[2], vector)
+  ];
+}
+
+function cameraRay(point, width, height, horizontalFovDeg) {
+  const focal = (width / 2) / Math.tan(horizontalFovDeg * Math.PI / 360);
+  return normalize3([
+    (point.x - (width - 1) / 2) / focal,
+    -((point.y - (height - 1) / 2) / focal),
+    1
+  ]);
+}
+
+function basisFromTwoVectors(first, second) {
+  const axisX = normalize3(first);
+  if (!axisX) return null;
+  const projection = dot3(second, axisX);
+  const axisY = normalize3([
+    second[0] - projection * axisX[0],
+    second[1] - projection * axisX[1],
+    second[2] - projection * axisX[2]
+  ]);
+  if (!axisY) return null;
+  const axisZ = normalize3(cross3(axisX, axisY));
+  if (!axisZ) return null;
+  return [
+    [axisX[0], axisY[0], axisZ[0]],
+    [axisX[1], axisY[1], axisZ[1]],
+    [axisX[2], axisY[2], axisZ[2]]
+  ];
+}
+
+function rotationFromTwoMatches(first, second, raysA, raysB) {
+  const basisA = basisFromTwoVectors(raysA[first], raysA[second]);
+  const basisB = basisFromTwoVectors(raysB[first], raysB[second]);
+  if (!basisA || !basisB) return null;
+  return multiply3(basisB, transpose3(basisA));
+}
+
+function axisAngleMatrix(vector) {
+  const angle = Math.hypot(vector[0], vector[1], vector[2]);
+  if (angle < 1e-12) {
+    return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  }
+  const axis = vector.map(value => value / angle);
+  const [x, y, z] = axis;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const t = 1 - c;
+  return [
+    [t * x * x + c, t * x * y - s * z, t * x * z + s * y],
+    [t * x * y + s * z, t * y * y + c, t * y * z - s * x],
+    [t * x * z - s * y, t * y * z + s * x, t * z * z + c]
+  ];
+}
+
+function angularErrorRadians(rotation, rayA, rayB) {
+  const predicted = normalize3(multiply3Vector(rotation, rayA));
+  return Math.acos(Math.max(-1, Math.min(1, dot3(predicted, rayB))));
+}
+
+function scoreRotation(rotation, raysA, raysB, thresholdRadians) {
+  const inliers = [];
+  let squaredError = 0;
+  for (let index = 0; index < raysA.length; index += 1) {
+    const error = angularErrorRadians(rotation, raysA[index], raysB[index]);
+    if (error <= thresholdRadians) {
+      inliers.push(index);
+      squaredError += error * error;
+    }
+  }
+  return {
+    inliers,
+    rmseDeg: inliers.length
+      ? Math.sqrt(squaredError / inliers.length) * 180 / Math.PI
+      : Infinity
+  };
+}
+
+export function estimateRelativeRotation(matches, options = {}) {
+  const width = Number.isFinite(options.width) ? options.width : 320;
+  const height = Number.isFinite(options.height) ? options.height : 240;
+  const horizontalFovDeg = Number.isFinite(options.horizontalFovDeg)
+    ? options.horizontalFovDeg
+    : 68;
+  const thresholdDeg = Number.isFinite(options.thresholdDeg) ? options.thresholdDeg : 2.5;
+  const minimumInliers = Number.isFinite(options.minimumInliers)
+    ? Math.max(4, Math.floor(options.minimumInliers))
+    : 7;
+  const iterations = Number.isFinite(options.iterations)
+    ? Math.max(40, Math.min(1200, Math.floor(options.iterations)))
+    : 360;
+  if (!Array.isArray(matches) || matches.length < minimumInliers) return null;
+  if (!(horizontalFovDeg > 10 && horizontalFovDeg < 150)) {
+    throw new TypeError('Nieprawidłowe poziome pole widzenia aparatu.');
+  }
+
+  const raysA = [];
+  const raysB = [];
+  for (const match of matches) {
+    const a = cameraRay(match.a, width, height, horizontalFovDeg);
+    const b = cameraRay(match.b, width, height, horizontalFovDeg);
+    if (a && b) {
+      raysA.push(a);
+      raysB.push(b);
+    }
+  }
+  if (raysA.length < minimumInliers) return null;
+
+  const thresholdRadians = thresholdDeg * Math.PI / 180;
+  const minimumPairAngle = 7 * Math.PI / 180;
+  let seed = (raysA.length * 0x9e3779b1 + width * 0x85ebca6b + height) >>> 0;
+  const randomIndex = max => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) % max;
+  };
+  let bestRotation = null;
+  let bestScore = { inliers: [], rmseDeg: Infinity };
+
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const first = randomIndex(raysA.length);
+    let second = randomIndex(raysA.length - 1);
+    if (second >= first) second += 1;
+    if (Math.acos(Math.max(-1, Math.min(1, dot3(raysA[first], raysA[second])))) < minimumPairAngle) {
+      continue;
+    }
+    const rotation = rotationFromTwoMatches(first, second, raysA, raysB);
+    if (!rotation) continue;
+    const score = scoreRotation(rotation, raysA, raysB, thresholdRadians);
+    if (score.inliers.length > bestScore.inliers.length ||
+        (score.inliers.length === bestScore.inliers.length && score.rmseDeg < bestScore.rmseDeg)) {
+      bestRotation = rotation;
+      bestScore = score;
+    }
+  }
+
+  if (!bestRotation || bestScore.inliers.length < minimumInliers) return null;
+
+  let rotation = bestRotation;
+  let score = bestScore;
+  for (let pass = 0; pass < 6; pass += 1) {
+    let correctionX = 0;
+    let correctionY = 0;
+    let correctionZ = 0;
+    let count = 0;
+    for (const index of score.inliers) {
+      const predicted = normalize3(multiply3Vector(rotation, raysA[index]));
+      const cross = cross3(predicted, raysB[index]);
+      correctionX += cross[0];
+      correctionY += cross[1];
+      correctionZ += cross[2];
+      count += 1;
+    }
+    if (!count) break;
+    const correction = [correctionX / count, correctionY / count, correctionZ / count];
+    const magnitude = Math.hypot(...correction);
+    if (magnitude < 1e-7) break;
+    const capped = magnitude > 1.5 * Math.PI / 180
+      ? correction.map(value => value * (1.5 * Math.PI / 180 / magnitude))
+      : correction;
+    rotation = multiply3(axisAngleMatrix(capped), rotation);
+    score = scoreRotation(rotation, raysA, raysB, thresholdRadians);
+  }
+
+  if (score.inliers.length < minimumInliers) return null;
+  return {
+    rotation,
+    matchCount: matches.length,
+    inlierCount: score.inliers.length,
+    rmseDeg: score.rmseDeg,
+    confidence: Math.min(1, score.inliers.length / Math.max(minimumInliers, matches.length * 0.45))
+  };
+}
+
+export function rotationAngularDifferenceDeg(left, right) {
+  const relative = multiply3(transpose3(left), right);
+  const trace = relative[0][0] + relative[1][1] + relative[2][2];
+  return Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) * 180 / Math.PI;
+}
+
