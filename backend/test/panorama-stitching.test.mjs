@@ -322,6 +322,25 @@ test('adaptive FOV estimation recovers a camera field of view below 48 degrees',
   assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
 });
 
+test('a locked shared FOV tests exactly one candidate instead of adding the default 68 degrees', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 52);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 52,
+    horizontalFovCandidates: [52],
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.ok(result.rotation, 'the locked candidate should recover the known rotation');
+  assert.equal(result.horizontalFovDeg, 52);
+  assert.deepEqual(result.testedFovDegs, [52],
+    'the explicitly locked shared FOV must be the only tested candidate');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
 test('global FOV calibration uses a weighted median of reliable pair estimates', () => {
   const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const samples = [
