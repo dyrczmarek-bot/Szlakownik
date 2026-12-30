@@ -629,7 +629,7 @@ function renderCaptureGuidance() {
   } else if (!inBounds && projection.y > bounds.height - edge) {
     setStatus(captureGuidanceStatus, 'Skieruj telefon trochę niżej — znacznik jest przy dolnej krawędzi.');
   } else {
-    setStatus(captureGuidanceStatus, 'Nakieruj zielony znacznik na biały celownik pośrodku obrazu.');
+    setStatus(captureGuidanceStatus, 'Nakieruj znacznik na biały celownik pośrodku obrazu.');
   }
 }
 
@@ -679,7 +679,7 @@ async function calibrateCaptureDirection() {
     targetWorldVector = item ? captureTargetForFrame(item) : null;
     resetCaptureAlignment();
     captureCalibrationButton.textContent = 'Ustaw kierunek ponownie';
-    setStatus(captureGuidanceStatus, 'Kierunek początkowy zapisany. Nakieruj zielony znacznik na biały celownik. Zdjęcia będą wykonywane automatycznie po stabilizacji.', 'success');
+    setStatus(captureGuidanceStatus, 'Kierunek początkowy zapisany. Nakieruj znacznik na biały celownik. Zdjęcia będą wykonywane automatycznie po stabilizacji.', 'success');
     scheduleCaptureGuidance();
   } catch (error) {
     setStatus(captureGuidanceStatus, error?.message || 'Nie udało się zapisać kierunku początkowego.', 'error');
@@ -702,7 +702,9 @@ function showCaptureStep(index) {
   captureTargetMarker.style.display = 'none';
   captureTargetLabel.style.display = 'none';
   if (referenceOrientation) {
-    setStatus(captureGuidanceStatus, 'Kalibracja jest zachowana. Uruchom aparat i nakieruj znacznik na celownik.');
+    setStatus(captureGuidanceStatus, cameraStream
+      ? 'Kalibracja jest zachowana. Nakieruj znacznik na celownik.'
+      : 'Kalibracja jest zachowana. Uruchom aparat i nakieruj znacznik na celownik.');
   } else {
     setStatus(captureGuidanceStatus, 'Najpierw uruchom aparat i czujniki, a potem ustaw kierunek początkowy.');
   }
@@ -839,6 +841,11 @@ async function openSession(sessionId) {
   const captured = new Set(frames.map(item => item.index));
   currentIndex = PLAN.findIndex(item => !captured.has(item.index));
   referenceOrientation = currentSession.referenceOrientation || null;
+  if (!referenceOrientation && frames.length > 0) {
+    captureGuidanceHelp.textContent = 'Ta seria zawiera ' + frames.length + ' wcześniej zapisane ujęcia bez naprowadzania. Po ustawieniu kierunku początkowego wróć do podglądu i powtórz te zdjęcia, aby cała seria korzystała z prowadzenia znacznikiem.';
+  } else {
+    captureGuidanceHelp.textContent = 'Znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
+  }
   targetWorldVector = null;
   latestCaptureOrientation = null;
   captureOrientationSource = null;
