@@ -1,3 +1,23 @@
+/**
+ * Returns a bounded working size without changing the source image aspect ratio.
+ * Feature coordinates are later interpreted as camera rays, so stretching a
+ * 16:9 camera frame into a 4:3 canvas corrupts both matches and FOV estimates.
+ */
+export function getAspectPreservingDimensions(sourceWidth, sourceHeight, maxDimension = 320) {
+  if (!Number.isFinite(sourceWidth) || !Number.isFinite(sourceHeight) ||
+      sourceWidth < 32 || sourceHeight < 32) {
+    throw new TypeError('Nieprawidłowe wymiary źródłowego zdjęcia.');
+  }
+  const limit = Number.isFinite(maxDimension)
+    ? Math.max(32, Math.min(1200, Math.floor(maxDimension)))
+    : 320;
+  const scale = Math.min(1, limit / Math.max(sourceWidth, sourceHeight));
+  return {
+    width: Math.max(32, Math.round(sourceWidth * scale)),
+    height: Math.max(32, Math.round(sourceHeight * scale))
+  };
+}
+
 const DESCRIPTOR_BITS = 256;
 const DESCRIPTOR_WORDS = DESCRIPTOR_BITS / 32;
 const BRIEF_RADIUS = 8;
@@ -575,6 +595,7 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
       sampleCount: 0,
       totalWeight: 0,
       usedFallback: true,
+      layoutSupported: false,
       fallbackReason: 'no-reliable-pair-estimates'
     };
   }
@@ -590,17 +611,19 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
     }
   }
 
-  const rejectedAsTooNarrow = horizontalFovDeg < minimumHorizontalFovDeg;
+  const layoutSupported = horizontalFovDeg >= minimumHorizontalFovDeg;
   return {
-    horizontalFovDeg: rejectedAsTooNarrow ? fallbackFovDeg : horizontalFovDeg,
+    // Keep the measured FOV even when it exposes a gap in the capture plan.
+    // Replacing it with a wider fallback makes the preview look more covered
+    // by geometrically stretching pixels into areas the camera never captured.
+    horizontalFovDeg,
     estimatedFovDeg: horizontalFovDeg,
     minimumHorizontalFovDeg,
     sampleCount: samples.length,
     totalWeight,
-    usedFallback: rejectedAsTooNarrow,
-    fallbackReason: rejectedAsTooNarrow
-      ? 'too-narrow-for-vertical-row-spacing'
-      : null
+    usedFallback: false,
+    layoutSupported,
+    fallbackReason: layoutSupported ? null : 'too-narrow-for-vertical-row-spacing'
   };
 }
 
