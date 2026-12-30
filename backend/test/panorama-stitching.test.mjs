@@ -6,6 +6,8 @@ import {
   estimateRelativeRotation,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
+  inspectRotationPoseGraph,
+  selectPoseGraphCandidatePairs,
   distributeLoopClosureCorrection
 } from '../public/panorama-stitching.mjs';
 
@@ -385,4 +387,74 @@ test('global pose graph rejects invalid edges and invalid initial poses', () => 
     rotation: [[1, 0], [0, 1]],
     weight: 1
   }]), /Nieprawidłowe połączenie grafu/);
+});
+
+
+test('pose graph connectivity reports components and independent cycle rank', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: identity, weight: 1 },
+    { fromIndex: 1, toIndex: 2, rotation: identity, weight: 1 },
+    { fromIndex: 2, toIndex: 0, rotation: identity, weight: 1 },
+    { fromIndex: 3, toIndex: 4, rotation: identity, weight: 1 }
+  ];
+  const result = inspectRotationPoseGraph([0, 1, 2, 3, 4, 5], edges);
+  assert.equal(result.componentCount, 3);
+  assert.equal(result.cycleRank, 1);
+  assert.deepEqual(result.componentSizes, [3, 2, 1]);
+});
+
+test('pose graph candidate search prioritizes bridges and skips attempted pairs', () => {
+  const rotateY = degrees => {
+    const angle = degrees * Math.PI / 180;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    return [[cosine, 0, sine], [0, 1, 0], [-sine, 0, cosine]];
+  };
+  const initial = new Map([
+    [0, rotateY(0)], [1, rotateY(30)], [2, rotateY(60)],
+    [3, rotateY(90)], [4, rotateY(120)]
+  ]);
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: rotateY(-30), weight: 1 },
+    { fromIndex: 2, toIndex: 3, rotation: rotateY(-30), weight: 1 }
+  ];
+  const attempts = [
+    { fromIndex: 0, toIndex: 1 },
+    { fromIndex: 2, toIndex: 3 },
+    { fromIndex: 1, toIndex: 2 }
+  ];
+  const result = selectPoseGraphCandidatePairs(initial, edges, attempts, {
+    maxCenterAngleDeg: 70, limit: 12
+  });
+  assert.equal(result.componentCount, 3);
+  assert.ok(result.candidates.length > 0);
+  assert.ok(result.candidates.every(item => item.crossesComponents));
+  assert.ok(result.candidates.every(item =>
+    !(item.fromIndex === 0 && item.toIndex === 1) &&
+    !(item.fromIndex === 1 && item.toIndex === 2) &&
+    !(item.fromIndex === 2 && item.toIndex === 3)
+  ));
+  assert.ok(Math.abs(result.candidates[0].angleDeg - 30) < 1e-8);
+});
+
+test('pose graph candidate search can add independent cycles after connectivity', () => {
+  const rotateY = degrees => {
+    const angle = degrees * Math.PI / 180;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    return [[cosine, 0, sine], [0, 1, 0], [-sine, 0, cosine]];
+  };
+  const initial = new Map([[0, rotateY(0)], [1, rotateY(30)], [2, rotateY(60)]]);
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: rotateY(-30), weight: 1 },
+    { fromIndex: 1, toIndex: 2, rotation: rotateY(-30), weight: 1 }
+  ];
+  const result = selectPoseGraphCandidatePairs(initial, edges, [
+    { fromIndex: 0, toIndex: 1 }, { fromIndex: 1, toIndex: 2 }
+  ], { maxCenterAngleDeg: 90 });
+  assert.equal(result.componentCount, 1);
+  assert.equal(result.cycleRank, 0);
+  assert.equal(result.candidates.length, 1);
+  assert.deepEqual([result.candidates[0].fromIndex, result.candidates[0].toIndex], [0, 2]);
 });

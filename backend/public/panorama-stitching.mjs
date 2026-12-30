@@ -581,6 +581,122 @@ export function distributeLoopClosureCorrection(cameraPoses, predictedStartPose)
 
 
 
+
+function poseGraphPairKey(firstIndex, secondIndex) {
+  return firstIndex < secondIndex
+    ? firstIndex + ':' + secondIndex
+    : secondIndex + ':' + firstIndex;
+}
+
+export function inspectRotationPoseGraph(nodeIds, edges = []) {
+  if (!Array.isArray(nodeIds) || nodeIds.length < 1) {
+    throw new TypeError('Graf panoramy wymaga listy kadrów.');
+  }
+  const adjacency = new Map(nodeIds.map(id => [id, []]));
+  for (const edge of edges) {
+    if (!edge || !adjacency.has(edge.fromIndex) || !adjacency.has(edge.toIndex) ||
+        edge.fromIndex === edge.toIndex) {
+      throw new TypeError('Nieprawidłowa krawędź podczas analizy spójności grafu.');
+    }
+    adjacency.get(edge.fromIndex).push(edge.toIndex);
+    adjacency.get(edge.toIndex).push(edge.fromIndex);
+  }
+  const unseen = new Set(nodeIds);
+  const components = [];
+  while (unseen.size) {
+    const queue = [unseen.values().next().value];
+    const component = [];
+    unseen.delete(queue[0]);
+    while (queue.length) {
+      const current = queue.pop();
+      component.push(current);
+      for (const neighbor of adjacency.get(current)) {
+        if (unseen.has(neighbor)) {
+          unseen.delete(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+    components.push(component);
+  }
+  const componentByNode = new Map();
+  components.forEach((component, index) => {
+    for (const id of component) componentByNode.set(id, index);
+  });
+  return {
+    components,
+    componentByNode,
+    componentCount: components.length,
+    cycleRank: Math.max(0, edges.length - nodeIds.length + components.length),
+    componentSizes: components.map(component => component.length).sort((a, b) => b - a)
+  };
+}
+
+export function selectPoseGraphCandidatePairs(initialPoses, acceptedEdges = [], attemptedPairs = [], options = {}) {
+  if (!(initialPoses instanceof Map) || initialPoses.size < 2) {
+    throw new TypeError('Dobór par wymaga co najmniej dwóch pozycji aparatu.');
+  }
+  const nodeIds = Array.from(initialPoses.keys());
+  const connectivity = inspectRotationPoseGraph(nodeIds, acceptedEdges);
+  const attemptedKeys = new Set(attemptedPairs.map(item =>
+    poseGraphPairKey(item.fromIndex, item.toIndex)
+  ));
+  const acceptedKeys = new Set(acceptedEdges.map(item =>
+    poseGraphPairKey(item.fromIndex, item.toIndex)
+  ));
+  const maximumAngle = Number.isFinite(options.maxCenterAngleDeg)
+    ? Math.max(1, Math.min(180, options.maxCenterAngleDeg))
+    : 88;
+  const limit = Number.isFinite(options.limit)
+    ? Math.max(1, Math.min(2000, Math.floor(options.limit)))
+    : 160;
+  const candidates = [];
+
+  for (let first = 0; first < nodeIds.length; first += 1) {
+    const firstId = nodeIds[first];
+    const firstMatrix = initialPoses.get(firstId);
+    if (!Array.isArray(firstMatrix) || firstMatrix.length !== 3 ||
+        firstMatrix.some(row => !Array.isArray(row) || row.length !== 3)) continue;
+    const firstForward = normalize3([
+      firstMatrix[0][2], firstMatrix[1][2], firstMatrix[2][2]
+    ]);
+    for (let second = first + 1; second < nodeIds.length; second += 1) {
+      const secondId = nodeIds[second];
+      const key = poseGraphPairKey(firstId, secondId);
+      if (attemptedKeys.has(key) || acceptedKeys.has(key)) continue;
+      const secondMatrix = initialPoses.get(secondId);
+      if (!Array.isArray(secondMatrix) || secondMatrix.length !== 3 ||
+          secondMatrix.some(row => !Array.isArray(row) || row.length !== 3)) continue;
+      const secondForward = normalize3([
+        secondMatrix[0][2], secondMatrix[1][2], secondMatrix[2][2]
+      ]);
+      const angleDeg = Math.acos(Math.max(-1, Math.min(1,
+        dot3(firstForward, secondForward)))) * 180 / Math.PI;
+      if (!Number.isFinite(angleDeg) || angleDeg > maximumAngle) continue;
+      candidates.push({
+        fromIndex: firstId,
+        toIndex: secondId,
+        angleDeg,
+        crossesComponents:
+          connectivity.componentByNode.get(firstId) !== connectivity.componentByNode.get(secondId)
+      });
+    }
+  }
+
+  candidates.sort((left, right) =>
+    Number(right.crossesComponents) - Number(left.crossesComponents) ||
+    left.angleDeg - right.angleDeg ||
+    left.fromIndex - right.fromIndex ||
+    left.toIndex - right.toIndex
+  );
+  return {
+    candidates: candidates.slice(0, limit),
+    componentCount: connectivity.componentCount,
+    cycleRank: connectivity.cycleRank,
+    componentSizes: connectivity.componentSizes
+  };
+}
+
 /**
  * Globally refines camera-to-world rotations from pairwise image constraints.
  * Each edge rotation maps rays from camera A to camera B:
@@ -745,23 +861,7 @@ export function optimizeRotationPoseGraph(initialPoses, edges, options = {}) {
   const afterResiduals = measureEdges(poses);
   const after = summarizeResiduals(afterResiduals);
 
-  let connectedComponents = 0;
-  const unseen = new Set(nodes);
-  while (unseen.size) {
-    connectedComponents += 1;
-    const queue = [unseen.values().next().value];
-    unseen.delete(queue[0]);
-    while (queue.length) {
-      const current = queue.pop();
-      for (const edge of adjacency.get(current)) {
-        const neighbor = edge.fromIndex === current ? edge.toIndex : edge.fromIndex;
-        if (unseen.has(neighbor)) {
-          unseen.delete(neighbor);
-          queue.push(neighbor);
-        }
-      }
-    }
-  }
+  const connectivity = inspectRotationPoseGraph(nodes, validEdges);
 
   return {
     poses,
@@ -772,7 +872,9 @@ export function optimizeRotationPoseGraph(initialPoses, edges, options = {}) {
     diagnostics: {
       nodeCount: nodes.length,
       edgeCount: validEdges.length,
-      connectedComponents,
+      connectedComponents: connectivity.componentCount,
+      cycleRank: connectivity.cycleRank,
+      componentSizes: connectivity.componentSizes,
       iterations: completedIterations,
       converged,
       averageResidualBeforeDeg: before.averageDeg,
