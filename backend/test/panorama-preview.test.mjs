@@ -84,7 +84,7 @@ test('the first spherical panorama renderer uses all 38 local frames and feather
   assert.match(source, /CoveredPercent|coveredPercent/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
-  assert.match(source, /Nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy/);
+  assert.match(source, /nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy/);
 });
 
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
