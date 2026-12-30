@@ -1745,6 +1745,7 @@ async function buildLocalSphericalPreview() {
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
+      '. Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +
