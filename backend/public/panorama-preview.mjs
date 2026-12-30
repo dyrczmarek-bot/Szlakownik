@@ -9,7 +9,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotation,
   rotationAngularDifferenceDeg,
-  distributeLoopClosureCorrection
+  optimizeRotationPoseGraph
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -89,10 +89,10 @@ const stitchPanel = document.createElement('section');
 stitchPanel.className = 'panel';
 stitchPanel.style.marginTop = '14px';
 const stitchHeading = document.createElement('h2');
-stitchHeading.textContent = 'Własny algorytm panoramy 360° — etap 2';
+stitchHeading.textContent = 'Własny algorytm panoramy 360° — etap 3';
 const stitchHelp = document.createElement('p');
 stitchHelp.className = 'note';
-stitchHelp.textContent = 'Lokalne wykrywanie wspólnych cech i dopasowanie względnego obrotu sąsiednich kadrów. Gdy para nie ma wystarczających punktów, algorytm zachowuje pozycję planowaną. Oryginały pozostają bez zmian; to nadal prototyp przed pełną korekcją paralaksy i szwów.';
+stitchHelp.textContent = 'Globalne dopasowanie 38 kadrów w jednym grafie: sąsiednie zdjęcia oraz pionowe połączenia poziomego, dolnego i górnego rzędu. Odczyty czujników są tylko słabą wskazówką; wiarygodne cechy obrazu mają większy wpływ. Raport pokazuje rzeczywiste reszty dopasowania, bez wymuszania zerowego błędu domknięcia. Oryginały pozostają bez zmian; to prototyp przed pełną korekcją paralaksy i szwów.';
 const stitchButton = document.createElement('button');
 stitchButton.type = 'button';
 stitchButton.textContent = 'Zbuduj dopasowany podgląd 360°';
@@ -1241,16 +1241,11 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     secondFeatureCount,
     matchCount: matches.length,
     inlierCount: estimate?.inlierCount || 0,
-    rmseDeg: estimate?.rmseDeg ?? null,
-    confidence: estimate?.confidence || 0,
-    rotation: estimate?.rotation || null
-  };
-}
-
-function summarizeFeatureAlignments(alignments, closures) {
+    function summarizeFeatureAlignments(alignments, graph) {
   const used = alignments.filter(item => item.rotation);
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
+  const edgeByKind = new Map(graph.edgeResiduals.map(item => [item.kind, item]));
   return {
     attemptedPairs: alignments.length,
     usedPairs: used.length,
@@ -1275,15 +1270,26 @@ function summarizeFeatureAlignments(alignments, closures) {
         rmseDeg: item.rmseDeg,
         confidence: item.confidence
       })),
-    closures
+    closures: alignments
+      .filter(item => item.kind.includes('domknięcie 360°'))
+      .map(item => {
+        const residual = edgeByKind.get(item.kind);
+        return {
+          row: item.kind.split(' · ')[0],
+          initialResidualDeg: residual?.initialResidualDeg ?? null,
+          finalResidualDeg: residual?.residualDeg ?? null
+        };
+      }),
+    graph: graph.diagnostics
   };
 }
 
 async function refineCameraPoses(records, byIndex, referenceOrientation, baseRight) {
   const featureSets = await extractFeatureSets(records, byIndex);
-  const poses = new Map();
+  const initialPoses = new Map();
   const alignments = [];
-  const closures = [];
+  const graphEdges = [];
+  const totalPairs = 62;
 
   const nominalPose = index => {
     const item = PLAN.find(candidate => candidate.index === index);
@@ -1296,17 +1302,36 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     );
   };
 
-  const linkPose = (fromIndex, toIndex, fromPose, regions, kind) => {
+  for (const item of PLAN) {
+    initialPoses.set(item.index, poseToMatrix(nominalPose(item.index)));
+  }
+
+  const addAlignment = async (fromIndex, toIndex, regions, kind) => {
+    stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
+      (alignments.length + 1) + '/' + totalPairs + ' par…';
     const alignment = buildFeatureAlignment(fromIndex, toIndex, featureSets, regions, kind);
     alignments.push(alignment);
-    return alignment.rotation
-      ? applyRelativeCameraRotation(fromPose, alignment.rotation)
-      : null;
+
+    if (alignment.rotation) {
+      const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
+      const confidence = 0.35 + 0.65 * alignment.confidence;
+      const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
+      const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
+      graphEdges.push({
+        fromIndex,
+        toIndex,
+        rotation: alignment.rotation,
+        weight,
+        kind
+      });
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
   };
 
-  const horizontalAnchor = nominalPose(0);
-  poses.set(0, horizontalAnchor);
-
+  const adjacentRegions = {
+    firstRegion: { minXRatio: 0.39, maxXRatio: 0.99, minYRatio: 0.03, maxYRatio: 0.97 },
+    secondRegion: { minXRatio: 0.01, maxXRatio: 0.61, minYRatio: 0.03, maxYRatio: 0.97 }
+  };
   const lowerRegions = {
     firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
@@ -1316,71 +1341,43 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
   };
 
-  const lowerAnchor = linkPose(0, 12, horizontalAnchor, lowerRegions, 'poziomy → dolny');
-  const upperAnchor = linkPose(0, 24, horizontalAnchor, upperRegions, 'poziomy → górny');
-  poses.set(12, lowerAnchor || nominalPose(12));
-  poses.set(24, upperAnchor || nominalPose(24));
-
   const rowItems = [
     { key: 'horizon', start: 0 },
     { key: 'lower', start: 12 },
     { key: 'upper', start: 24 }
   ];
-  const adjacentRegions = {
-    firstRegion: { minXRatio: 0.39, maxXRatio: 0.99, minYRatio: 0.03, maxYRatio: 0.97 },
-    secondRegion: { minXRatio: 0.01, maxXRatio: 0.61, minYRatio: 0.03, maxYRatio: 0.97 }
-  };
-
   for (const row of rowItems) {
-    const startPose = poses.get(row.start) || nominalPose(row.start);
-    poses.set(row.start, startPose);
-    let previousPose = startPose;
     for (let step = 0; step < 11; step += 1) {
-      const fromIndex = row.start + step;
-      const toIndex = row.start + step + 1;
-      const aligned = linkPose(
-        fromIndex,
-        toIndex,
-        previousPose,
+      await addAlignment(
+        row.start + step,
+        row.start + step + 1,
         adjacentRegions,
         row.key + ' · ' + (step + 1) + '→' + (step + 2)
       );
-      const nextPose = aligned || nominalPose(toIndex);
-      poses.set(toIndex, nextPose);
-      previousPose = nextPose;
-      stitchStatus.textContent = 'Dopasowywanie wspólnych punktów: ' +
-        alignments.length + '/' + (rowItems.length * 12 + 4) + ' par…';
-      await new Promise(resolve => setTimeout(resolve, 0));
     }
-
-    const closing = linkPose(
+    await addAlignment(
       row.start + 11,
       row.start,
-      previousPose,
       adjacentRegions,
       row.key + ' · domknięcie 360°'
     );
-    if (closing) {
-      const ringIndices = Array.from({ length: 12 }, (_, step) => row.start + step);
-      const ringPoses = ringIndices.map(index =>
-        poseToMatrix(poses.get(index) || nominalPose(index))
-      );
-      const correction = distributeLoopClosureCorrection(
-        ringPoses,
-        poseToMatrix(closing)
-      );
-      ringIndices.forEach((index, step) => {
-        poses.set(index, poseFromMatrix(correction.correctedPoses[step]));
-      });
-      closures.push({
-        row: row.key,
-        errorDeg: correction.errorAfterDeg,
-        rawErrorDeg: correction.errorBeforeDeg,
-        correctionPerStepDeg: correction.correctionPerStepDeg
-      });
-    } else {
-      closures.push({ row: row.key, errorDeg: null, rawErrorDeg: null, correctionPerStepDeg: null });
-    }
+  }
+
+  // Every azimuth contributes vertical overlap constraints between the
+  // completed horizontal ring and both the lower and upper rings.
+  for (let step = 0; step < 12; step += 1) {
+    await addAlignment(
+      step,
+      12 + step,
+      lowerRegions,
+      'poziomy → dolny · ' + (step + 1)
+    );
+    await addAlignment(
+      step,
+      24 + step,
+      upperRegions,
+      'poziomy → górny · ' + (step + 1)
+    );
   }
 
   const zenithRegions = {
@@ -1391,10 +1388,28 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
   };
-  const zenithPose = linkPose(24, 36, poses.get(24) || nominalPose(24), zenithRegions, 'górny → zenit');
-  const nadirPose = linkPose(12, 37, poses.get(12) || nominalPose(12), nadirRegions, 'dolny → nadir');
-  poses.set(36, zenithPose || nominalPose(36));
-  poses.set(37, nadirPose || nominalPose(37));
+  await addAlignment(24, 36, zenithRegions, 'górny → zenit');
+  await addAlignment(12, 37, nadirRegions, 'dolny → nadir');
+
+  const graph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
+    fixedNodeIds: [0],
+    priorWeight: 0.035,
+    huberDeltaDeg: 2.5,
+    iterations: 48,
+    damping: 0.72,
+    maxUpdateDeg: 4,
+    convergenceDeg: 0.015
+  });
+  const poses = new Map(
+    Array.from(graph.poses, ([index, matrix]) => [index, poseFromMatrix(matrix)])
+  );
+
+  return {
+    poses,
+    summary: summarizeFeatureAlignments(alignments, graph)
+  };
+}
+(37, nadirPose || nominalPose(37));
 
   return {
     poses,
@@ -1601,10 +1616,9 @@ async function buildLocalSphericalPreview() {
     stitchImage.hidden = false;
     const alignment = result.alignmentSummary;
     const closureText = alignment.closures
-      .map(item => item.row + ': ' + (Number.isFinite(item.errorDeg)
-        ? 'pozostało ' + item.errorDeg.toFixed(2).replace('.', ',') + '° (przed korektą ' +
-          item.rawErrorDeg.toFixed(1).replace('.', ',') + '°, rozłożono ' +
-          item.correctionPerStepDeg.toFixed(1).replace('.', ',') + '°/odcinek)'
+      .map(item => item.row + ': ' + (Number.isFinite(item.finalResidualDeg)
+        ? 'reszta ' + item.finalResidualDeg.toFixed(2).replace('.', ',') + '° (przed ' +
+          item.initialResidualDeg.toFixed(1).replace('.', ',') + '°)'
         : 'brak dopasowania'))
       .join(' · ');
     const meanRmse = Number.isFinite(alignment.averageRmseDeg)
@@ -1622,13 +1636,30 @@ async function buildLocalSphericalPreview() {
           item.rmseDeg.toFixed(2).replace('.', ',') + '°)'
         ).join(' · ')
       : 'brak';
+    const graph = alignment.graph;
+    const graphAverage = Number.isFinite(graph.weightedResidualAfterDeg)
+      ? graph.weightedResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
+      : 'brak danych';
+    const graphBefore = Number.isFinite(graph.weightedResidualBeforeDeg)
+      ? graph.weightedResidualBeforeDeg.toFixed(2).replace('.', ',') + '°'
+      : 'brak danych';
     stitchStatus.textContent = 'Dopasowany podgląd gotowy: ' + result.width + '×' + result.height +
       ' px. Pokrycie sfery: ' + result.coveredPercent.toFixed(1).replace('.', ',') +
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
-      '. Kontrola domknięcia rzędów: ' + closureText +
+      '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
+      '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
+      ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe, ' +
+      graph.iterations + ' iteracji; średnia reszta ważona ' + graphBefore +
+      ' → ' + graphAverage + ', maksymalna reszta ' +
+      (Number.isFinite(graph.maxResidualAfterDeg)
+        ? graph.maxResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
+        : 'brak danych') +
       '. Pary bez dopasowania: ' + failureText +
+      '. Słabe dopasowania: ' + lowConfidenceText +
+      '. Pozycje czujników są słabymi wskazówkami; oryginały pozostawiono bez zmian.';
+
       '. Słabe dopasowania: ' + lowConfidenceText +
       '. Niezgodne pary pozostawiono na geometrii nominalnej.';
   } catch (error) {
