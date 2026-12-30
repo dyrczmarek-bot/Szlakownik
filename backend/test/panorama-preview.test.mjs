@@ -263,8 +263,10 @@ test('pose graph refinement returns bridge-search counters with its alignment su
   assert.ok(refinement.includes('const summary = summarizeFeatureAlignments(alignments, graph, {') &&
     refinement.includes('minimumHorizontalFovDeg'),
     'pose refinement should pass the geometry-based FOV floor into the summary');
-  assert.match(refinement, /summary:\s*\{\s*\.\.\.summary,\s*additionalAttempts,\s*additionalConnections,\s*additionalLoopEdges/s);
+  assert.match(refinement, /summary:\s*\{\s*\.\.\.summary,\s*featureWidth:\s*STITCH_FEATURE_WIDTH,\s*featureHeight:\s*STITCH_FEATURE_HEIGHT,\s*sourceAspectRatio:\s*STITCH_SOURCE_ASPECT_RATIO,\s*additionalAttempts,\s*additionalConnections,\s*additionalLoopEdges/s);
   assert.doesNotMatch(refinement, /summary: summarizeFeatureAlignments\(alignments, graph\)/);
+  assert.match(source, /getAspectPreservingDimensions\(/);
+  assert.match(source, /Nie będę ich rozciągać/);
   assert.match(source, /alignment\.additionalAttempts/);
   assert.match(source, /alignment\.additionalConnections/);
   assert.match(source, /alignment\.additionalLoopEdges/);

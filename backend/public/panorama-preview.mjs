@@ -12,7 +12,8 @@ import {
   isSphericalPreviewReady,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
-  selectPoseGraphCandidatePairs
+  selectPoseGraphCandidatePairs,
+  getAspectPreservingDimensions
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -1121,8 +1122,9 @@ function buildNominalCameraPose(item, referenceOrientation, baseRight, storedOri
   return { forward, right, up };
 }
 
-const STITCH_FEATURE_WIDTH = 320;
-const STITCH_FEATURE_HEIGHT = 240;
+let STITCH_FEATURE_WIDTH = 320;
+let STITCH_FEATURE_HEIGHT = 240;
+let STITCH_SOURCE_ASPECT_RATIO = 4 / 3;
 
 function transposeMatrix3(matrix) {
   return [
@@ -1170,6 +1172,37 @@ function applyRelativeCameraRotation(previousPose, relativeRotation) {
 }
 
 async function extractFeatureSets(records, byIndex) {
+  const referenceFrame = records.find(record =>
+    Number.isFinite(record?.width) && record.width > 0 &&
+    Number.isFinite(record?.height) && record.height > 0
+  );
+  if (!referenceFrame) {
+    throw new Error('Nie można ustalić proporcji zdjęć do dopasowania panoramy.');
+  }
+
+  STITCH_SOURCE_ASPECT_RATIO = referenceFrame.width / referenceFrame.height;
+  const inconsistentFrames = records.filter(record => {
+    if (!Number.isFinite(record?.width) || !Number.isFinite(record?.height) ||
+        record.width <= 0 || record.height <= 0) return true;
+    const aspectRatio = record.width / record.height;
+    return Math.abs(Math.log(aspectRatio / STITCH_SOURCE_ASPECT_RATIO)) > 0.015;
+  });
+  if (inconsistentFrames.length) {
+    throw new Error(
+      'Zdjęcia mają różne proporcje obrazu (' +
+      inconsistentFrames.length + ' niezgodnych ujęć). Nie będę ich rozciągać; ' +
+      'sprawdź, czy wszystkie zdjęcia wykonano w tej samej orientacji.'
+    );
+  }
+
+  const featureDimensions = getAspectPreservingDimensions(
+    referenceFrame.width,
+    referenceFrame.height,
+    320
+  );
+  STITCH_FEATURE_WIDTH = featureDimensions.width;
+  STITCH_FEATURE_HEIGHT = featureDimensions.height;
+
   const canvas = document.createElement('canvas');
   canvas.width = STITCH_FEATURE_WIDTH;
   canvas.height = STITCH_FEATURE_HEIGHT;
@@ -1543,6 +1576,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     poses,
     summary: {
       ...summary,
+      featureWidth: STITCH_FEATURE_WIDTH,
+      featureHeight: STITCH_FEATURE_HEIGHT,
+      sourceAspectRatio: STITCH_SOURCE_ASPECT_RATIO,
       additionalAttempts,
       additionalConnections,
       additionalLoopEdges
@@ -1773,13 +1809,12 @@ async function buildLocalSphericalPreview() {
       : 'brak';
     const graph = alignment.graph;
     const fovDecisionText = alignment.fovCalibration.usedFallback
-      ? (Number.isFinite(alignment.fovCalibration.estimatedFovDeg)
-          ? ' (kandydat ' + alignment.fovCalibration.estimatedFovDeg.toFixed(1).replace('.', ',') +
-            '° odrzucony; minimum dla planu ujęć: ' +
-            alignment.fovCalibration.minimumHorizontalFovDeg.toFixed(1).replace('.', ',') +
-            '°; użyto wartości zapasowej)'
-          : ' (użyto wartości zapasowej — brak wiarygodnych oszacowań)')
-      : ' (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par)';
+      ? ' (użyto wartości zapasowej 68° — brak wiarygodnych oszacowań; pole widzenia wymaga potwierdzenia)'
+      : alignment.fovCalibration.layoutSupported === false
+        ? ' (pomiar poniżej minimum ' +
+          alignment.fovCalibration.minimumHorizontalFovDeg.toFixed(1).replace('.', ',') +
+          '° dla nakładania rzędów; zachowano rzeczywisty pomiar bez sztucznego poszerzania)'
+        : ' (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par)';
     const graphAverage = Number.isFinite(graph.weightedResidualAfterDeg)
       ? graph.weightedResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
@@ -1797,7 +1832,10 @@ async function buildLocalSphericalPreview() {
       ', średni błąd dopasowania: ' + meanRmse +
       '. Wspólne FOV użyte do projekcji: ' + alignment.horizontalFovDeg.toFixed(1).replace('.', ',') +
       '°' + fovDecisionText +
-      '. Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
+      '. Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
+      alignment.featureHeight + ' px (oryginał ' +
+      alignment.sourceAspectRatio.toFixed(3).replace('.', ',') +
+      ':1, bez rozciągania). Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +
