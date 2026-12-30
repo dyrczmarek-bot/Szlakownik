@@ -1241,7 +1241,13 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     secondFeatureCount,
     matchCount: matches.length,
     inlierCount: estimate?.inlierCount || 0,
-    function summarizeFeatureAlignments(alignments, graph) {
+    rmseDeg: estimate?.rmseDeg ?? null,
+    confidence: estimate?.confidence || 0,
+    rotation: estimate?.rotation || null
+  };
+}
+
+function summarizeFeatureAlignments(alignments, graph) {
   const used = alignments.filter(item => item.rotation);
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
