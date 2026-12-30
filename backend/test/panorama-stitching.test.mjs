@@ -315,6 +315,24 @@ test('global FOV calibration uses a weighted median of reliable pair estimates',
   assert.equal(result.usedFallback, false);
 });
 
+test('global FOV calibration rejects a field of view that leaves gaps between the 45-degree camera rows', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const result = estimateGlobalHorizontalFov([
+    { rotation: identity, horizontalFovDeg: 36, inlierCount: 22, rmseDeg: 0.4, confidence: 0.9 },
+    { rotation: identity, horizontalFovDeg: 36, inlierCount: 18, rmseDeg: 0.6, confidence: 0.8 }
+  ], {
+    fallbackFovDeg: 68,
+    minimumHorizontalFovDeg: 57.6
+  });
+  assert.equal(result.horizontalFovDeg, 68,
+    'the projection must not use a FOV narrower than the capture plan can cover');
+  assert.equal(result.estimatedFovDeg, 36);
+  assert.equal(result.minimumHorizontalFovDeg, 57.6);
+  assert.equal(result.sampleCount, 2);
+  assert.equal(result.usedFallback, true);
+  assert.equal(result.fallbackReason, 'too-narrow-for-vertical-row-spacing');
+});
+
 test('global FOV calibration falls back when there are no reliable estimates', () => {
   const result = estimateGlobalHorizontalFov([
     { rotation: null, horizontalFovDeg: 48, inlierCount: 20, rmseDeg: 0.2 }
