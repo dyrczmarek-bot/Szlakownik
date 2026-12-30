@@ -5,6 +5,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
+  filterCompatibleHorizontalFovCandidates,
   estimateGlobalHorizontalFov,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
@@ -298,6 +299,22 @@ test('adaptive FOV estimation recovers a camera field of view below 48 degrees',
   assert.equal(result.horizontalFovDeg, 44, 'the true lower FOV should be selected');
   assert.ok(result.inlierCount >= 24);
   assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
+test('capture-plan FOV filtering removes hypotheses that leave vertical gaps', () => {
+  const candidates = [36, 40, 44, 48, 52, 56, 60, 64, 68, 72];
+  assert.deepEqual(
+    filterCompatibleHorizontalFovCandidates(candidates, 57.8),
+    [60, 64, 68, 72]
+  );
+  assert.deepEqual(
+    filterCompatibleHorizontalFovCandidates([36, 40, 44], 57.8),
+    []
+  );
+  assert.deepEqual(
+    filterCompatibleHorizontalFovCandidates(candidates, 40),
+    candidates.filter(value => value >= 40)
+  );
 });
 
 test('global FOV calibration uses a weighted median of reliable pair estimates', () => {
