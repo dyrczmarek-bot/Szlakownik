@@ -9,6 +9,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotationAcrossFov,
   estimateGlobalHorizontalFov,
+  isSphericalPreviewReady,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   selectPoseGraphCandidatePairs
@@ -1255,7 +1256,7 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
   };
 }
 
-function summarizeFeatureAlignments(alignments, graph) {
+function summarizeFeatureAlignments(alignments, graph, options = {}) {
   const used = alignments.filter(item => item.rotation);
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
@@ -1263,7 +1264,8 @@ function summarizeFeatureAlignments(alignments, graph) {
   const fovCalibration = estimateGlobalHorizontalFov(used, {
     fallbackFovDeg: STITCH_HORIZONTAL_FOV_DEG,
     minimumInliers: 8,
-    maximumRmseDeg: 2.5
+    maximumRmseDeg: 2.5,
+    minimumHorizontalFovDeg: options.minimumHorizontalFovDeg
   });
   return {
     attemptedPairs: alignments.length,
@@ -1521,7 +1523,22 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     Array.from(graph.poses, ([index, matrix]) => [index, poseFromMatrix(matrix)])
   );
 
-  const summary = summarizeFeatureAlignments(alignments, graph);
+  const referenceFrame = records.find(frame =>
+    Number.isFinite(frame.width) && frame.width > 0 &&
+    Number.isFinite(frame.height) && frame.height > 0
+  );
+  // A 38-frame set has horizontal rings at 0°, +45° and -45°, plus zenith/nadir.
+  // The vertical field of view must therefore span at least the 45° row spacing.
+  const minimumVerticalFovDeg = 45;
+  const minimumHorizontalFovDeg = referenceFrame
+    ? 2 * Math.atan(
+        Math.tan(minimumVerticalFovDeg * Math.PI / 360) *
+        referenceFrame.width / referenceFrame.height
+      ) * 180 / Math.PI
+    : 58;
+  const summary = summarizeFeatureAlignments(alignments, graph, {
+    minimumHorizontalFovDeg
+  });
   return {
     poses,
     summary: {
@@ -1755,20 +1772,31 @@ async function buildLocalSphericalPreview() {
         ).join(' · ')
       : 'brak';
     const graph = alignment.graph;
+    const fovDecisionText = alignment.fovCalibration.usedFallback
+      ? (Number.isFinite(alignment.fovCalibration.estimatedFovDeg)
+          ? ' (kandydat ' + alignment.fovCalibration.estimatedFovDeg.toFixed(1).replace('.', ',') +
+            '° odrzucony; minimum dla planu ujęć: ' +
+            alignment.fovCalibration.minimumHorizontalFovDeg.toFixed(1).replace('.', ',') +
+            '°; użyto wartości zapasowej)'
+          : ' (użyto wartości zapasowej — brak wiarygodnych oszacowań)')
+      : ' (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par)';
     const graphAverage = Number.isFinite(graph.weightedResidualAfterDeg)
       ? graph.weightedResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
     const graphBefore = Number.isFinite(graph.weightedResidualBeforeDeg)
       ? graph.weightedResidualBeforeDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
-    stitchStatus.textContent = 'Dopasowany podgląd gotowy: ' + result.width + '×' + result.height +
+    const graphAndCoverageReady = isSphericalPreviewReady(graph, result.coveredPercent);
+    const previewLabel = graphAndCoverageReady
+      ? 'Podgląd roboczy 360° — geometria ciągła'
+      : 'PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA';
+    stitchStatus.textContent = previewLabel + ': ' + result.width + '×' + result.height +
       ' px. Pokrycie sfery: ' + result.coveredPercent.toFixed(1).replace('.', ',') +
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
       '. Wspólne FOV użyte do projekcji: ' + alignment.horizontalFovDeg.toFixed(1).replace('.', ',') +
-      '° (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par' +
-      (alignment.fovCalibration.usedFallback ? ', wartość zapasowa' : '') + ')' +
+      '°' + fovDecisionText +
       '. Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +

@@ -135,6 +135,10 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
   assert.match(source, /sampleBilinear/);
   assert.match(source, /outputContext\.putImageData/);
   assert.match(source, /coveredPercent/);
+  assert.match(source, /minimumVerticalFovDeg = 45/);
+  assert.match(source, /minimumHorizontalFovDeg/);
+  assert.match(source, /PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA/);
+  assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent\)/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
 });
@@ -256,7 +260,9 @@ test('pose graph refinement returns bridge-search counters with its alignment su
   const end = source.indexOf('\nfunction smoothFeatherWeight', start);
   assert.ok(start >= 0 && end > start, 'pose refinement function must be present');
   const refinement = source.slice(start, end);
-  assert.match(refinement, /const summary = summarizeFeatureAlignments\(alignments, graph\)/);
+  assert.ok(refinement.includes('const summary = summarizeFeatureAlignments(alignments, graph, {') &&
+    refinement.includes('minimumHorizontalFovDeg'),
+    'pose refinement should pass the geometry-based FOV floor into the summary');
   assert.match(refinement, /summary:\s*\{\s*\.\.\.summary,\s*additionalAttempts,\s*additionalConnections,\s*additionalLoopEdges/s);
   assert.doesNotMatch(refinement, /summary: summarizeFeatureAlignments\(alignments, graph\)/);
   assert.match(source, /alignment\.additionalAttempts/);

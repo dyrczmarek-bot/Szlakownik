@@ -10,6 +10,7 @@ import {
   optimizeRotationPoseGraph,
   inspectRotationPoseGraph,
   selectPoseGraphCandidatePairs,
+  isSphericalPreviewReady,
   distributeLoopClosureCorrection
 } from '../public/panorama-stitching.mjs';
 
@@ -315,6 +316,24 @@ test('global FOV calibration uses a weighted median of reliable pair estimates',
   assert.equal(result.usedFallback, false);
 });
 
+test('global FOV calibration rejects a field of view that leaves gaps between the 45-degree camera rows', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const result = estimateGlobalHorizontalFov([
+    { rotation: identity, horizontalFovDeg: 36, inlierCount: 22, rmseDeg: 0.4, confidence: 0.9 },
+    { rotation: identity, horizontalFovDeg: 36, inlierCount: 18, rmseDeg: 0.6, confidence: 0.8 }
+  ], {
+    fallbackFovDeg: 68,
+    minimumHorizontalFovDeg: 57.6
+  });
+  assert.equal(result.horizontalFovDeg, 68,
+    'the projection must not use a FOV narrower than the capture plan can cover');
+  assert.equal(result.estimatedFovDeg, 36);
+  assert.equal(result.minimumHorizontalFovDeg, 57.6);
+  assert.equal(result.sampleCount, 2);
+  assert.equal(result.usedFallback, true);
+  assert.equal(result.fallbackReason, 'too-narrow-for-vertical-row-spacing');
+});
+
 test('global FOV calibration falls back when there are no reliable estimates', () => {
   const result = estimateGlobalHorizontalFov([
     { rotation: null, horizontalFovDeg: 48, inlierCount: 20, rmseDeg: 0.2 }
@@ -322,6 +341,18 @@ test('global FOV calibration falls back when there are no reliable estimates', (
   assert.equal(result.horizontalFovDeg, 68);
   assert.equal(result.sampleCount, 0);
   assert.equal(result.usedFallback, true);
+});
+
+test('spherical preview is ready only with a connected graph, a control cycle and at least 98% coverage', () => {
+  const completeGraph = { connectedComponents: 1, cycleRank: 1 };
+  assert.equal(isSphericalPreviewReady(completeGraph, 98), true);
+  assert.equal(isSphericalPreviewReady(completeGraph, 100), true);
+  assert.equal(isSphericalPreviewReady({ connectedComponents: 2, cycleRank: 1 }, 100), false);
+  assert.equal(isSphericalPreviewReady({ connectedComponents: 1, cycleRank: 0 }, 100), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, 97.99), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, Number.NaN), false);
+  assert.equal(isSphericalPreviewReady(null, 100), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, 95, 95), true);
 });
 
 test('rotation estimator rejects too few correspondences', () => {
