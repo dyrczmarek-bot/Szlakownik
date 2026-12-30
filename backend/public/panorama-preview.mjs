@@ -8,6 +8,7 @@ import {
   detectBriefFeatures,
   matchBriefFeatures,
   estimateRelativeRotationAcrossFov,
+  filterCompatibleHorizontalFovCandidates,
   estimateGlobalHorizontalFov,
   isSphericalPreviewReady,
   rotationAngularDifferenceDeg,
@@ -1228,14 +1229,27 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     )).length;
   const firstFeatureCount = countInRegion(first?.features || [], regions?.firstRegion);
   const secondFeatureCount = countInRegion(second?.features || [], regions?.secondRegion);
-  const horizontalFovCandidates = Array.isArray(matchOptions.horizontalFovCandidates)
+  const requestedHorizontalFovCandidates = Array.isArray(matchOptions.horizontalFovCandidates)
     ? matchOptions.horizontalFovCandidates
     : [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92];
+  const minimumHorizontalFovDeg = Number.isFinite(matchOptions.minimumHorizontalFovDeg)
+    ? matchOptions.minimumHorizontalFovDeg
+    : 10;
+  const horizontalFovCandidates = filterCompatibleHorizontalFovCandidates(
+    requestedHorizontalFovCandidates,
+    minimumHorizontalFovDeg
+  );
+  const preferredHorizontalFovDeg = Math.max(
+    STITCH_HORIZONTAL_FOV_DEG,
+    minimumHorizontalFovDeg
+  );
   const estimate = estimateRelativeRotationAcrossFov(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
-    preferredHorizontalFovDeg: STITCH_HORIZONTAL_FOV_DEG,
-    horizontalFovCandidates,
+    preferredHorizontalFovDeg,
+    horizontalFovCandidates: horizontalFovCandidates.length
+      ? horizontalFovCandidates
+      : [preferredHorizontalFovDeg],
     thresholdDeg: Number.isFinite(matchOptions.thresholdDeg) ? matchOptions.thresholdDeg : 2.5,
     minimumInliers: Number.isFinite(matchOptions.minimumInliers) ? matchOptions.minimumInliers : 7,
     iterations: Number.isFinite(matchOptions.iterations) ? matchOptions.iterations : 280
@@ -1339,10 +1353,31 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     initialPoses.set(item.index, poseToMatrix(nominalPose(item.index)));
   }
 
+  const referenceFrame = records.find(frame =>
+    Number.isFinite(frame.width) && frame.width > 0 &&
+    Number.isFinite(frame.height) && frame.height > 0
+  );
+  // A 38-frame set has horizontal rings at 0°, +45° and -45°, plus zenith/nadir.
+  // Pairwise pose estimation must use an FOV wide enough for this capture plan.
+  const minimumVerticalFovDeg = 45;
+  const minimumHorizontalFovDeg = referenceFrame
+    ? 2 * Math.atan(
+        Math.tan(minimumVerticalFovDeg * Math.PI / 360) *
+        referenceFrame.width / referenceFrame.height
+      ) * 180 / Math.PI
+    : 58;
+
   const addAlignment = async (fromIndex, toIndex, regions, kind) => {
     stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
       (alignments.length + 1) + '/' + totalPairs + ' par…';
-    const alignment = buildFeatureAlignment(fromIndex, toIndex, featureSets, regions, kind);
+    const alignment = buildFeatureAlignment(
+      fromIndex,
+      toIndex,
+      featureSets,
+      regions,
+      kind,
+      { minimumHorizontalFovDeg }
+    );
     alignments.push(alignment);
 
     if (alignment.rotation) {
@@ -1471,7 +1506,14 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       featureSets,
       fullFrameRegions,
       bridgeKind,
-      { ratio: 0.88, maxDistance: 96, thresholdDeg: 2.5, minimumInliers: 7, iterations: 320 }
+      {
+        ratio: 0.88,
+        maxDistance: 96,
+        thresholdDeg: 2.5,
+        minimumInliers: 7,
+        iterations: 320,
+        minimumHorizontalFovDeg
+      }
     );
     alignments.push(alignment);
     if (alignment.rotation) {
@@ -1523,19 +1565,6 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     Array.from(graph.poses, ([index, matrix]) => [index, poseFromMatrix(matrix)])
   );
 
-  const referenceFrame = records.find(frame =>
-    Number.isFinite(frame.width) && frame.width > 0 &&
-    Number.isFinite(frame.height) && frame.height > 0
-  );
-  // A 38-frame set has horizontal rings at 0°, +45° and -45°, plus zenith/nadir.
-  // The vertical field of view must therefore span at least the 45° row spacing.
-  const minimumVerticalFovDeg = 45;
-  const minimumHorizontalFovDeg = referenceFrame
-    ? 2 * Math.atan(
-        Math.tan(minimumVerticalFovDeg * Math.PI / 360) *
-        referenceFrame.width / referenceFrame.height
-      ) * 180 / Math.PI
-    : 58;
   const summary = summarizeFeatureAlignments(alignments, graph, {
     minimumHorizontalFovDeg
   });
@@ -1779,7 +1808,8 @@ async function buildLocalSphericalPreview() {
             alignment.fovCalibration.minimumHorizontalFovDeg.toFixed(1).replace('.', ',') +
             '°; użyto wartości zapasowej)'
           : ' (użyto wartości zapasowej — brak wiarygodnych oszacowań)')
-      : ' (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par)';
+      : ' (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par; minimum dla planu: ' +
+        alignment.fovCalibration.minimumHorizontalFovDeg.toFixed(1).replace('.', ',') + '°)';
     const graphAverage = Number.isFinite(graph.weightedResidualAfterDeg)
       ? graph.weightedResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
