@@ -706,7 +706,9 @@ function showCaptureStep(index) {
       ? 'Kalibracja jest zachowana. Nakieruj znacznik na celownik.'
       : 'Kalibracja jest zachowana. Uruchom aparat i nakieruj znacznik na celownik.');
   } else {
-    setStatus(captureGuidanceStatus, 'Najpierw uruchom aparat i czujniki, a potem ustaw kierunek początkowy.');
+    setStatus(captureGuidanceStatus, cameraStream
+      ? 'Aparat i czujniki działają. Poczekaj na absolutny odczyt kompasu i ustaw kierunek początkowy.'
+      : 'Najpierw uruchom aparat i czujniki, a potem ustaw kierunek początkowy.');
   }
   reviewButton.hidden = false;
 }
@@ -729,6 +731,7 @@ async function startCamera() {
       const permission = await requestPermission.call(window.DeviceOrientationEvent, true);
       if (permission !== 'granted') throw new Error('Nie przyznano zgody na czujniki ruchu.');
     }
+    stopOrientationDiagnostics();
     latestCaptureOrientation = null;
     captureOrientationSource = null;
     cameraStream = await navigator.mediaDevices.getUserMedia({
@@ -970,6 +973,7 @@ newSessionButton.addEventListener('click', async () => {
     targetWorldVector = null;
     latestCaptureOrientation = null;
     captureOrientationSource = null;
+    captureGuidanceHelp.textContent = 'Znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
     retakeIndex = null;
     sessionPanel.hidden = true;
     showCaptureStep(currentIndex);
