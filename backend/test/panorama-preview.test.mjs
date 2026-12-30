@@ -138,9 +138,7 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
   assert.match(source, /minimumVerticalFovDeg = 45/);
   assert.match(source, /minimumHorizontalFovDeg/);
   assert.match(source, /PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA/);
-  assert.match(source, /graph\.connectedComponents === 1/);
-  assert.match(source, /graph\.cycleRank > 0/);
-  assert.match(source, /result\.coveredPercent >= 98/);
+  assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent\)/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
 });
