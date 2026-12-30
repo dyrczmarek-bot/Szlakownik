@@ -1321,7 +1321,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       poses.set(toIndex, nextPose);
       previousPose = nextPose;
       stitchStatus.textContent = 'Dopasowywanie wspólnych punktów: ' +
-        alignments.length + '/' + (rowItems.length * 11 + 4) + ' par…';
+        alignments.length + '/' + (rowItems.length * 12 + 4) + ' par…';
       await new Promise(resolve => setTimeout(resolve, 0));
     }
 
