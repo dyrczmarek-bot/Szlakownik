@@ -1294,7 +1294,7 @@ function summarizeFeatureAlignments(alignments, graph, options = {}) {
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
   const edgeByKind = new Map(graph.edgeResiduals.map(item => [item.kind, item]));
-  const fovCalibration = estimateGlobalHorizontalFov(used, {
+  const fovCalibration = options.fovCalibration || estimateGlobalHorizontalFov(used, {
     fallbackFovDeg: STITCH_HORIZONTAL_FOV_DEG,
     minimumInliers: 8,
     maximumRmseDeg: 2.5,
@@ -1372,27 +1372,19 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     initialPoses.set(item.index, poseToMatrix(nominalPose(item.index)));
   }
 
-  const addAlignment = async (fromIndex, toIndex, regions, kind) => {
-    stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
-      (alignments.length + 1) + '/' + totalPairs + ' par…';
-    const alignment = buildFeatureAlignment(fromIndex, toIndex, featureSets, regions, kind);
-    alignments.push(alignment);
-
-    if (alignment.rotation) {
-      const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
-      const confidence = 0.35 + 0.65 * alignment.confidence;
-      const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
-      const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
-      graphEdges.push({
-        fromIndex,
-        toIndex,
-        rotation: alignment.rotation,
-        weight,
-        kind
-      });
-    }
-    await new Promise(resolve => setTimeout(resolve, 0));
-  };
+  const referenceFrame = records.find(frame =>
+    Number.isFinite(frame.width) && frame.width > 0 &&
+    Number.isFinite(frame.height) && frame.height > 0
+  );
+  // This 38-frame plan uses rings at 0°, +45° and -45°.
+  // Keep the measured FOV, but mark it unsupported when it cannot span that geometry.
+  const minimumVerticalFovDeg = 45;
+  const minimumHorizontalFovDeg = referenceFrame
+    ? 2 * Math.atan(
+        Math.tan(minimumVerticalFovDeg * Math.PI / 360) *
+        referenceFrame.width / referenceFrame.height
+      ) * 180 / Math.PI
+    : 58;
 
   const adjacentRegions = {
     firstRegion: { minXRatio: 0.39, maxXRatio: 0.99, minYRatio: 0.03, maxYRatio: 0.97 },
@@ -1406,46 +1398,6 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
   };
-
-  const rowItems = [
-    { key: 'horizon', start: 0 },
-    { key: 'lower', start: 12 },
-    { key: 'upper', start: 24 }
-  ];
-  for (const row of rowItems) {
-    for (let step = 0; step < 11; step += 1) {
-      await addAlignment(
-        row.start + step,
-        row.start + step + 1,
-        adjacentRegions,
-        row.key + ' · ' + (step + 1) + '→' + (step + 2)
-      );
-    }
-    await addAlignment(
-      row.start + 11,
-      row.start,
-      adjacentRegions,
-      row.key + ' · domknięcie 360°'
-    );
-  }
-
-  // Every azimuth contributes vertical overlap constraints between the
-  // completed horizontal ring and both the lower and upper rings.
-  for (let step = 0; step < 12; step += 1) {
-    await addAlignment(
-      step,
-      12 + step,
-      lowerRegions,
-      'poziomy → dolny · ' + (step + 1)
-    );
-    await addAlignment(
-      step,
-      24 + step,
-      upperRegions,
-      'poziomy → górny · ' + (step + 1)
-    );
-  }
-
   const zenithRegions = {
     firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 },
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 }
@@ -1454,8 +1406,107 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     firstRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.76, maxYRatio: 0.99 },
     secondRegion: { minXRatio: 0.02, maxXRatio: 0.98, minYRatio: 0.01, maxYRatio: 0.24 }
   };
-  await addAlignment(24, 36, zenithRegions, 'górny → zenit');
-  await addAlignment(12, 37, nadirRegions, 'dolny → nadir');
+
+  // Collect the standard 62 neighboring/row-overlap pairs before building the graph.
+  const pairSpecs = [];
+  const queuePair = (fromIndex, toIndex, regions, kind) => {
+    pairSpecs.push({ fromIndex, toIndex, regions, kind });
+  };
+  const rowItems = [
+    { key: 'horizon', start: 0 },
+    { key: 'lower', start: 12 },
+    { key: 'upper', start: 24 }
+  ];
+  for (const row of rowItems) {
+    for (let step = 0; step < 11; step += 1) {
+      queuePair(
+        row.start + step,
+        row.start + step + 1,
+        adjacentRegions,
+        row.key + ' · ' + (step + 1) + '→' + (step + 2)
+      );
+    }
+    queuePair(
+      row.start + 11,
+      row.start,
+      adjacentRegions,
+      row.key + ' · domknięcie 360°'
+    );
+  }
+  for (let step = 0; step < 12; step += 1) {
+    queuePair(
+      step,
+      12 + step,
+      lowerRegions,
+      'poziomy → dolny · ' + (step + 1)
+    );
+    queuePair(
+      step,
+      24 + step,
+      upperRegions,
+      'poziomy → górny · ' + (step + 1)
+    );
+  }
+  queuePair(24, 36, zenithRegions, 'górny → zenit');
+  queuePair(12, 37, nadirRegions, 'dolny → nadir');
+
+  // First estimate one shared camera FOV using the full candidate range.
+  // A genuinely narrow measured FOV is retained; no wider value is forced.
+  const calibrationAlignments = [];
+  for (let index = 0; index < pairSpecs.length; index += 1) {
+    const spec = pairSpecs[index];
+    stitchStatus.textContent = 'Kalibracja wspólnego pola widzenia: ' +
+      (index + 1) + '/' + pairSpecs.length + ' par…';
+    calibrationAlignments.push(buildFeatureAlignment(
+      spec.fromIndex,
+      spec.toIndex,
+      featureSets,
+      spec.regions,
+      spec.kind
+    ));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  const fovCalibration = estimateGlobalHorizontalFov(calibrationAlignments, {
+    fallbackFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    minimumInliers: 8,
+    maximumRmseDeg: 2.5,
+    minimumHorizontalFovDeg
+  });
+  const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg;
+
+  const addAlignment = async spec => {
+    stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
+      (alignments.length + 1) + '/' + totalPairs + ' par…';
+    const alignment = buildFeatureAlignment(
+      spec.fromIndex,
+      spec.toIndex,
+      featureSets,
+      spec.regions,
+      spec.kind,
+      { horizontalFovCandidates: [sharedHorizontalFovDeg] }
+    );
+    alignments.push(alignment);
+
+    if (alignment.rotation) {
+      const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
+      const confidence = 0.35 + 0.65 * alignment.confidence;
+      const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
+      const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
+      graphEdges.push({
+        fromIndex: spec.fromIndex,
+        toIndex: spec.toIndex,
+        rotation: alignment.rotation,
+        weight,
+        kind: spec.kind
+      });
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+  };
+
+  // Re-estimate every initial edge with exactly the same camera intrinsics.
+  for (const spec of pairSpecs) {
+    await addAlignment(spec);
+  }
 
   // Search for alternative image overlaps to bridge disconnected components,
   // then add independent loop constraints so the graph can verify itself.
@@ -1491,12 +1542,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     if (!candidate) break;
 
     const beforeComponents = candidateSet.componentCount;
-    const beforeCycleRank = candidateSet.cycleRank;
     const bridgeKind = 'graf dodatkowy · ' + (candidate.fromIndex + 1) +
       '↔' + (candidate.toIndex + 1) + ' · ' + candidate.angleDeg.toFixed(1) + '°';
     stitchStatus.textContent = 'Wyszukiwanie dodatkowych połączeń: ' +
       (additionalAttempts + 1) + '/' + maxAdditionalAttempts +
-      ' · ' + beforeComponents + ' grup · ' + beforeCycleRank + ' cykli kontrolnych…';
+      ' · ' + beforeComponents + ' grup · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
 
     const alignment = buildFeatureAlignment(
       candidate.fromIndex,
@@ -1504,7 +1554,14 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       featureSets,
       fullFrameRegions,
       bridgeKind,
-      { ratio: 0.9, maxDistance: 104, thresholdDeg: 2.5, minimumInliers: 7, iterations: 500 }
+      {
+        ratio: 0.9,
+        maxDistance: 104,
+        thresholdDeg: 2.5,
+        minimumInliers: 7,
+        iterations: 500,
+        horizontalFovCandidates: [sharedHorizontalFovDeg]
+      }
     );
     alignments.push(alignment);
     if (alignment.rotation) {
@@ -1556,21 +1613,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     Array.from(graph.poses, ([index, matrix]) => [index, poseFromMatrix(matrix)])
   );
 
-  const referenceFrame = records.find(frame =>
-    Number.isFinite(frame.width) && frame.width > 0 &&
-    Number.isFinite(frame.height) && frame.height > 0
-  );
-  // A 38-frame set has horizontal rings at 0°, +45° and -45°, plus zenith/nadir.
-  // The vertical field of view must therefore span at least the 45° row spacing.
-  const minimumVerticalFovDeg = 45;
-  const minimumHorizontalFovDeg = referenceFrame
-    ? 2 * Math.atan(
-        Math.tan(minimumVerticalFovDeg * Math.PI / 360) *
-        referenceFrame.width / referenceFrame.height
-      ) * 180 / Math.PI
-    : 58;
   const summary = summarizeFeatureAlignments(alignments, graph, {
-    minimumHorizontalFovDeg
+    minimumHorizontalFovDeg,
+    fovCalibration
   });
   return {
     poses,
@@ -1821,7 +1866,7 @@ async function buildLocalSphericalPreview() {
     const graphBefore = Number.isFinite(graph.weightedResidualBeforeDeg)
       ? graph.weightedResidualBeforeDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
-    const graphAndCoverageReady = isSphericalPreviewReady(graph, result.coveredPercent);
+    const graphAndCoverageReady = isSphericalPreviewReady(graph, result.coveredPercent, 98, alignment.fovCalibration);
     const previewLabel = graphAndCoverageReady
       ? 'Podgląd roboczy 360° — geometria ciągła'
       : 'PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA';
