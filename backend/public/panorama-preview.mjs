@@ -57,6 +57,27 @@ const reviewBackButton = $('reviewBackButton');
 const reviewStatus = $('reviewStatus');
 
 
+const qualityPanel = document.createElement('section');
+qualityPanel.className = 'panel';
+qualityPanel.style.marginTop = '14px';
+const qualityHeading = document.createElement('h2');
+qualityHeading.textContent = 'Kontrola jakości 38 zdjęć';
+const qualityHelp = document.createElement('p');
+qualityHelp.className = 'note';
+qualityHelp.textContent = 'Lokalna, tylko do odczytu kontrola plików przed składaniem panoramy. Nie zmienia zdjęć i niczego nie wysyła.';
+const qualityButton = document.createElement('button');
+qualityButton.type = 'button';
+qualityButton.textContent = 'Sprawdź jakość zdjęć';
+qualityButton.disabled = true;
+const qualityOutput = document.createElement('pre');
+qualityOutput.className = 'status';
+qualityOutput.setAttribute('role', 'status');
+qualityOutput.setAttribute('aria-live', 'polite');
+qualityOutput.textContent = 'Kontrola będzie dostępna po otwarciu kompletnej serii 38 ujęć.';
+qualityPanel.append(qualityHeading, qualityHelp, qualityButton, qualityOutput);
+reviewGrid.after(qualityPanel);
+
+
 const orientationPanel = document.createElement('section');
 orientationPanel.className = 'panel';
 const orientationHeading = document.createElement('h2');
@@ -862,6 +883,155 @@ async function openSession(sessionId) {
   }
 }
 
+function formatQualityNumber(value) {
+  return Number.isFinite(value) ? value.toFixed(1).replace('.', ',') : '—';
+}
+
+async function inspectFrameQuality(record) {
+  if (typeof createImageBitmap !== 'function') {
+    throw new Error('Chrome nie udostępnia createImageBitmap potrzebnego do lokalnej kontroli zdjęć.');
+  }
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(record.blob);
+    const sourceWidth = bitmap.width;
+    const sourceHeight = bitmap.height;
+    if (!sourceWidth || !sourceHeight) {
+      throw new Error('Zdjęcie ma nieprawidłowe wymiary.');
+    }
+
+    const sampleWidth = 96;
+    const sampleHeight = Math.max(32, Math.round(sampleWidth * sourceHeight / sourceWidth));
+    const canvas = document.createElement('canvas');
+    canvas.width = sampleWidth;
+    canvas.height = sampleHeight;
+    const context = canvas.getContext('2d', { willReadFrequently: true, alpha: false });
+    if (!context) throw new Error('Nie udało się przygotować lokalnej kontroli obrazu.');
+    context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight);
+    const pixels = context.getImageData(0, 0, sampleWidth, sampleHeight).data;
+    canvas.width = 0;
+    canvas.height = 0;
+
+    const gray = new Float32Array(sampleWidth * sampleHeight);
+    let sum = 0;
+    let sumSquares = 0;
+    let darkPixels = 0;
+    let brightPixels = 0;
+    for (let pixel = 0, offset = 0; pixel < gray.length; pixel += 1, offset += 4) {
+      const luminance = 0.2126 * pixels[offset] + 0.7152 * pixels[offset + 1] + 0.0722 * pixels[offset + 2];
+      gray[pixel] = luminance;
+      sum += luminance;
+      sumSquares += luminance * luminance;
+      if (luminance <= 8) darkPixels += 1;
+      if (luminance >= 247) brightPixels += 1;
+    }
+
+    const count = gray.length;
+    const averageLuminance = sum / count;
+    const contrast = Math.sqrt(Math.max(0, sumSquares / count - averageLuminance * averageLuminance));
+    let laplacianSum = 0;
+    let laplacianSquares = 0;
+    let laplacianCount = 0;
+    for (let y = 1; y < sampleHeight - 1; y += 1) {
+      for (let x = 1; x < sampleWidth - 1; x += 1) {
+        const index = y * sampleWidth + x;
+        const laplacian = gray[index - 1] + gray[index + 1] +
+          gray[index - sampleWidth] + gray[index + sampleWidth] - 4 * gray[index];
+        laplacianSum += laplacian;
+        laplacianSquares += laplacian * laplacian;
+        laplacianCount += 1;
+      }
+    }
+    const laplacianVariance = laplacianCount
+      ? Math.max(0, laplacianSquares / laplacianCount -
+          (laplacianSum / laplacianCount) ** 2)
+      : 0;
+
+    return {
+      index: record.index + 1,
+      width: sourceWidth,
+      height: sourceHeight,
+      bytes: Number(record.byteSize || record.blob.size || 0),
+      averageLuminance,
+      contrast,
+      detailScore: Math.sqrt(laplacianVariance),
+      darkPercent: darkPixels / count * 100,
+      brightPercent: brightPixels / count * 100
+    };
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+async function runLocalQualityCheck() {
+  if (!currentSession || qualityButton.disabled) return;
+  qualityButton.disabled = true;
+  qualityOutput.textContent = 'Sprawdzam lokalne pliki zdjęć…';
+  try {
+    const frames = await listFrames(currentSession.id);
+    const byIndex = new Map(frames.map(frame => [frame.index, frame]));
+    const missing = PLAN.filter(item => !byIndex.has(item.index)).map(item => item.index + 1);
+    if (missing.length) {
+      qualityOutput.textContent = 'Brakuje ujęć: ' + missing.join(', ') +
+        '. Najpierw uzupełnij serię do 38/38.';
+      return;
+    }
+
+    const reports = [];
+    for (let index = 0; index < TOTAL_FRAMES; index += 1) {
+      const frame = byIndex.get(index);
+      try {
+        reports.push(await inspectFrameQuality(frame));
+        qualityOutput.textContent = 'Kontrola lokalna: ' + (index + 1) + '/' + TOTAL_FRAMES + ' zdjęć…';
+      } catch (error) {
+        reports.push({
+          index: index + 1,
+          error: error?.message || 'Nie udało się odczytać zdjęcia.',
+          bytes: Number(frame?.byteSize || frame?.blob?.size || 0)
+        });
+      }
+    }
+
+    const decoded = reports.filter(item => !item.error);
+    const failures = reports.filter(item => item.error);
+    const dimensions = [...new Set(decoded.map(item => item.width + '×' + item.height))];
+    const totalBytes = decoded.reduce((sum, item) => sum + item.bytes, 0);
+    const detailValues = decoded.map(item => item.detailScore).sort((a, b) => a - b);
+    const medianDetail = detailValues.length
+      ? detailValues[Math.floor(detailValues.length / 2)]
+      : 0;
+    const rows = reports.map(item => item.error
+      ? String(item.index).padStart(2, '0') + '. BŁĄD — ' + item.error
+      : String(item.index).padStart(2, '0') + '. ' +
+        item.width + '×' + item.height + ' px · ' +
+        (item.bytes / 1024).toFixed(0) + ' KB · jasność ' +
+        formatQualityNumber(item.averageLuminance) + ' · szczegóły ' +
+        formatQualityNumber(item.detailScore) + ' · ciemne ' +
+        formatQualityNumber(item.darkPercent) + '% · jasne ' +
+        formatQualityNumber(item.brightPercent) + '%');
+
+    qualityOutput.textContent = [
+      'WYNIK KONTROLI LOKALNEJ',
+      'Odczytane zdjęcia: ' + decoded.length + '/' + TOTAL_FRAMES,
+      'Błędy odczytu: ' + failures.length,
+      'Wymiary plików: ' + (dimensions.join(', ') || 'brak danych'),
+      'Łączny rozmiar: ' + (totalBytes / (1024 * 1024)).toFixed(1) + ' MB',
+      'Mediana wskaźnika szczegółów: ' + formatQualityNumber(medianDetail),
+      '',
+      'Wyniki orientacyjne — jasność i szczegóły pomagają wskazać kadry do obejrzenia, ale nie są automatycznym werdyktem ostrości.',
+      '',
+      ...rows
+    ].join('\n');
+  } catch (error) {
+    qualityOutput.textContent = error?.message || 'Nie udało się sprawdzić lokalnych zdjęć.';
+  } finally {
+    qualityButton.disabled = false;
+  }
+}
+
+qualityButton.addEventListener('click', runLocalQualityCheck);
+
 async function showReview() {
   stopCamera();
   clearPreviewUrls();
@@ -910,6 +1080,10 @@ async function showReview() {
   }
   finishButton.disabled = !complete;
   finishButton.hidden = !complete || currentSession.status === 'saved';
+  qualityButton.disabled = !complete;
+  qualityOutput.textContent = complete
+    ? 'Seria kompletna. Kontrola sprawdzi tylko odczyt zdjęć, wymiary i orientacyjne parametry obrazu.'
+    : 'Kontrola będzie dostępna po otwarciu kompletnej serii 38 ujęć.';
   setStatus(reviewStatus,
     complete
       ? 'Komplet 38 ujęć jest zapisany lokalnie. To nadal tylko seria testowa, nie zdjęcie z trasy.'
