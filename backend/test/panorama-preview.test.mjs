@@ -40,7 +40,8 @@ test('preview page loads its same-origin module and explains test-only local sto
 
 test('camera preview module is valid and keeps test frames separate from the photo gallery', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.doesNotThrow(() => new vm.Script(source, { filename: 'panorama-preview.mjs' }));
+  const withoutImport = source.replace(/^import[\\s\\S]*?;\\s*/, '');
+  assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-preview.mjs' }));
   assert.match(source, /szlakownik_panorama_camera_test_v1/);
   assert.match(source, /facingMode: \{ ideal: 'environment' \}/);
   assert.match(source, /getUserMedia/);
@@ -53,6 +54,26 @@ test('camera preview module is valid and keeps test frames separate from the pho
   assert.doesNotMatch(source, /supabase|photoGalleryClient|uploadAsset|completeUpload|publishPhoto/i);
   assert.doesNotMatch(source, /fetch\([^\n]*(?:upload|publish|reprocess)/i);
   assert.doesNotMatch(source, /navigator\.geolocation/);
+});
+
+
+test('camera capture uses the shared absolute-orientation guide and automatic stable-target shutter', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /from '\.\/panorama-orientation\.mjs'/);
+  assert.match(source, /createTargetWorldVector/);
+  assert.match(source, /projectTargetToViewport/);
+  assert.match(source, /deviceorientationabsolute/);
+  assert.match(source, /deviceorientation/);
+  assert.match(source, /Ustaw kierunek początkowy/);
+  assert.match(source, /referenceOrientation/);
+  assert.match(source, /captureTargetForFrame/);
+  assert.match(source, /performance\.now\(\) - alignedSince >= 900/);
+  assert.match(source, /void captureFrame\(\)/);
+  assert.match(source, /ZDJĘCIE…/);
+  assert.match(source, /captureInProgress/);
+  assert.match(source, /TOTAL_FRAMES = 38/);
+  assert.match(source, /return \[0, 0, 1\]/);
+  assert.match(source, /return \[0, 0, -1\]/);
 });
 
 test('camera preview module does not carry an operator token or call the API', async () => {
