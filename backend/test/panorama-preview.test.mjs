@@ -35,6 +35,8 @@ test('preview uses feature matches and robust relative camera rotation for local
   assert.match(source, /detectBriefFeatures/);
   assert.match(source, /matchBriefFeatures/);
   assert.match(source, /estimateRelativeRotation/);
+  assert.match(source, /Dopasowywanie wspólnych punktów/);
+  assert.match(source, /estimateRelativeRotation/);
   assert.match(source, /async function refineCameraPoses/);
   assert.match(source, /applyRelativeCameraRotation/);
   assert.match(source, /Dopasowane pary/);
