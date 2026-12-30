@@ -633,3 +633,22 @@ test('pose graph candidate search can add independent cycles after connectivity'
   assert.equal(result.candidates.length, 1);
   assert.deepEqual([result.candidates[0].fromIndex, result.candidates[0].toIndex], [0, 2]);
 });
+
+
+test('spherical preview readiness rejects unsupported or fallback FOV calibration', () => {
+  const completeGraph = { connectedComponents: 1, cycleRank: 1 };
+  assert.equal(isSphericalPreviewReady(completeGraph, 100, 98, {
+    layoutSupported: true,
+    usedFallback: false
+  }), true);
+  assert.equal(isSphericalPreviewReady(completeGraph, 100, 98, {
+    layoutSupported: false,
+    usedFallback: false
+  }), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, 100, 98, {
+    layoutSupported: true,
+    usedFallback: true
+  }), false);
+  assert.equal(isSphericalPreviewReady(completeGraph, 100), true,
+    'generic callers without a capture-plan calibration keep their previous behavior');
+});
