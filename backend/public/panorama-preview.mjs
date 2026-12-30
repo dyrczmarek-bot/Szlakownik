@@ -9,6 +9,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotationAcrossFov,
   estimateGlobalHorizontalFov,
+  isSphericalPreviewReady,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   selectPoseGraphCandidatePairs
