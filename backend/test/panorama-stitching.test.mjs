@@ -10,6 +10,7 @@ import {
   optimizeRotationPoseGraph,
   inspectRotationPoseGraph,
   selectPoseGraphCandidatePairs,
+  isSphericalPreviewReady,
   distributeLoopClosureCorrection
 } from '../public/panorama-stitching.mjs';
 
