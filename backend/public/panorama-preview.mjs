@@ -1415,14 +1415,6 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     summary: summarizeFeatureAlignments(alignments, graph)
   };
 }
-(37, nadirPose || nominalPose(37));
-
-  return {
-    poses,
-    summary: summarizeFeatureAlignments(alignments, closures)
-  };
-}
-
 function smoothFeatherWeight(normalizedEdgeDistance) {
   const value = Math.max(0, Math.min(1, normalizedEdgeDistance / 0.18));
   return value * value * (3 - 2 * value);
