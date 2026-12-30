@@ -1264,10 +1264,13 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
   const horizontalFovCandidates = Array.isArray(matchOptions.horizontalFovCandidates)
     ? matchOptions.horizontalFovCandidates
     : [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92];
+  const preferredHorizontalFovDeg = Number.isFinite(matchOptions.preferredHorizontalFovDeg)
+    ? matchOptions.preferredHorizontalFovDeg
+    : STITCH_HORIZONTAL_FOV_DEG;
   const estimate = estimateRelativeRotationAcrossFov(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
-    preferredHorizontalFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    preferredHorizontalFovDeg,
     horizontalFovCandidates,
     thresholdDeg: Number.isFinite(matchOptions.thresholdDeg) ? matchOptions.thresholdDeg : 2.5,
     minimumInliers: Number.isFinite(matchOptions.minimumInliers) ? matchOptions.minimumInliers : 7,
@@ -1483,7 +1486,10 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       featureSets,
       spec.regions,
       spec.kind,
-      { horizontalFovCandidates: [sharedHorizontalFovDeg] }
+      {
+        preferredHorizontalFovDeg: sharedHorizontalFovDeg,
+        horizontalFovCandidates: [sharedHorizontalFovDeg]
+      }
     );
     alignments.push(alignment);
 
@@ -1560,6 +1566,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         thresholdDeg: 2.5,
         minimumInliers: 7,
         iterations: 500,
+        preferredHorizontalFovDeg: sharedHorizontalFovDeg,
         horizontalFovCandidates: [sharedHorizontalFovDeg]
       }
     );
