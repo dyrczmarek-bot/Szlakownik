@@ -627,11 +627,21 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
   };
 }
 
-export function isSphericalPreviewReady(graph, coveredPercent, minimumCoveragePercent = 98) {
+export function isSphericalPreviewReady(
+  graph,
+  coveredPercent,
+  minimumCoveragePercent = 98,
+  fovCalibration = null
+) {
   const minimumCoverage = Number.isFinite(minimumCoveragePercent)
     ? Math.max(0, Math.min(100, minimumCoveragePercent))
     : 98;
-  return Boolean(graph &&
+  const cameraLayoutSupported = !fovCalibration || (
+    fovCalibration.layoutSupported === true &&
+    fovCalibration.usedFallback === false
+  );
+  return Boolean(cameraLayoutSupported &&
+    graph &&
     graph.connectedComponents === 1 &&
     Number.isFinite(graph.cycleRank) &&
     graph.cycleRank > 0 &&

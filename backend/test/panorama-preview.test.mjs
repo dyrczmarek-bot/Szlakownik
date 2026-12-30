@@ -138,7 +138,7 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
   assert.match(source, /minimumVerticalFovDeg = 45/);
   assert.match(source, /minimumHorizontalFovDeg/);
   assert.match(source, /PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA/);
-  assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent\)/);
+  assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
 });
@@ -271,4 +271,19 @@ test('pose graph refinement returns bridge-search counters with its alignment su
   assert.match(source, /alignment\.additionalConnections/);
   assert.match(source, /alignment\.additionalLoopEdges/);
   assert.doesNotMatch(source, /' \+ additionalAttempts \+/);
+});
+
+
+test('38-frame preview calibrates one measured FOV before building all pose-graph edges', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  const calibration = source.indexOf('const calibrationAlignments = []');
+  const sharedFov = source.indexOf('const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg');
+  const graphAlignment = source.indexOf('const addAlignment = async spec');
+  assert.ok(calibration >= 0 && sharedFov > calibration && graphAlignment > sharedFov,
+    'global FOV must be measured before pose-graph alignments are created');
+  assert.match(source, /horizontalFovCandidates:\s*\[sharedHorizontalFovDeg\]/);
+  assert.match(source, /estimateGlobalHorizontalFov\(calibrationAlignments/);
+  assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
+  assert.doesNotMatch(source, /filterCompatibleHorizontalFovCandidates/,
+    'narrow measured FOV hypotheses must not be silently filtered or replaced');
 });
