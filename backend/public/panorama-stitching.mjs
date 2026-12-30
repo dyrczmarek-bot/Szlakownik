@@ -604,6 +604,18 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
   };
 }
 
+export function isSphericalPreviewReady(graph, coveredPercent, minimumCoveragePercent = 98) {
+  const minimumCoverage = Number.isFinite(minimumCoveragePercent)
+    ? Math.max(0, Math.min(100, minimumCoveragePercent))
+    : 98;
+  return Boolean(graph &&
+    graph.connectedComponents === 1 &&
+    Number.isFinite(graph.cycleRank) &&
+    graph.cycleRank > 0 &&
+    Number.isFinite(coveredPercent) &&
+    coveredPercent >= minimumCoverage);
+}
+
 export function rotationAngularDifferenceDeg(left, right) {
   const relative = multiply3(transpose3(left), right);
   const trace = relative[0][0] + relative[1][1] + relative[2][2];
