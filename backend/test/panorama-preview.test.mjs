@@ -40,7 +40,7 @@ test('preview page loads its same-origin module and explains test-only local sto
 
 test('camera preview module is valid and keeps test frames separate from the photo gallery', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  const withoutImport = source.replace(/^import[\\s\\S]*?;\\s*/, '');
+  const withoutImport = source.replace(/^import[\s\S]*?;\s*/, '');
   assert.doesNotThrow(() => new vm.Script(withoutImport, { filename: 'panorama-preview.mjs' }));
   assert.match(source, /szlakownik_panorama_camera_test_v1/);
   assert.match(source, /facingMode: \{ ideal: 'environment' \}/);
