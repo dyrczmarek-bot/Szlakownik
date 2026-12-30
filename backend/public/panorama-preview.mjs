@@ -7,7 +7,7 @@ import {
 import {
   detectBriefFeatures,
   matchBriefFeatures,
-  estimateRelativeRotation,
+  estimateRelativeRotationAcrossFov,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   selectPoseGraphCandidatePairs
@@ -1226,10 +1226,14 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     )).length;
   const firstFeatureCount = countInRegion(first?.features || [], regions?.firstRegion);
   const secondFeatureCount = countInRegion(second?.features || [], regions?.secondRegion);
-  const estimate = estimateRelativeRotation(matches, {
+  const horizontalFovCandidates = Array.isArray(matchOptions.horizontalFovCandidates)
+    ? matchOptions.horizontalFovCandidates
+    : [60, 64, 68, 72, 76, 80, 84, 88];
+  const estimate = estimateRelativeRotationAcrossFov(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
-    horizontalFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    preferredHorizontalFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    horizontalFovCandidates,
     thresholdDeg: Number.isFinite(matchOptions.thresholdDeg) ? matchOptions.thresholdDeg : 2.5,
     minimumInliers: Number.isFinite(matchOptions.minimumInliers) ? matchOptions.minimumInliers : 7,
     iterations: Number.isFinite(matchOptions.iterations) ? matchOptions.iterations : 280
@@ -1244,7 +1248,9 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     inlierCount: estimate?.inlierCount || 0,
     rmseDeg: estimate?.rmseDeg ?? null,
     confidence: estimate?.confidence || 0,
-    rotation: estimate?.rotation || null
+    rotation: estimate?.rotation || null,
+    horizontalFovDeg: estimate?.horizontalFovDeg ?? null,
+    testedFovDegs: estimate?.testedFovDegs || horizontalFovCandidates
   };
 }
 
@@ -1277,8 +1283,16 @@ function summarizeFeatureAlignments(alignments, graph) {
         kind: item.kind,
         inlierCount: item.inlierCount,
         rmseDeg: item.rmseDeg,
-        confidence: item.confidence
+        confidence: item.confidence,
+        horizontalFovDeg: item.horizontalFovDeg
       })),
+    fovUsage: Array.from(used.reduce((counts, item) => {
+      if (Number.isFinite(item.horizontalFovDeg)) {
+        counts.set(item.horizontalFovDeg, (counts.get(item.horizontalFovDeg) || 0) + 1);
+      }
+      return counts;
+    }, new Map()), ([degrees, count]) => ({ degrees, count }))
+      .sort((left, right) => left.degrees - right.degrees),
     closures: alignments
       .filter(item => item.kind.includes('domknięcie 360°'))
       .map(item => {
@@ -1704,6 +1718,9 @@ async function buildLocalSphericalPreview() {
     const meanRmse = Number.isFinite(alignment.averageRmseDeg)
       ? alignment.averageRmseDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
+    const fovUsageText = alignment.fovUsage.length
+      ? alignment.fovUsage.map(item => item.degrees + '°×' + item.count).join(', ')
+      : 'brak wiarygodnych oszacowań';
     const failureText = alignment.failures.length
       ? alignment.failures.map(item =>
           item.kind + ' (cechy ' + item.firstFeatureCount + '/' + item.secondFeatureCount +
@@ -1728,6 +1745,7 @@ async function buildLocalSphericalPreview() {
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
+      '. Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +

@@ -60,7 +60,10 @@ test('preview uses feature matches and robust relative camera rotation for local
   assert.ok(source.includes("from './panorama-stitching.mjs'"));
   assert.match(source, /detectBriefFeatures/);
   assert.match(source, /matchBriefFeatures/);
-  assert.match(source, /estimateRelativeRotation/);
+  assert.match(source, /estimateRelativeRotationAcrossFov/);
+  assert.match(source, /horizontalFovCandidates/);
+  assert.match(source, /fovUsage/);
+  assert.match(source, /Użyte poziome FOV/);
   assert.match(source, /Dopasowywanie połączeń globalnych/);
   assert.match(source, /estimateRelativeRotation/);
   assert.match(source, /async function refineCameraPoses/);
