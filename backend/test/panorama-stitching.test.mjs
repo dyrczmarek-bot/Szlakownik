@@ -206,6 +206,20 @@ test('oriented BRIEF descriptors keep matches under small handheld camera roll',
     'detected features should carry a local orientation');
   assert.ok(matches.length >= 8,
     'rotated images should retain enough mutually consistent local descriptors');
+
+  const estimate = estimateRelativeRotationAcrossFov(matches, {
+    width,
+    height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [60, 64, 68, 72, 76],
+    thresholdDeg: 2.5,
+    minimumInliers: 7,
+    iterations: 500
+  });
+  assert.ok(estimate.rotation,
+    'the high-recall feature matches should support a verified camera rotation');
+  assert.ok(estimate.inlierCount >= 7,
+    'the recovered rotation must be supported by at least seven inliers');
 });
 
 test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
