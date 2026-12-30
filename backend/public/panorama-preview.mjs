@@ -1333,12 +1333,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       row.key + ' · domknięcie 360°'
     );
     if (closing) {
-      const predictedStart = applyRelativeCameraRotation(previousPose, closing.rotation);
       closures.push({
         row: row.key,
         errorDeg: rotationAngularDifferenceDeg(
           poseToMatrix(startPose),
-          poseToMatrix(predictedStart)
+          poseToMatrix(closing)
         )
       });
     } else {
