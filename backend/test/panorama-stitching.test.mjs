@@ -435,7 +435,7 @@ test('pose graph candidate search prioritizes bridges and skips attempted pairs'
     !(item.fromIndex === 1 && item.toIndex === 2) &&
     !(item.fromIndex === 2 && item.toIndex === 3)
   ));
-  assert.equal(result.candidates[0].angleDeg, 30);
+  assert.ok(Math.abs(result.candidates[0].angleDeg - 30) < 1e-8);
 });
 
 test('pose graph candidate search can add independent cycles after connectivity', () => {
