@@ -1786,8 +1786,7 @@ async function buildLocalSphericalPreview() {
     const graphBefore = Number.isFinite(graph.weightedResidualBeforeDeg)
       ? graph.weightedResidualBeforeDeg.toFixed(2).replace('.', ',') + '°'
       : 'brak danych';
-    const graphAndCoverageReady = graph.connectedComponents === 1 &&
-      graph.cycleRank > 0 && result.coveredPercent >= 98;
+    const graphAndCoverageReady = isSphericalPreviewReady(graph, result.coveredPercent);
     const previewLabel = graphAndCoverageReady
       ? 'Podgląd roboczy 360° — geometria ciągła'
       : 'PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA';
