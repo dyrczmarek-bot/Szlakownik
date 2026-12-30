@@ -531,6 +531,67 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
   };
 }
 
+
+/**
+ * Estimates one camera field of view from the reliable pairwise alignments.
+ * A single lens setting is shared by all captured frames, so the final
+ * spherical projection must not use a different focal length for each pair.
+ */
+export function estimateGlobalHorizontalFov(alignments, options = {}) {
+  const fallbackFovDeg = Number.isFinite(options.fallbackFovDeg)
+    ? options.fallbackFovDeg
+    : 68;
+  const minimumInliers = Number.isFinite(options.minimumInliers)
+    ? Math.max(4, Math.floor(options.minimumInliers))
+    : 8;
+  const maximumRmseDeg = Number.isFinite(options.maximumRmseDeg)
+    ? Math.max(0.1, options.maximumRmseDeg)
+    : 2.5;
+  const samples = (Array.isArray(alignments) ? alignments : [])
+    .filter(item => item && item.rotation &&
+      Number.isFinite(item.horizontalFovDeg) &&
+      item.horizontalFovDeg > 10 && item.horizontalFovDeg < 150 &&
+      Number.isFinite(item.inlierCount) && item.inlierCount >= minimumInliers &&
+      Number.isFinite(item.rmseDeg) && item.rmseDeg <= maximumRmseDeg)
+    .map(item => {
+      const confidence = Number.isFinite(item.confidence)
+        ? Math.max(0.05, Math.min(1, item.confidence))
+        : 1;
+      return {
+        horizontalFovDeg: item.horizontalFovDeg,
+        weight: Math.max(1, item.inlierCount) * confidence
+      };
+    })
+    .sort((left, right) => left.horizontalFovDeg - right.horizontalFovDeg);
+
+  if (!samples.length) {
+    return {
+      horizontalFovDeg: fallbackFovDeg,
+      sampleCount: 0,
+      totalWeight: 0,
+      usedFallback: true
+    };
+  }
+
+  const totalWeight = samples.reduce((sum, item) => sum + item.weight, 0);
+  let cumulativeWeight = 0;
+  let horizontalFovDeg = samples[samples.length - 1].horizontalFovDeg;
+  for (const sample of samples) {
+    cumulativeWeight += sample.weight;
+    if (cumulativeWeight >= totalWeight / 2) {
+      horizontalFovDeg = sample.horizontalFovDeg;
+      break;
+    }
+  }
+
+  return {
+    horizontalFovDeg,
+    sampleCount: samples.length,
+    totalWeight,
+    usedFallback: false
+  };
+}
+
 export function rotationAngularDifferenceDeg(left, right) {
   const relative = multiply3(transpose3(left), right);
   const trace = relative[0][0] + relative[1][1] + relative[2][2];
