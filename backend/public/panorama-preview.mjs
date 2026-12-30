@@ -1228,7 +1228,7 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
   const secondFeatureCount = countInRegion(second?.features || [], regions?.secondRegion);
   const horizontalFovCandidates = Array.isArray(matchOptions.horizontalFovCandidates)
     ? matchOptions.horizontalFovCandidates
-    : [60, 64, 68, 72, 76, 80, 84, 88];
+    : [48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88];
   const estimate = estimateRelativeRotationAcrossFov(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
