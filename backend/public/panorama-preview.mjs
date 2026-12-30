@@ -845,7 +845,7 @@ async function openSession(sessionId) {
   currentIndex = PLAN.findIndex(item => !captured.has(item.index));
   referenceOrientation = currentSession.referenceOrientation || null;
   if (!referenceOrientation && frames.length > 0) {
-    captureGuidanceHelp.textContent = 'Ta seria zawiera ' + frames.length + ' wcześniej zapisane ujęcia bez naprowadzania. Po ustawieniu kierunku początkowego wróć do podglądu i powtórz te zdjęcia, aby cała seria korzystała z prowadzenia znacznikiem.';
+    captureGuidanceHelp.textContent = 'Ta seria zawiera ' + frames.length + ' wcześniej zapisane ujęcia wykonane bez prowadzenia. Możesz je pozostawić albo — jeśli zechcesz — powtórzyć po kalibracji ze znacznikiem.';
   } else {
     captureGuidanceHelp.textContent = 'Znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
   }
