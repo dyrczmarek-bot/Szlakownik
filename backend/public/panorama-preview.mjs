@@ -1190,8 +1190,8 @@ async function extractFeatureSets(records, byIndex) {
       context.drawImage(bitmap, 0, 0, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT);
       const pixels = context.getImageData(0, 0, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT);
       const features = detectBriefFeatures(pixels, STITCH_FEATURE_WIDTH, STITCH_FEATURE_HEIGHT, {
-        maxFeatures: 360,
-        threshold: 16
+        maxFeatures: 520,
+        threshold: 12
       });
       featureSets.set(item.index, { features });
       stitchStatus.textContent = 'Wykrywanie wspólnych cech: ' + (index + 1) + '/' +
@@ -1471,7 +1471,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       featureSets,
       fullFrameRegions,
       bridgeKind,
-      { ratio: 0.88, maxDistance: 96, thresholdDeg: 2.5, minimumInliers: 7, iterations: 320 }
+      { ratio: 0.9, maxDistance: 104, thresholdDeg: 2.5, minimumInliers: 7, iterations: 500 }
     );
     alignments.push(alignment);
     if (alignment.rotation) {
