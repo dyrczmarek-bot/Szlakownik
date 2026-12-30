@@ -5,6 +5,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
+  estimateGlobalHorizontalFov,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   inspectRotationPoseGraph,
@@ -276,6 +277,51 @@ test('adaptive FOV search can recover a camera field of view below the previous 
   assert.equal(result.horizontalFovDeg, 52, 'the true sub-60-degree FOV should be selected');
   assert.ok(result.inlierCount >= 24, 'real correspondences should dominate the outliers');
   assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
+
+test('adaptive FOV estimation recovers a camera field of view below 48 degrees', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 44);
+  const candidates = [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92];
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: candidates,
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.ok(result.rotation, 'a lower-FOV candidate should recover the rotation');
+  assert.equal(result.horizontalFovDeg, 44, 'the true lower FOV should be selected');
+  assert.ok(result.inlierCount >= 24);
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
+test('global FOV calibration uses a weighted median of reliable pair estimates', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const samples = [
+    { rotation: identity, horizontalFovDeg: 48, inlierCount: 22, rmseDeg: 0.4, confidence: 0.9 },
+    { rotation: identity, horizontalFovDeg: 48, inlierCount: 16, rmseDeg: 0.6, confidence: 0.8 },
+    { rotation: identity, horizontalFovDeg: 52, inlierCount: 9, rmseDeg: 0.7, confidence: 0.7 },
+    { rotation: identity, horizontalFovDeg: 80, inlierCount: 30, rmseDeg: 4.2, confidence: 1 },
+    { rotation: null, horizontalFovDeg: 36, inlierCount: 18, rmseDeg: 0.2, confidence: 1 },
+    { rotation: identity, horizontalFovDeg: 88, inlierCount: 5, rmseDeg: 0.2, confidence: 1 }
+  ];
+  const result = estimateGlobalHorizontalFov(samples);
+  assert.equal(result.horizontalFovDeg, 48);
+  assert.equal(result.sampleCount, 3);
+  assert.equal(result.usedFallback, false);
+});
+
+test('global FOV calibration falls back when there are no reliable estimates', () => {
+  const result = estimateGlobalHorizontalFov([
+    { rotation: null, horizontalFovDeg: 48, inlierCount: 20, rmseDeg: 0.2 }
+  ], { fallbackFovDeg: 68 });
+  assert.equal(result.horizontalFovDeg, 68);
+  assert.equal(result.sampleCount, 0);
+  assert.equal(result.usedFallback, true);
 });
 
 test('rotation estimator rejects too few correspondences', () => {

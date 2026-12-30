@@ -8,6 +8,7 @@ import {
   detectBriefFeatures,
   matchBriefFeatures,
   estimateRelativeRotationAcrossFov,
+  estimateGlobalHorizontalFov,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   selectPoseGraphCandidatePairs
@@ -1228,7 +1229,7 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
   const secondFeatureCount = countInRegion(second?.features || [], regions?.secondRegion);
   const horizontalFovCandidates = Array.isArray(matchOptions.horizontalFovCandidates)
     ? matchOptions.horizontalFovCandidates
-    : [48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88];
+    : [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92];
   const estimate = estimateRelativeRotationAcrossFov(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
@@ -1259,6 +1260,11 @@ function summarizeFeatureAlignments(alignments, graph) {
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
   const edgeByKind = new Map(graph.edgeResiduals.map(item => [item.kind, item]));
+  const fovCalibration = estimateGlobalHorizontalFov(used, {
+    fallbackFovDeg: STITCH_HORIZONTAL_FOV_DEG,
+    minimumInliers: 8,
+    maximumRmseDeg: 2.5
+  });
   return {
     attemptedPairs: alignments.length,
     usedPairs: used.length,
@@ -1286,6 +1292,8 @@ function summarizeFeatureAlignments(alignments, graph) {
         confidence: item.confidence,
         horizontalFovDeg: item.horizontalFovDeg
       })),
+    horizontalFovDeg: fovCalibration.horizontalFovDeg,
+    fovCalibration,
     fovUsage: Array.from(used.reduce((counts, item) => {
       if (Number.isFinite(item.horizontalFovDeg)) {
         counts.set(item.horizontalFovDeg, (counts.get(item.horizontalFovDeg) || 0) + 1);
@@ -1421,12 +1429,13 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     secondRegion: { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 }
   };
   const maxAdditionalAttempts = 64;
+  let candidatePoses = initialPoses;
   let additionalAttempts = 0;
   let additionalConnections = 0;
   let additionalLoopEdges = 0;
   for (; additionalAttempts < maxAdditionalAttempts; additionalAttempts += 1) {
     const candidateSet = selectPoseGraphCandidatePairs(
-      initialPoses,
+      candidatePoses,
       graphEdges,
       alignments,
       { maxCenterAngleDeg: 88, limit: 240 }
@@ -1434,7 +1443,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     let candidate = candidateSet.candidates.find(item => item.crossesComponents);
     if (!candidate && candidateSet.componentCount > 1) {
       const expanded = selectPoseGraphCandidatePairs(
-        initialPoses,
+        candidatePoses,
         graphEdges,
         alignments,
         { maxCenterAngleDeg: 108, limit: 240 }
@@ -1475,8 +1484,20 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         weight,
         kind: bridgeKind
       });
+      // Re-estimate candidate directions from the current visual graph. This
+      // prevents noisy per-frame sensor readings from freezing the bridge search.
+      const provisionalGraph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
+        fixedNodeIds: [0],
+        priorWeight: 0.035,
+        huberDeltaDeg: 2.5,
+        iterations: 24,
+        damping: 0.72,
+        maxUpdateDeg: 4,
+        convergenceDeg: 0.015
+      });
+      candidatePoses = provisionalGraph.poses;
       const afterConnectivity = selectPoseGraphCandidatePairs(
-        initialPoses,
+        candidatePoses,
         graphEdges,
         alignments,
         { maxCenterAngleDeg: 108, limit: 1 }
@@ -1579,7 +1600,7 @@ async function createLocalSphericalPreview(records, session) {
     }
   }
 
-  const horizontalFov = STITCH_HORIZONTAL_FOV_DEG * Math.PI / 180;
+  const horizontalFov = alignment.summary.horizontalFovDeg * Math.PI / 180;
   const sampledColor = [0, 0, 0];
   let loaded = 0;
   for (const item of PLAN) {
@@ -1745,6 +1766,9 @@ async function buildLocalSphericalPreview() {
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
+      '. Wspólne FOV użyte do projekcji: ' + alignment.horizontalFovDeg.toFixed(1).replace('.', ',') +
+      '° (' + alignment.fovCalibration.sampleCount + ' wiarygodnych par' +
+      (alignment.fovCalibration.usedFallback ? ', wartość zapasowa' : '') + ')' +
       '. Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
