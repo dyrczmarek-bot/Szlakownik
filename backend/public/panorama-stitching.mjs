@@ -547,6 +547,9 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
   const maximumRmseDeg = Number.isFinite(options.maximumRmseDeg)
     ? Math.max(0.1, options.maximumRmseDeg)
     : 2.5;
+  const minimumHorizontalFovDeg = Number.isFinite(options.minimumHorizontalFovDeg)
+    ? Math.max(10, Math.min(140, options.minimumHorizontalFovDeg))
+    : 10;
   const samples = (Array.isArray(alignments) ? alignments : [])
     .filter(item => item && item.rotation &&
       Number.isFinite(item.horizontalFovDeg) &&
@@ -567,9 +570,12 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
   if (!samples.length) {
     return {
       horizontalFovDeg: fallbackFovDeg,
+      estimatedFovDeg: null,
+      minimumHorizontalFovDeg,
       sampleCount: 0,
       totalWeight: 0,
-      usedFallback: true
+      usedFallback: true,
+      fallbackReason: 'no-reliable-pair-estimates'
     };
   }
 
@@ -584,11 +590,17 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
     }
   }
 
+  const rejectedAsTooNarrow = horizontalFovDeg < minimumHorizontalFovDeg;
   return {
-    horizontalFovDeg,
+    horizontalFovDeg: rejectedAsTooNarrow ? fallbackFovDeg : horizontalFovDeg,
+    estimatedFovDeg: horizontalFovDeg,
+    minimumHorizontalFovDeg,
     sampleCount: samples.length,
     totalWeight,
-    usedFallback: false
+    usedFallback: rejectedAsTooNarrow,
+    fallbackReason: rejectedAsTooNarrow
+      ? 'too-narrow-for-vertical-row-spacing'
+      : null
   };
 }
 
