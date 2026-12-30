@@ -1116,7 +1116,7 @@ function smoothFeatherWeight(normalizedEdgeDistance) {
   return value * value * (3 - 2 * value);
 }
 
-function sampleBilinear(data, width, height, x, y) {
+function sampleBilinear(data, width, height, x, y, result) {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const x1 = Math.min(width - 1, x0 + 1);
@@ -1127,13 +1127,11 @@ function sampleBilinear(data, width, height, x, y) {
   const i10 = (y0 * width + x1) * 4;
   const i01 = (y1 * width + x0) * 4;
   const i11 = (y1 * width + x1) * 4;
-  const result = [0, 0, 0];
   for (let channel = 0; channel < 3; channel += 1) {
     const top = data[i00 + channel] * (1 - fx) + data[i10 + channel] * fx;
     const bottom = data[i01 + channel] * (1 - fx) + data[i11 + channel] * fx;
     result[channel] = top * (1 - fy) + bottom * fy;
   }
-  return result;
 }
 
 async function createLocalSphericalPreview(records, session) {
@@ -1179,6 +1177,7 @@ async function createLocalSphericalPreview(records, session) {
   }
 
   const horizontalFov = STITCH_HORIZONTAL_FOV_DEG * Math.PI / 180;
+  const sampledColor = [0, 0, 0];
   let loaded = 0;
   for (const item of PLAN) {
     const record = byIndex.get(item.index);
@@ -1227,10 +1226,10 @@ async function createLocalSphericalPreview(records, session) {
         const edgeX = Math.min(sourceX, width - 1 - sourceX) / (width / 2);
         const edgeY = Math.min(sourceY, height - 1 - sourceY) / (height / 2);
         const weight = Math.max(0.015, smoothFeatherWeight(Math.min(edgeX, edgeY)));
-        const color = sampleBilinear(pixels, width, height, sourceX, sourceY);
-        sumRed[offset] += color[0] * weight;
-        sumGreen[offset] += color[1] * weight;
-        sumBlue[offset] += color[2] * weight;
+        sampleBilinear(pixels, width, height, sourceX, sourceY, sampledColor);
+        sumRed[offset] += sampledColor[0] * weight;
+        sumGreen[offset] += sampledColor[1] * weight;
+        sumBlue[offset] += sampledColor[2] * weight;
         sumWeight[offset] += weight;
       }
     } finally {
