@@ -1,6 +1,7 @@
 import {
   createTargetWorldVector,
   normalizeOrientation,
+  orientationMatrix,
   projectTargetToViewport
 } from './panorama-orientation.mjs';
 
@@ -1067,25 +1068,47 @@ const STITCH_HORIZONTAL_FOV_DEG = 68;
 const STITCH_PREVIEW_WIDTH = 1024;
 const STITCH_PREVIEW_HEIGHT = 512;
 
-function buildNominalCameraPose(item) {
-  if (item.ring === 'zenith') {
-    return { forward: [0, 0, 1], right: [1, 0, 0], up: [0, -1, 0] };
-  }
-  if (item.ring === 'nadir') {
-    return { forward: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] };
-  }
-  const yaw = item.bearing * Math.PI / 180;
-  const elevation = (item.ring === 'upper' ? 45 : item.ring === 'lower' ? -45 : 0) *
-    Math.PI / 180;
-  const cosElevation = Math.cos(elevation);
-  const sinElevation = Math.sin(elevation);
-  const sinYaw = Math.sin(yaw);
-  const cosYaw = Math.cos(yaw);
+function cross3(left, right) {
+  return [
+    left[1] * right[2] - left[2] * right[1],
+    left[2] * right[0] - left[0] * right[2],
+    left[0] * right[1] - left[1] * right[0]
+  ];
+}
+
+function normalize3(vector) {
+  const magnitude = Math.hypot(...vector);
+  if (!Number.isFinite(magnitude) || magnitude < 1e-8) return [0, 0, 1];
+  return vector.map(value => value / magnitude);
+}
+
+function poseFromStoredOrientation(orientation) {
+  const matrix = orientationMatrix(orientation);
   return {
-    forward: [sinYaw * cosElevation, cosYaw * cosElevation, sinElevation],
-    right: [cosYaw, -sinYaw, 0],
-    up: [-sinYaw * sinElevation, -cosYaw * sinElevation, cosElevation]
+    right: [matrix[0][0], matrix[1][0], matrix[2][0]],
+    up: [matrix[0][1], matrix[1][1], matrix[2][1]],
+    forward: [-matrix[0][2], -matrix[1][2], -matrix[2][2]]
   };
+}
+
+function buildNominalCameraPose(item, referenceOrientation, baseRight, storedOrientation = null) {
+  if (storedOrientation) return poseFromStoredOrientation(storedOrientation);
+  if (item.ring === 'zenith' || item.ring === 'nadir') {
+    const forward = item.ring === 'zenith' ? [0, 0, 1] : [0, 0, -1];
+    return { forward, right: baseRight, up: normalize3(cross3(baseRight, forward)) };
+  }
+
+  const elevation = item.ring === 'upper' ? 45 : item.ring === 'lower' ? -45 : 0;
+  const forward = referenceOrientation
+    ? createTargetWorldVector(referenceOrientation, item.bearing, elevation)
+    : (() => {
+        const yaw = item.bearing * Math.PI / 180;
+        const pitch = elevation * Math.PI / 180;
+        return [Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)];
+      })();
+  const right = normalize3(cross3(forward, [0, 0, 1]));
+  const up = normalize3(cross3(right, forward));
+  return { forward, right, up };
 }
 
 function smoothFeatherWeight(normalizedEdgeDistance) {
@@ -1113,11 +1136,17 @@ function sampleBilinear(data, width, height, x, y) {
   return result;
 }
 
-async function createLocalSphericalPreview(records) {
+async function createLocalSphericalPreview(records, session) {
   if (typeof createImageBitmap !== 'function') {
     throw new Error('Chrome nie udostępnia lokalnego dekodowania obrazów.');
   }
   const byIndex = new Map(records.map(frame => [frame.index, frame]));
+  const firstStoredOrientation = records.find(frame => frame.orientation)?.orientation || null;
+  const referenceOrientation = session?.referenceOrientation || firstStoredOrientation || null;
+  const baseForward = referenceOrientation
+    ? createTargetWorldVector(referenceOrientation, 0, 0)
+    : [0, 1, 0];
+  const baseRight = normalize3([baseForward[1], -baseForward[0], 0]);
   const missing = PLAN.filter(item => !byIndex.has(item.index));
   if (missing.length) {
     throw new Error('Brakuje ujęć: ' + missing.map(item => item.index + 1).join(', ') + '.');
@@ -1141,8 +1170,10 @@ async function createLocalSphericalPreview(records) {
     for (let x = 0; x < outputWidth; x += 1) {
       const longitude = -Math.PI + 2 * Math.PI * (x + 0.5) / outputWidth;
       const offset = y * outputWidth + x;
-      rayX[offset] = cosLatitude * Math.sin(longitude);
-      rayY[offset] = cosLatitude * Math.cos(longitude);
+      rayX[offset] = baseRight[0] * cosLatitude * Math.sin(longitude) +
+        baseForward[0] * cosLatitude * Math.cos(longitude);
+      rayY[offset] = baseRight[1] * cosLatitude * Math.sin(longitude) +
+        baseForward[1] * cosLatitude * Math.cos(longitude);
       rayZ[offset] = sinLatitude;
     }
   }
@@ -1173,7 +1204,7 @@ async function createLocalSphericalPreview(records) {
       sourceCanvas.width = 0;
       sourceCanvas.height = 0;
 
-      const pose = buildNominalCameraPose(item);
+      const pose = buildNominalCameraPose(item, referenceOrientation, baseRight, record.orientation || null);
       const focalLength = (width / 2) / Math.tan(horizontalFov / 2);
       const verticalFov = 2 * Math.atan(Math.tan(horizontalFov / 2) * height / width);
       const verticalFocalLength = (height / 2) / Math.tan(verticalFov / 2);
@@ -1259,7 +1290,7 @@ async function buildLocalSphericalPreview() {
     if (records.length !== TOTAL_FRAMES) {
       throw new Error('Podgląd wymaga kompletu 38/38 zdjęć. Aktualnie: ' + records.length + '/38.');
     }
-    const result = await createLocalSphericalPreview(records);
+    const result = await createLocalSphericalPreview(records, currentSession);
     if (stitchPreviewUrl) {
       URL.revokeObjectURL(stitchPreviewUrl);
       previewUrls = previewUrls.filter(url => url !== stitchPreviewUrl);
