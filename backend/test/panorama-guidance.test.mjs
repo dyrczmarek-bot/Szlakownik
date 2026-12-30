@@ -48,6 +48,16 @@ test('a raised horizontal row aligns only after the phone is tilted upward', () 
   assert.ok(result.angularErrorDeg < 1e-6);
 });
 
+test('a lower capture target appears below the camera centre and aligns when the phone tilts down', () => {
+  const target = createTargetWorldVector(upright, 0, -45);
+  const levelView = projectTargetToViewport(target, upright, 400, 600);
+  assert.ok(levelView.y > 300, 'a target below the horizon must appear below the centre');
+  const tiltedDownView = projectTargetToViewport(target, { alpha: 0, beta: 45, gamma: 0 }, 400, 600);
+  assert.ok(Math.abs(tiltedDownView.x - 200) < 1e-8);
+  assert.ok(Math.abs(tiltedDownView.y - 300) < 1e-8);
+  assert.ok(tiltedDownView.angularErrorDeg < 1e-6);
+});
+
 test('target projection rejects invalid viewport sizes and orientations', () => {
   const target = createTargetWorldVector(upright, 18, 0);
   assert.throws(() => projectTargetToViewport(target, zero, 0, 600), /Nieprawidłowy rozmiar/);
