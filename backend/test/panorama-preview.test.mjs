@@ -89,10 +89,10 @@ test('camera capture continues from the completed upward calibration into the lo
   assert.match(source, /item\.ring === 'upper' \? 45 : item\.ring === 'lower' \? -45 : 0/);
 });
 
-test('the first spherical panorama renderer uses all 38 local frames and feather blending', async () => {
+test('the feature-aligned spherical panorama renderer uses all 38 local frames', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /Własny algorytm panoramy 360° — etap 1/);
-  assert.match(source, /Zbuduj roboczy podgląd 360°/);
+  assert.match(source, /Własny algorytm panoramy 360° — etap 2/);
+  assert.match(source, /Zbuduj dopasowany podgląd 360°/);
   assert.match(source, /STITCH_PREVIEW_WIDTH = 1024/);
   assert.match(source, /STITCH_PREVIEW_HEIGHT = 512/);
   assert.match(source, /async function createLocalSphericalPreview\(records, session\)/);
@@ -105,7 +105,7 @@ test('the first spherical panorama renderer uses all 38 local frames and feather
   assert.match(source, /CoveredPercent|coveredPercent/);
   assert.match(source, /stitchButton\.disabled = !complete/);
   assert.match(source, /createObjectURL\(result\.blob\)/);
-  assert.match(source, /nie wykonuje jeszcze automatycznego dopasowania punktów ani korekcji paralaksy/);
+  assert.match(source, /matchBriefFeatures/);\n  assert.match(source, /estimateRelativeRotation/);\n  assert.match(source, /Dopasowywanie wspólnych punktów/);
 });
 
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
