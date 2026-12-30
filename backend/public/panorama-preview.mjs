@@ -231,7 +231,7 @@ captureGuidanceStatus.setAttribute('aria-live', 'polite');
 captureGuidanceStatus.textContent = 'Uruchom aparat i czujniki, a następnie ustaw kierunek początkowy.';
 const captureGuidanceHelp = document.createElement('p');
 captureGuidanceHelp.className = 'note';
-captureGuidanceHelp.textContent = 'Zielony znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
+captureGuidanceHelp.textContent = 'Znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
 captureGuidancePanel.append(captureCalibrationButton, captureGuidanceStatus, captureGuidanceHelp);
 capturePanel.insertBefore(captureGuidancePanel, captureActionsAfterStatus());
 
@@ -693,7 +693,7 @@ function showCaptureStep(index) {
   reviewPanel.hidden = true;
   captureProgress.textContent = 'Ujęcie ' + (index + 1) + ' z ' + TOTAL_FRAMES;
   captureRing.textContent = item.label + (item.bearing === null ? '' : ' • kierunek około ' + item.bearing + '°');
-  captureInstruction.textContent = item.instruction + ' Nakieruj zielony znacznik na biały celownik. Zdjęcie wykona się automatycznie po ustabilizowaniu.';
+  captureInstruction.textContent = item.instruction + ' Nakieruj znacznik na biały celownik. Zdjęcie wykona się automatycznie po ustabilizowaniu.';
   captureButton.textContent = retakeIndex === null ? 'Migawka automatyczna' : 'Powtórz wybrane ujęcie';
   captureButton.disabled = true;
   captureButton.hidden = true;
@@ -950,6 +950,7 @@ async function captureFrame() {
   } catch (error) {
     captureInProgress = false;
     captureButton.disabled = false;
+    resetCaptureAlignment();
     setStatus(captureStatus, error?.message || 'Nie udało się zapisać ujęcia.', 'error');
   }
 }
