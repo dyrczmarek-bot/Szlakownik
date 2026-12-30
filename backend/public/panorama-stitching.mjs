@@ -490,6 +490,47 @@ export function estimateRelativeRotation(matches, options = {}) {
   };
 }
 
+export function estimateRelativeRotationAcrossFov(matches, options = {}) {
+  const preferredFov = Number.isFinite(options.preferredHorizontalFovDeg)
+    ? options.preferredHorizontalFovDeg
+    : Number.isFinite(options.horizontalFovDeg) ? options.horizontalFovDeg : 68;
+  const requested = Array.isArray(options.horizontalFovCandidates)
+    ? options.horizontalFovCandidates
+    : [preferredFov];
+  const candidates = Array.from(new Set([
+    ...requested,
+    preferredFov
+  ].filter(value => Number.isFinite(value) && value > 10 && value < 150)))
+    .sort((left, right) =>
+      Math.abs(left - preferredFov) - Math.abs(right - preferredFov) || left - right
+    );
+  const attempts = candidates.map(horizontalFovDeg => ({
+    horizontalFovDeg,
+    estimate: estimateRelativeRotation(matches, {
+      ...options,
+      horizontalFovDeg
+    })
+  })).filter(item => item.estimate);
+  attempts.sort((left, right) =>
+    right.estimate.inlierCount - left.estimate.inlierCount ||
+    left.estimate.rmseDeg - right.estimate.rmseDeg ||
+    Math.abs(left.horizontalFovDeg - preferredFov) -
+      Math.abs(right.horizontalFovDeg - preferredFov)
+  );
+  const best = attempts[0] || null;
+  return {
+    ...(best?.estimate || {
+      rotation: null,
+      matchCount: Array.isArray(matches) ? matches.length : 0,
+      inlierCount: 0,
+      rmseDeg: null,
+      confidence: 0
+    }),
+    horizontalFovDeg: best?.horizontalFovDeg ?? null,
+    testedFovDegs: candidates
+  };
+}
+
 export function rotationAngularDifferenceDeg(left, right) {
   const relative = multiply3(transpose3(left), right);
   const trace = relative[0][0] + relative[1][1] + relative[2][2];
