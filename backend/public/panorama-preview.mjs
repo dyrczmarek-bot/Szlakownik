@@ -1660,8 +1660,6 @@ async function buildLocalSphericalPreview() {
       '. Słabe dopasowania: ' + lowConfidenceText +
       '. Pozycje czujników są słabymi wskazówkami; oryginały pozostawiono bez zmian.';
 
-      '. Słabe dopasowania: ' + lowConfidenceText +
-      '. Niezgodne pary pozostawiono na geometrii nominalnej.';
   } catch (error) {
     stitchStatus.textContent = error?.message || 'Nie udało się zbudować podglądu sferycznego.';
   } finally {
