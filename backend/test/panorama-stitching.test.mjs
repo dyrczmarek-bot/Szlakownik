@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   detectBriefFeatures,
+  getAspectPreservingDimensions,
   matchBriefFeatures,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
@@ -143,6 +144,13 @@ function syntheticMatches(rotation, count = 28, horizontalFovDeg = 68) {
   }
   return { matches, width, height, horizontalFovDeg };
 }
+
+test('feature working dimensions preserve landscape, portrait and 4:3 camera aspect ratios', () => {
+  assert.deepEqual(getAspectPreservingDimensions(1920, 1080), { width: 320, height: 180 });
+  assert.deepEqual(getAspectPreservingDimensions(1080, 1920), { width: 180, height: 320 });
+  assert.deepEqual(getAspectPreservingDimensions(1600, 1200), { width: 320, height: 240 });
+  assert.throws(() => getAspectPreservingDimensions(0, 1080), /Nieprawidłowe wymiary/);
+});
 
 test('FAST-BRIEF finds repeatable local image features and matches the same image', () => {
   const width = 160;
@@ -330,7 +338,7 @@ test('global FOV calibration uses a weighted median of reliable pair estimates',
   assert.equal(result.usedFallback, false);
 });
 
-test('global FOV calibration rejects a field of view that leaves gaps between the 45-degree camera rows', () => {
+test('global FOV calibration preserves a measured narrow field of view and reports capture gaps', () => {
   const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const result = estimateGlobalHorizontalFov([
     { rotation: identity, horizontalFovDeg: 36, inlierCount: 22, rmseDeg: 0.4, confidence: 0.9 },
@@ -339,12 +347,13 @@ test('global FOV calibration rejects a field of view that leaves gaps between th
     fallbackFovDeg: 68,
     minimumHorizontalFovDeg: 57.6
   });
-  assert.equal(result.horizontalFovDeg, 68,
-    'the projection must not use a FOV narrower than the capture plan can cover');
+  assert.equal(result.horizontalFovDeg, 36,
+    'the projection must keep the measured FOV instead of inventing a wider one');
   assert.equal(result.estimatedFovDeg, 36);
   assert.equal(result.minimumHorizontalFovDeg, 57.6);
   assert.equal(result.sampleCount, 2);
-  assert.equal(result.usedFallback, true);
+  assert.equal(result.usedFallback, false);
+  assert.equal(result.layoutSupported, false);
   assert.equal(result.fallbackReason, 'too-narrow-for-vertical-row-spacing');
 });
 
@@ -355,6 +364,7 @@ test('global FOV calibration falls back when there are no reliable estimates', (
   assert.equal(result.horizontalFovDeg, 68);
   assert.equal(result.sampleCount, 0);
   assert.equal(result.usedFallback, true);
+  assert.equal(result.layoutSupported, false);
 });
 
 test('spherical preview is ready only with a connected graph, a control cycle and at least 98% coverage', () => {
