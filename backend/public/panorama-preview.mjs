@@ -9,6 +9,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotationAcrossFov,
   estimateGlobalHorizontalFov,
+  assessGlobalFovCandidates,
   isSphericalPreviewReady,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
@@ -1966,6 +1967,31 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         : null
     }))
     .sort((left, right) => left.horizontalFovDeg - right.horizontalFovDeg);
+  const fovCandidateSelection = assessGlobalFovCandidates(
+    fovCalibration.candidateDiagnostics,
+    { preferredFovDeg: STITCH_HORIZONTAL_FOV_DEG, minimumRelativeGap: 0.05, minimumAcceptedPairs: 8 }
+  );
+  fovCalibration.candidateSelection = fovCandidateSelection;
+  if (fovCandidateSelection.selectedFovDeg !== null) {
+    // All 62 calibration pairs contribute to one global decision. Do not use
+    // the median of independently selected pairwise winners.
+    fovCalibration.horizontalFovDeg = fovCandidateSelection.selectedFovDeg;
+    fovCalibration.estimatedFovDeg = fovCandidateSelection.selectedFovDeg;
+    fovCalibration.usedFallback = false;
+    fovCalibration.layoutSupported =
+      fovCandidateSelection.selectedFovDeg >= minimumHorizontalFovDeg;
+    fovCalibration.fallbackReason = fovCalibration.layoutSupported
+      ? null
+      : 'too-narrow-for-vertical-row-spacing';
+  } else {
+    // The pairwise score curve is too flat to identify a physical lens FOV.
+    // Use 68° only as a provisional diagnostic prior, never as a calibration.
+    fovCalibration.horizontalFovDeg = STITCH_HORIZONTAL_FOV_DEG;
+    fovCalibration.estimatedFovDeg = null;
+    fovCalibration.usedFallback = true;
+    fovCalibration.layoutSupported = false;
+    fovCalibration.fallbackReason = fovCandidateSelection.reason;
+  }
   const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg;
 
   const addAlignment = async spec => {
@@ -2405,8 +2431,15 @@ async function buildLocalSphericalPreview() {
           : ' · brak dopasowania · ' + item.matchCount + ' par cech')
       )
       .join('; ') || 'brak dodatkowych prób';
+    const selection = alignment.fovCalibration.candidateSelection;
     const fovDecisionText = alignment.fovCalibration.usedFallback
-      ? ' (użyto wartości zapasowej 68° — brak wiarygodnych oszacowań; pole widzenia wymaga potwierdzenia)'
+      ? selection?.reason === 'competing-fov-hypotheses-too-close'
+        ? ' (FOV niejednoznaczny: najlepsze kandydatury ' +
+          selection.bestCandidate.horizontalFovDeg.toFixed(1) + '° i ' +
+          selection.runnerUp.horizontalFovDeg.toFixed(1) + '° różnią się wynikiem tylko o ' +
+          (selection.relativeGap * 100).toFixed(1).replace('.', ',') +
+          '%; 68° zastosowano wyłącznie jako ustawienie robocze, nie pomiar)'
+        : ' (użyto wartości roboczej 68° — za mało wiarygodnych danych do kalibracji FOV)'
       : alignment.fovCalibration.layoutSupported === false
         ? ' (pomiar poniżej minimum ' +
           alignment.fovCalibration.minimumHorizontalFovDeg.toFixed(1).replace('.', ',') +
@@ -2435,8 +2468,18 @@ async function buildLocalSphericalPreview() {
         item.testedPairs + ', inliery ' + item.averageInliers.toFixed(1) +
         ', rozkład ' + (Number.isFinite(item.averageSpatialCoverage)
           ? (item.averageSpatialCoverage * 100).toFixed(0) + '%'
+          : 'brak') +
+        ', RMSE ' + (Number.isFinite(item.averageRmseDeg)
+          ? item.averageRmseDeg.toFixed(2) + '°'
           : 'brak')
-      ).join('; ') + '.' +
+      ).join('; ') + '. Globalna ocena FOV: ' +
+      (selection?.bestCandidate
+        ? 'najlepszy ' + selection.bestCandidate.horizontalFovDeg.toFixed(1) +
+          '°, drugi ' + (selection.runnerUp
+            ? selection.runnerUp.horizontalFovDeg.toFixed(1) + '°'
+            : 'brak') + ', różnica ' +
+          (selection.relativeGap * 100).toFixed(1).replace('.', ',') + '%'
+        : 'brak wystarczających kandydatów') + '.' +
       ' Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
       alignment.featureHeight + ' px (oryginał ' +
       alignment.sourceAspectRatio.toFixed(3).replace('.', ',') +

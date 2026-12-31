@@ -8,6 +8,7 @@ import {
   estimateRelativeRotationAcrossFov,
   compareFovEstimateReliability,
   estimateGlobalHorizontalFov,
+  assessGlobalFovCandidates,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   inspectRotationPoseGraph,
@@ -306,6 +307,46 @@ test('FOV candidate ranking prefers spatial support over a larger but concentrat
     compareFovEstimateReliability(distributed, concentrated, 68) < 0,
     'distributed support should rank before a larger but locally concentrated consensus'
   );
+});
+
+test('global FOV candidate assessment rejects a flat score curve instead of choosing a false precise value', () => {
+  const candidates = [
+    { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.9, averageSupportScore: 15.06,
+      averageSpatialCoverage: 0.46, averageRmseDeg: 0.70 },
+    { horizontalFovDeg: 40, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.8, averageSupportScore: 14.90,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.70 },
+    { horizontalFovDeg: 44, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.6, averageSupportScore: 14.80,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.71 },
+    { horizontalFovDeg: 68, testedPairs: 62, acceptedPairs: 26,
+      averageInliers: 19.4, averageSupportScore: 14.60,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.72 }
+  ];
+  const result = assessGlobalFovCandidates(candidates, {
+    preferredFovDeg: 68,
+    minimumRelativeGap: 0.05
+  });
+  assert.equal(result.ambiguous, true);
+  assert.equal(result.selectedFovDeg, null);
+  assert.equal(result.provisionalFovDeg, 68);
+  assert.equal(result.reason, 'competing-fov-hypotheses-too-close');
+  assert.ok(result.relativeGap < 0.05);
+});
+
+test('global FOV candidate assessment accepts a clearly superior hypothesis', () => {
+  const result = assessGlobalFovCandidates([
+    { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 15,
+      averageInliers: 11, averageSupportScore: 7, averageSpatialCoverage: 0.25,
+      averageRmseDeg: 2.2 },
+    { horizontalFovDeg: 68, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 22, averageSupportScore: 19, averageSpatialCoverage: 0.72,
+      averageRmseDeg: 0.6 }
+  ], { preferredFovDeg: 68, minimumRelativeGap: 0.05 });
+  assert.equal(result.ambiguous, false);
+  assert.equal(result.selectedFovDeg, 68);
+  assert.equal(result.reason, 'distinct-fov-hypothesis');
 });
 
 test('global FOV weighted median downweights spatially concentrated pair estimates', () => {
