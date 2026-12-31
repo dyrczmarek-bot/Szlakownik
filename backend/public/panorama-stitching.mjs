@@ -329,7 +329,7 @@ function assessMultiFovSparseConsensus(alignment, strategy = {}) {
     : [];
   const selectedRotation = alignment?.rotation;
   const usable = candidates
-    .filter(item => item?.accepted && Number.isFinite(item.horizontalFovDeg) &&
+    .filter(item => selectedRotation && item?.accepted && Number.isFinite(item.horizontalFovDeg) &&
       item.rotation && Number(item.inlierCount || 0) >= minimumFovInliers &&
       Number.isFinite(item.rmseDeg) && item.rmseDeg <= maximumFovRmseDeg &&
       Number.isFinite(item.spatialCoverage) && item.spatialCoverage >= minimumCoverage)
