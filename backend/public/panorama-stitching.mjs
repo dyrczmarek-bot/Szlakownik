@@ -305,10 +305,10 @@ export function rankVisualOverlapCandidates(candidates, featureSets, options = {
   const maximumPerCell = Number.isFinite(options.maximumPerCell)
     ? Math.max(2, Math.min(20, Math.floor(options.maximumPerCell)))
     : 10;
-  const ratio = Number.isFinite(options.ratio) ? options.ratio : 1;
+  const ratio = Number.isFinite(options.ratio) ? options.ratio : 0.9;
   const maxDistance = Number.isFinite(options.maxDistance)
     ? Math.max(1, Math.min(256, Math.floor(options.maxDistance)))
-    : 128;
+    : 96;
   const scoreByPair = options.scoreByPair instanceof Map ? options.scoreByPair : null;
 
   const pairKey = (first, second) => first < second
