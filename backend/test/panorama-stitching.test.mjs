@@ -320,7 +320,7 @@ test('manual alignment accepts a modest inlier ratio only with broad spatial sup
   assert.equal(result.accepted, true);
   assert.equal(result.rejectionReason, null);
   assert.ok(result.inlierRatio > 0.14 && result.inlierRatio < 0.15);
-  assert.equal(result.maximumRmseDeg, 3.9);
+  assert.ok(Math.abs(result.maximumRmseDeg - 3.9) < 1e-9);
 });
 
 test('manual alignment still rejects weak or concentrated feature evidence', () => {
