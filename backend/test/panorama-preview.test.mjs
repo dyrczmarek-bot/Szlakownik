@@ -369,7 +369,125 @@ test('38-frame preview enables edge-seeded initialization for every visual-only 
     'initial cycle checks, bridge checks and final optimization must use visual spanning-tree seeds');
 });
 
+test('38-frame preview enables cycle pruning for the observed 40-degree graph contradiction', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /residualThresholdDeg:\s*12,\s*severeResidualDeg:\s*25/);
+  assert.match(source, /graphPruning\.removedEdges\.length/);
+  assert.match(source, /ODRZUCONO GLOBALNIE/);
+});
+
 test('38-frame preview uses visual-only pose solving without complete stored orientations and excludes disconnected frames from blending', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /hasCompleteStoredOrientations/);
+  assert.match(source, /const graphPriorWeight = hasCompleteStoredOrientations \? 0\.035 : 0/);
+  assert.match(source, /optimizeRotationPoseGraph\(candidatePoses, graphEdges/);
+  assert.match(source, /optimizeRotationPoseGraph\(candidatePoses, graphPruning\.edges/);
+  const renderLoop = source.indexOf('for (const item of PLAN)', source.indexOf('async function createLocalSphericalPreview'));
+  const exclusion = source.indexOf('if (!largestConnectedComponent.has(item.index))', renderLoop);
+  const imageDecode = source.indexOf('createImageBitmap(record.blob)', renderLoop);
+  assert.ok(renderLoop >= 0 && exclusion > renderLoop && imageDecode > exclusion,
+    'disconnected frames must be skipped before decoding and blending their images');
+  assert.match(source, /excludedFrameNumbers/);
+  assert.match(source, /alignment\.graphPriorMode/);
+});
+
+test('38-frame preview keeps one shared FOV across every pose-graph edge', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  const calibration = source.indexOf('const calibrationAlignments = []');
+  const sharedFov = source.indexOf('const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg');
+  const graphAlignment = source.indexOf('const addAlignment = async spec');
+  assert.ok(calibration >= 0 && sharedFov > calibration && graphAlignment > sharedFov,
+    'global FOV must be measured before pose-graph alignments are created');
+  assert.match(source, /const preferredHorizontalFovDeg = Number\.isFinite\(matchOptions\.preferredHorizontalFovDeg\)/);
+  assert.match(source, /selectSharedPoseGraphFovCandidates\(sharedHorizontalFovDeg\)/);
+  assert.match(source, /const bridgeHorizontalFovCandidates = selectBridgeHorizontalFovCandidates/);
+  assert.equal((source.match(/horizontalFovCandidates:\s*poseGraphFovCandidates/g) || []).length, 1,
+    'standard pose-graph edges must use exactly one shared FOV');
+  assert.equal((source.match(/horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/g) || []).length, 1,
+    'only cross-component bridge recovery may compare alternate FOV hypotheses');
+  assert.match(source, /assessPoseGraphCandidateConsistency\([\s\S]{0,80}maximumResidualDeg:\s*20/);
+  assert.match(source, /inspectRotationPoseGraph\(\s*Array\.from\(initialPoses\.keys\(\)\),\s*graphEdges/);
+  assert.match(source, /const closesCycle = currentConnectivity\.componentByNode\.get\(spec\.fromIndex\)/);
+  assert.match(source, /if \(closesCycle\) \{[\s\S]*?maximumResidualDeg:\s*20/);
+  assert.match(source, /initialLoopCycleChecks/);
+  assert.match(source, /Kontrole pętli z planu/);
+  assert.match(source, /maximumResidualDeg: 20, crossesComponents/);
+  assert.match(source, /graphConsistencyChecked/);
+  assert.match(source, /bridge-without-independent-cycle/);
+  assert.match(source, /estimateGlobalHorizontalFov\(calibrationAlignments/);
+  assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
+  assert.doesNotMatch(source, /filterCompatibleHorizontalFovCandidates/,
+    'narrow measured FOV hypotheses must not be silently filtered or replaced');
+});
+
+
+test('camera capture checks and applies 1x zoom when the browser exposes a zoom range', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /async function prepareOneXCameraTrack\(track\)/);
+  assert.match(source, /track\.applyConstraints\(\{ advanced: \[\{ zoom: 1 \}\] \}\)/);
+  assert.match(source, /zoomOneXVerified/);
+  assert.match(source, /currentCameraInfo = await prepareOneXCameraTrack\(cameraTrack\)/);
+  assert.match(source, /videoWidth: video\.videoWidth/);
+  assert.match(source, /videoHeight: video\.videoHeight/);
+});
+
+test('review screen can inspect rear-camera zoom without taking or saving a photo', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /Sprawdź aparat bez robienia zdjęć/);
+  assert.match(source, /async function runCameraDiagnostics\(\)/);
+  assert.match(source, /Test zakończony\. Nie wykonano ani nie zapisano żadnego zdjęcia\./);
+});
+
+test('camera capture blocks a track that remains digitally zoomed above 1x', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /currentCameraInfo\.zoom > 1\.02/);
+  assert.match(source, /Zoom aparatu nadal wynosi/);
+  assert.match(source, /do tej serii potrzebny jest aparat ustawiony na 1×/);
+});
+
+test('legacy frames without recorded camera settings cannot be mixed with a new camera capture', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /existingFrames\.some\(item => !item\.cameraInfo\)/);
+  assert.match(source, /nowe zdjęcie mogłoby mieć inne pole widzenia/);
+  assert.match(source, /cameraInfo,\n      byteSize: blob\.size/);
+});
+
+
+test('camera diagnostics reports selected device label and real video element dimensions', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /navigator\.mediaDevices\.enumerateDevices\(\)/);
+  assert.match(source, /selectedDevice\?\.label/);
+  assert.match(source, /diagnosticVideo\.videoWidth/);
+  assert.match(source, /diagnosticVideo\.videoHeight/);
+  assert.match(source, /Wymiary obrazu przekazanego do video/);
+  assert.match(source, /Wybrany aparat:/);
+});
+
+test('camera diagnostic text uses actual line breaks instead of literal backslash-n text', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /\.filter\(Boolean\)\.join\(newline\)/);
+  assert.match(source, /String\.fromCharCode\(10, 10\)/);
+});
+
+
+test('camera comparison lists every video input and opens each by exact deviceId without capturing photos', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /Pokaż wszystkie dostępne kamery/);
+  assert.match(source, /devices\.filter\(device => device\.kind === 'videoinput'\)/);
+  assert.match(source, /deviceId:\s*\{ exact: device\.deviceId \}/);
+  assert.match(source, /async function previewSpecificCamera\(device\)/);
+  assert.match(source, /Podgląd na żywo\. Nie wykonano ani nie zapisano żadnego zdjęcia\./);
+  assert.match(source, /Zatrzymaj podgląd kamery/);
+});
+
+test('camera comparison always stops the previous stream before opening another lens', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /function stopCameraChoicePreview\(\)/);
+  assert.match(source, /for \(const track of cameraChoiceStream\.getTracks\(\)\) track\.stop\(\)/);
+  assert.match(source, /previewSpecificCamera\(device\)\s*\{[\s\S]*?stopCameraChoicePreview\(\)/);
+  assert.match(source, /window\.addEventListener\('pagehide', stopCameraChoicePreview\)/);
+});
+
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /hasCompleteStoredOrientations/);
   assert.match(source, /const graphPriorWeight = hasCompleteStoredOrientations \? 0\.035 : 0/);
