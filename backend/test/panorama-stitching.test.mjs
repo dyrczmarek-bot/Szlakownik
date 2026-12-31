@@ -1490,7 +1490,167 @@ test('pose graph pruning never removes a high-residual bridge that would split a
   assert.equal(result.afterComponentCount, 1);
 });
 
+test('pose graph pruning removes a strong 40-degree inconsistent loop edge without splitting the component', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const nodes = [0, 1, 2, 3];
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: identity, weight: 1 },
+    { fromIndex: 1, toIndex: 2, rotation: identity, weight: 1 },
+    { fromIndex: 2, toIndex: 3, rotation: identity, weight: 1 },
+    { fromIndex: 3, toIndex: 0, rotation: identity, weight: 1 },
+    { fromIndex: 0, toIndex: 2, rotation: rotateAroundY(40), weight: 0.82 }
+  ];
+  const result = pruneInconsistentPoseGraphLoopEdges(nodes, edges, {
+    severeResidualDeg: 25,
+    residualThresholdDeg: 12,
+    maximumWeakEdgeWeight: 0.25
+  }, {
+    edgeResiduals: [{
+      fromIndex: 0, toIndex: 2, residualDeg: 40.26,
+      initialResidualDeg: 40.26, weight: 0.82
+    }]
+  });
+
+  assert.equal(result.removedEdges.length, 1,
+    'a high-confidence edge cannot override a grossly contradictory independent cycle');
+  assert.deepEqual(
+    [result.removedEdges[0].fromIndex, result.removedEdges[0].toIndex],
+    [0, 2]
+  );
+  assert.equal(result.beforeComponentCount, 1);
+  assert.equal(result.afterComponentCount, 1,
+    'the redundant loop edge may be removed only while all frames remain connected');
+  assert.equal(result.beforeCycleRank, 2);
+  assert.equal(result.afterCycleRank, 1);
+  assert.equal(result.edges.length, 4);
+});
+
 test('pose graph pruning leaves moderately inconsistent strong loop edges for review', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const nodes = [0, 1, 2];
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: identity, weight: 1 },
+    { fromIndex: 1, toIndex: 2, rotation: identity, weight: 1 },
+    { fromIndex: 2, toIndex: 0, rotation: identity, weight: 0.8 }
+  ];
+  const result = pruneInconsistentPoseGraphLoopEdges(nodes, edges, {
+    edgeResiduals: [{
+      fromIndex: 2, toIndex: 0, residualDeg: 17.72,
+      initialResidualDeg: 17.69, weight: 0.8
+    }]
+  });
+
+  assert.equal(result.removedEdges.length, 0);
+  assert.equal(result.edges.length, 3);
+  assert.equal(result.afterComponentCount, 1);
+});
+
+
+test('cross-component bridges are not rejected by a residual without an independent loop', () => {
+  const bridge = assessPoseGraphCandidateConsistency(100.94, {
+    maximumResidualDeg: 20,
+    crossesComponents: true
+  });
+  assert.equal(bridge.accepted, true,
+    'a disconnected component has no independent path, so this residual cannot validate a bridge');
+  assert.equal(bridge.checked, false);
+  assert.equal(bridge.residualDeg, null);
+  assert.equal(bridge.rejectionReason, null);
+
+  const falseLoop = assessPoseGraphCandidateConsistency(100.94);
+  assert.equal(falseLoop.accepted, false);
+  assert.equal(falseLoop.checked, true);
+  assert.equal(falseLoop.maximumResidualDeg, 20);
+  assert.equal(falseLoop.rejectionReason, 'zbyt duża reszta po optymalizacji grafu');
+
+  const plausibleLoop = assessPoseGraphCandidateConsistency(17.72);
+  assert.equal(plausibleLoop.accepted, true);
+  assert.equal(plausibleLoop.checked, true);
+  assert.equal(plausibleLoop.rejectionReason, null);
+});
+
+test('pose-graph candidate consistency rejects missing global residuals conservatively', () => {
+  const missing = assessPoseGraphCandidateConsistency(null);
+  assert.equal(missing.accepted, false);
+  assert.equal(missing.residualDeg, null);
+  assert.equal(missing.rejectionReason, 'brak wiarygodnej reszty globalnej');
+});
+
+test('pose-graph candidate consistency supports a stricter caller threshold', () => {
+  const result = assessPoseGraphCandidateConsistency(17.72, { maximumResidualDeg: 15 });
+  assert.equal(result.accepted, false);
+  assert.equal(result.maximumResidualDeg, 15);
+});
+
+
+test('bridge FOV hypotheses retain close competing calibration candidates and the provisional projection FOV', () => {
+  const candidates = selectBridgeHorizontalFovCandidates([
+    { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.9, averageSupportScore: 15.06,
+      averageSpatialCoverage: 0.46, averageRmseDeg: 0.70 },
+    { horizontalFovDeg: 40, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.8, averageSupportScore: 14.90,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.73 },
+    { horizontalFovDeg: 44, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.6, averageSupportScore: 14.80,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.75 },
+    { horizontalFovDeg: 68, testedPairs: 62, acceptedPairs: 26,
+      averageInliers: 19.4, averageSupportScore: 14.60,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.80 }
+  ], 68, {
+    maximumCandidates: 5,
+    minimumAcceptedPairs: 8,
+    minimumScoreRatio: 0.72
+  });
+
+  assert.ok(candidates.includes(36));
+  assert.ok(candidates.includes(40),
+    'near-tied calibration hypotheses must both be tried for bridge matching');
+  assert.ok(candidates.includes(68),
+    'the provisional shared projection FOV must remain available as a matching hypothesis');
+  assert.equal(new Set(candidates).size, candidates.length);
+  assert.ok(candidates.length <= 5);
+});
+
+test('pose-graph FOV candidates keep one shared camera calibration for every edge', () => {
+  assert.deepEqual(selectSharedPoseGraphFovCandidates(68), [68]);
+  assert.deepEqual(selectSharedPoseGraphFovCandidates(41.5), [41.5]);
+  assert.throws(() => selectSharedPoseGraphFovCandidates(10),
+    /Nieprawidłowe wspólne poziome pole widzenia/);
+  assert.throws(() => selectSharedPoseGraphFovCandidates(150),
+    /Nieprawidłowe wspólne poziome pole widzenia/);
+});
+
+test('bridge FOV hypothesis selection falls back to the provisional FOV without enough calibration support', () => {
+  const candidates = selectBridgeHorizontalFovCandidates([
+    { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 3,
+      averageInliers: 20, averageSupportScore: 15, averageSpatialCoverage: 0.5,
+      averageRmseDeg: 0.7 }
+  ], 68, { minimumAcceptedPairs: 8 });
+
+  assert.deepEqual(candidates, [68]);
+});
+
+test('bridge matching can recover a rotation at a supported FOV different from the provisional projection FOV', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 40);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [36, 40, 44, 68],
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+
+  assert.ok(result.rotation,
+    'one of the competing FOV hypotheses should support the camera rotation');
+  assert.equal(result.horizontalFovDeg, 40,
+    'the actual matching FOV hypothesis should win without changing the preview projection FOV');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
   const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const nodes = [0, 1, 2];
   const edges = [
