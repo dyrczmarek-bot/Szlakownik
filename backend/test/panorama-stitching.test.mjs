@@ -362,6 +362,37 @@ test('global FOV candidate assessment rejects a flat score curve instead of choo
   assert.ok(result.relativeGap < 0.05);
 });
 
+test('RANSAC tolerates small manual capture shifts while rejecting unrelated feature matches', () => {
+  const expected = rotateAroundY(-27);
+  const input = syntheticMatches(expected, 32, 68);
+  const shiftedMatches = input.matches.map((match, index) => {
+    const phase = index + 1;
+    return {
+      ...match,
+      a: {
+        x: match.a.x + Math.sin(phase * 1.7) * 5,
+        y: match.a.y + Math.cos(phase * 1.1) * 5
+      },
+      b: {
+        x: match.b.x + Math.cos(phase * 1.3) * 5,
+        y: match.b.y + Math.sin(phase * 0.9) * 5
+      }
+    };
+  });
+  const result = estimateRelativeRotation(shiftedMatches, {
+    width: input.width,
+    height: input.height,
+    horizontalFovDeg: input.horizontalFovDeg,
+    thresholdDeg: 4.5,
+    minimumInliers: 12,
+    iterations: 900
+  });
+  assert.ok(result, 'moderate handheld capture variation should not destroy a valid rotation estimate');
+  assert.ok(result.inlierCount >= 20, 'most genuine correspondences should remain inliers');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 3,
+    'the recovered rotation should remain close to the underlying camera motion');
+});
+
 test('global FOV candidate assessment accepts a clearly superior hypothesis', () => {
   const result = assessGlobalFovCandidates([
     { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 15,
