@@ -22,6 +22,7 @@ import {
   summarizeRemainingBridgeCandidates,
   pruneInconsistentPoseGraphLoopEdges,
   assessPoseGraphCandidateConsistency,
+  selectSharedPoseGraphFovCandidates,
   selectBridgeHorizontalFovCandidates
 } from '../public/panorama-stitching.mjs';
 
@@ -1474,6 +1475,15 @@ test('bridge FOV hypotheses retain close competing calibration candidates and th
     'the provisional shared projection FOV must remain available as a matching hypothesis');
   assert.equal(new Set(candidates).size, candidates.length);
   assert.ok(candidates.length <= 5);
+});
+
+test('pose-graph FOV candidates keep one shared camera calibration for every edge', () => {
+  assert.deepEqual(selectSharedPoseGraphFovCandidates(68), [68]);
+  assert.deepEqual(selectSharedPoseGraphFovCandidates(41.5), [41.5]);
+  assert.throws(() => selectSharedPoseGraphFovCandidates(10),
+    /Nieprawidłowe wspólne poziome pole widzenia/);
+  assert.throws(() => selectSharedPoseGraphFovCandidates(150),
+    /Nieprawidłowe wspólne poziome pole widzenia/);
 });
 
 test('bridge FOV hypothesis selection falls back to the provisional FOV without enough calibration support', () => {
