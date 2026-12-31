@@ -2497,8 +2497,15 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       );
       const consistency = assessPoseGraphCandidateConsistency(
         candidateResidual?.residualDeg,
-        { maximumResidualDeg: 20 }
+        { maximumResidualDeg: 20, crossesComponents }
       );
+      // A bridge has no independent cycle yet; its local feature geometry is
+      // validated above, and global consistency is checked when later edges
+      // close a cycle. Never compare a bridge against nominal disconnected poses.
+      attemptDiagnostic.graphConsistencyChecked = consistency.checked !== false;
+      attemptDiagnostic.graphConsistencyMode = crossesComponents
+        ? 'bridge-without-independent-cycle'
+        : 'independent-loop-residual';
       attemptDiagnostic.graphResidualAfterOptimization = consistency.residualDeg;
       attemptDiagnostic.graphMaximumAllowedResidualDeg = consistency.maximumResidualDeg;
       attemptDiagnostic.graphRejectionReason = consistency.rejectionReason;
@@ -2891,7 +2898,10 @@ async function buildLocalSphericalPreview() {
             item.graphMaximumAllowedResidualDeg.toFixed(1).replace('.', ',') + '°)'
           : item.accepted
             ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
-              item.componentsBefore + '→' + item.componentsAfter
+              item.componentsBefore + '→' + item.componentsAfter +
+              (item.graphConsistencyChecked === false
+                ? ' · most przyjęty na podstawie dopasowania obrazu; cykl niezależny jeszcze niedostępny'
+                : ' · niezależna kontrola cyklu zaliczona')
             : ' · ' + (item.matcherPasses || []).map(pass =>
               pass.label + ' (' + pass.thresholdDeg.toFixed(1).replace('.', ',') + '°): ' +
             pass.matchCount + ' dopasowań, ' +
