@@ -296,6 +296,8 @@ test('38-frame preview reports per-FOV calibration evidence and why bridge attem
   assert.match(source, /additionalAcceptedEdges/);
   assert.match(source, /componentsBefore/);
   assert.match(source, /componentsAfter/);
+  assert.match(source, /bridgeDiagnosticsText/);
+  assert.match(source, /Pierwsze próby mostów/);
 });
 
 test('38-frame preview calibrates one measured FOV before building all pose-graph edges', async () => {
