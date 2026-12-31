@@ -321,6 +321,29 @@ test('global FOV weighted median downweights spatially concentrated pair estimat
   assert.ok(result.averageSpatialCoverage > 0.5);
 });
 
+test('FOV estimator exposes accepted and rejected diagnostics for every tested candidate', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 68);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [36, 52, 68],
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.deepEqual(
+    result.candidateDiagnostics.map(item => item.horizontalFovDeg).sort((a, b) => a - b),
+    [36, 52, 68]
+  );
+  assert.ok(result.candidateDiagnostics.every(item =>
+    typeof item.accepted === 'boolean' &&
+    Number.isFinite(item.inlierCount) &&
+    Number.isFinite(item.supportScore)
+  ));
+});
+
 test('adaptive FOV estimation recovers a camera rotation with a different true field of view', () => {
   const expected = rotateAroundY(-30);
   const input = syntheticMatches(expected, 28, 80);
