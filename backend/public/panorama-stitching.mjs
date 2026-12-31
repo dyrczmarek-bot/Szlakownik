@@ -630,6 +630,80 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
  * A single lens setting is shared by all captured frames, so the final
  * spherical projection must not use a different focal length for each pair.
  */
+/**
+ * Selects a single camera FOV only when the evidence separates it from the
+ * competing hypotheses. Similar inlier counts across adjacent FOV values are
+ * not a calibration: in that case callers must use a clearly labelled
+ * provisional value rather than treating the first/tiniest numerical winner
+ * as a measured focal length.
+ */
+export function assessGlobalFovCandidates(candidateDiagnostics, options = {}) {
+  const preferredFovDeg = Number.isFinite(options.preferredFovDeg)
+    ? options.preferredFovDeg
+    : 68;
+  const minimumRelativeGap = Number.isFinite(options.minimumRelativeGap)
+    ? Math.max(0, Math.min(0.5, options.minimumRelativeGap))
+    : 0.05;
+  const minimumAcceptedPairs = Number.isFinite(options.minimumAcceptedPairs)
+    ? Math.max(2, Math.floor(options.minimumAcceptedPairs))
+    : 8;
+  const ranked = (Array.isArray(candidateDiagnostics) ? candidateDiagnostics : [])
+    .filter(item => item && Number.isFinite(item.horizontalFovDeg) &&
+      Number.isFinite(item.testedPairs) && item.testedPairs > 0 &&
+      Number.isFinite(item.acceptedPairs) && item.acceptedPairs >= minimumAcceptedPairs)
+    .map(item => {
+      const acceptanceRate = item.acceptedPairs / item.testedPairs;
+      const support = Number.isFinite(item.averageSupportScore)
+        ? Math.max(0, item.averageSupportScore)
+        : Math.max(0, Number(item.averageInliers || 0));
+      const rmsePenalty = Number.isFinite(item.averageRmseDeg)
+        ? 1 / (1 + Math.pow(item.averageRmseDeg / 2.5, 2))
+        : 1;
+      const spatialCoverage = Number.isFinite(item.averageSpatialCoverage)
+        ? Math.max(0, Math.min(1, item.averageSpatialCoverage))
+        : 0;
+      const score = acceptanceRate * support * rmsePenalty;
+      return {
+        horizontalFovDeg: item.horizontalFovDeg,
+        testedPairs: item.testedPairs,
+        acceptedPairs: item.acceptedPairs,
+        acceptanceRate,
+        averageInliers: Number(item.averageInliers || 0),
+        averageSupportScore: support,
+        averageSpatialCoverage: spatialCoverage,
+        averageRmseDeg: Number.isFinite(item.averageRmseDeg) ? item.averageRmseDeg : null,
+        score
+      };
+    })
+    .sort((left, right) =>
+      right.score - left.score ||
+      right.acceptedPairs - left.acceptedPairs ||
+      Math.abs(left.horizontalFovDeg - preferredFovDeg) -
+        Math.abs(right.horizontalFovDeg - preferredFovDeg)
+    );
+  const best = ranked[0] || null;
+  const runnerUp = ranked[1] || null;
+  const relativeGap = best && runnerUp && best.score > 1e-9
+    ? (best.score - runnerUp.score) / best.score
+    : best ? 1 : 0;
+  const ambiguous = Boolean(best && runnerUp && relativeGap < minimumRelativeGap);
+  return {
+    preferredFovDeg,
+    minimumRelativeGap,
+    bestCandidate: best,
+    runnerUp,
+    relativeGap,
+    ambiguous,
+    selectedFovDeg: best && !ambiguous ? best.horizontalFovDeg : null,
+    provisionalFovDeg: preferredFovDeg,
+    reason: !best
+      ? 'insufficient-calibration-pairs'
+      : ambiguous
+        ? 'competing-fov-hypotheses-too-close'
+        : 'distinct-fov-hypothesis'
+  };
+}
+
 export function estimateGlobalHorizontalFov(alignments, options = {}) {
   const fallbackFovDeg = Number.isFinite(options.fallbackFovDeg)
     ? options.fallbackFovDeg
