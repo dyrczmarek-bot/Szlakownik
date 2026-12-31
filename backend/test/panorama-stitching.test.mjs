@@ -1129,6 +1129,59 @@ test('pose graph diagnostics retain actual node ids for disconnected components'
   assert.equal(result.diagnostics.componentSizes.length, 3);
 });
 
+test('edge-seeded pose graph initializes a long visual chain independently of nominal bearings', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const truth = new Map([
+    [0, identity],
+    [1, rotateAroundY(30)],
+    [2, rotateAroundY(60)],
+    [3, rotateAroundY(90)],
+    [4, rotateAroundY(120)]
+  ]);
+  const transpose = matrix => [
+    [matrix[0][0], matrix[1][0], matrix[2][0]],
+    [matrix[0][1], matrix[1][1], matrix[2][1]],
+    [matrix[0][2], matrix[1][2], matrix[2][2]]
+  ];
+  const multiply = (left, right) => {
+    const result = Array.from({ length: 3 }, () => [0, 0, 0]);
+    for (let row = 0; row < 3; row += 1) {
+      for (let column = 0; column < 3; column += 1) {
+        for (let inner = 0; inner < 3; inner += 1) {
+          result[row][column] += left[row][inner] * right[inner][column];
+        }
+      }
+    }
+    return result;
+  };
+  const initial = new Map([
+    [0, identity],
+    [1, rotateAroundY(-80)],
+    [2, rotateAroundY(145)],
+    [3, rotateAroundY(-130)],
+    [4, rotateAroundY(75)]
+  ]);
+  const edges = [[0, 1], [1, 2], [2, 3], [3, 4]].map(([fromIndex, toIndex]) => ({
+    fromIndex,
+    toIndex,
+    rotation: multiply(transpose(truth.get(toIndex)), truth.get(fromIndex)),
+    weight: 1
+  }));
+  const result = optimizeRotationPoseGraph(initial, edges, {
+    fixedNodeIds: [0],
+    priorWeight: 0,
+    initializeFromEdges: true,
+    iterations: 48
+  });
+
+  for (const index of [1, 2, 3, 4]) {
+    assert.ok(rotationAngularDifferenceDeg(truth.get(index), result.poses.get(index)) < 0.01,
+      'a visual spanning tree must initialize every frame from the fixed root');
+  }
+  assert.equal(result.diagnostics.initializedFromEdges, true);
+  assert.ok(result.diagnostics.maxResidualAfterDeg < 0.01);
+});
+
 test('visual-only pose graph solves camera rotations without pulling them toward nominal capture poses', () => {
   const truth = new Map([
     [0, rotateAroundY(0)],
