@@ -977,6 +977,118 @@ export function isSphericalPreviewReady(
     coveredPercent >= minimumCoverage);
 }
 
+/**
+ * Summarizes capture metadata without reading, decoding, or changing image blobs.
+ * Frame indices are rendered as one-based numbers for the user-facing report.
+ */
+export function summarizePanoramaFrameMetadata(frameRecords) {
+  const frames = Array.isArray(frameRecords) ? frameRecords : [];
+  const frameNumber = (frame, index) =>
+    Number.isInteger(frame?.index) ? frame.index + 1 : index + 1;
+  const hasValidOrientation = frame => Boolean(
+    frame?.orientation &&
+    ['alpha', 'beta', 'gamma'].every(key => Number.isFinite(frame.orientation[key]))
+  );
+  const cameraFrames = frames.filter(frame =>
+    frame?.cameraInfo && typeof frame.cameraInfo === 'object'
+  );
+  const imageDimensions = Array.from(new Set(frames
+    .filter(frame => Number.isFinite(frame?.width) && frame.width > 0 &&
+      Number.isFinite(frame?.height) && frame.height > 0)
+    .map(frame => frame.width + '×' + frame.height)))
+    .sort();
+
+  return {
+    frameCount: frames.length,
+    orientationFrameCount: frames.filter(hasValidOrientation).length,
+    missingOrientationFrameNumbers: frames
+      .map((frame, index) => hasValidOrientation(frame) ? null : frameNumber(frame, index))
+      .filter(Number.isInteger),
+    cameraInfoFrameCount: cameraFrames.length,
+    missingCameraInfoFrameNumbers: frames
+      .map((frame, index) =>
+        frame?.cameraInfo && typeof frame.cameraInfo === 'object'
+          ? null
+          : frameNumber(frame, index)
+      )
+      .filter(Number.isInteger),
+    verifiedOneXCount: cameraFrames.filter(frame =>
+      frame.cameraInfo.zoomOneXVerified === true
+    ).length,
+    rearCameraFrameCount: cameraFrames.filter(frame =>
+      frame.cameraInfo.facingMode === 'environment'
+    ).length,
+    imageDimensions
+  };
+}
+
+/**
+ * Returns the largest post-optimization edge residuals for diagnostics.
+ * The helper only copies summary fields and never changes graph edges.
+ */
+export function summarizePoseGraphEdgeResiduals(edgeResiduals, limit = 8) {
+  const maximum = Number.isFinite(limit)
+    ? Math.max(1, Math.min(50, Math.floor(limit)))
+    : 8;
+  const rows = (Array.isArray(edgeResiduals) ? edgeResiduals : [])
+    .filter(item => item && Number.isFinite(item.residualDeg))
+    .slice()
+    .sort((left, right) => right.residualDeg - left.residualDeg);
+
+  return {
+    edgeCount: rows.length,
+    worstEdges: rows.slice(0, maximum).map(item => ({
+      fromFrame: Number.isFinite(item.fromIndex) ? item.fromIndex + 1 : item.fromIndex,
+      toFrame: Number.isFinite(item.toIndex) ? item.toIndex + 1 : item.toIndex,
+      kind: item.kind || null,
+      residualDeg: item.residualDeg,
+      initialResidualDeg: Number.isFinite(item.initialResidualDeg)
+        ? item.initialResidualDeg
+        : null,
+      weight: Number.isFinite(item.weight) ? item.weight : null
+    }))
+  };
+}
+
+/**
+ * Counts and ranks still-untried cross-component image pairs.
+ * This makes an exhausted bridge-search budget distinguishable from a truly
+ * exhausted candidate pool.
+ */
+export function summarizeRemainingBridgeCandidates(candidates, options = {}) {
+  const minimumVisualMatchCount = Number.isFinite(options.minimumVisualMatchCount)
+    ? Math.max(1, Math.floor(options.minimumVisualMatchCount))
+    : 4;
+  const limit = Number.isFinite(options.limit)
+    ? Math.max(1, Math.min(50, Math.floor(options.limit)))
+    : 12;
+  const eligible = (Array.isArray(candidates) ? candidates : [])
+    .filter(item => item && item.crossesComponents === true &&
+      Number.isFinite(item.visualMatchCount) &&
+      item.visualMatchCount >= minimumVisualMatchCount)
+    .slice()
+    .sort((left, right) =>
+      (Number(right.visualScore) || 0) - (Number(left.visualScore) || 0) ||
+      right.visualMatchCount - left.visualMatchCount ||
+      (Number(left.angleDeg) || 0) - (Number(right.angleDeg) || 0)
+    );
+
+  return {
+    candidateCount: eligible.length,
+    candidates: eligible.slice(0, limit).map(item => ({
+      fromIndex: item.fromIndex,
+      toIndex: item.toIndex,
+      angleDeg: Number.isFinite(item.angleDeg) ? item.angleDeg : null,
+      visualMatchCount: item.visualMatchCount,
+      visualSpatialCoverage: Number.isFinite(item.visualSpatialCoverage)
+        ? item.visualSpatialCoverage
+        : null,
+      visualScore: Number.isFinite(item.visualScore) ? item.visualScore : null,
+      componentPairKey: item.componentPairKey || null
+    }))
+  };
+}
+
 export function rotationAngularDifferenceDeg(left, right) {
   const relative = multiply3(transpose3(left), right);
   const trace = relative[0][0] + relative[1][1] + relative[2][2];
