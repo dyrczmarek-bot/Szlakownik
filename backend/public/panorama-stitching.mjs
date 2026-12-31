@@ -484,15 +484,21 @@ export function assessFeatureAlignmentQuality(alignment, strategy = {}) {
   const maximumRmseMultiplier = Number.isFinite(strategy.maximumRmseMultiplier)
     ? Math.max(0.1, strategy.maximumRmseMultiplier)
     : 0.65;
-  const inlierCount = Number(alignment?.inlierCount || 0);
-  const matchCount = Number(alignment?.matchCount || 0);
-  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
-  const spatialCellsA = Number(alignment?.spatialCellsA || 0);
-  const spatialCellsB = Number(alignment?.spatialCellsB || 0);
-  const spatialCoverage = Number(alignment?.spatialCoverage || 0);
-  const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : NaN;
-  const maximumRmseDeg = thresholdDeg * maximumRmseMultiplier;
   const multiFovSparseConsensus = assessMultiFovSparseConsensus(alignment, strategy);
+  // When several independent FOV estimates agree, use the consensus medoid
+  // for the pose-graph edge rather than a potentially stronger-scoring outlier.
+  const effectiveAlignment = multiFovSparseConsensus.accepted &&
+    multiFovSparseConsensus.consensusEstimate
+    ? { ...alignment, ...multiFovSparseConsensus.consensusEstimate }
+    : alignment;
+  const inlierCount = Number(effectiveAlignment?.inlierCount || 0);
+  const matchCount = Number(effectiveAlignment?.matchCount || 0);
+  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
+  const spatialCellsA = Number(effectiveAlignment?.spatialCellsA || 0);
+  const spatialCellsB = Number(effectiveAlignment?.spatialCellsB || 0);
+  const spatialCoverage = Number(effectiveAlignment?.spatialCoverage || 0);
+  const rmseDeg = Number.isFinite(effectiveAlignment?.rmseDeg) ? effectiveAlignment.rmseDeg : NaN;
+  const maximumRmseDeg = thresholdDeg * maximumRmseMultiplier;
   let rejectionReason = null;
 
   if (!alignment?.rotation) rejectionReason = 'brak wiarygodnego obrotu';
