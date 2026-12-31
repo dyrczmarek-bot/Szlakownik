@@ -1129,6 +1129,41 @@ test('pose graph diagnostics retain actual node ids for disconnected components'
   assert.equal(result.diagnostics.componentSizes.length, 3);
 });
 
+test('visual-only pose graph solves camera rotations without pulling them toward nominal capture poses', () => {
+  const truth = new Map([
+    [0, rotateAroundY(0)],
+    [1, rotateAroundY(30)],
+    [2, rotateAroundY(60)],
+    [3, rotateAroundY(90)]
+  ]);
+  const initial = new Map([
+    [0, rotateAroundY(0)],
+    [1, rotateAroundY(-60)],
+    [2, rotateAroundY(130)],
+    [3, rotateAroundY(-120)]
+  ]);
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: rotateAroundY(-30), weight: 1 },
+    { fromIndex: 1, toIndex: 2, rotation: rotateAroundY(-30), weight: 1 },
+    { fromIndex: 2, toIndex: 3, rotation: rotateAroundY(-30), weight: 1 }
+  ];
+  const result = optimizeRotationPoseGraph(initial, edges, {
+    fixedNodeIds: [0],
+    priorWeight: 0,
+    iterations: 120,
+    damping: 0.8,
+    maxUpdateDeg: 8,
+    convergenceDeg: 0.001
+  });
+
+  for (const index of [1, 2, 3]) {
+    assert.ok(rotationAngularDifferenceDeg(truth.get(index), result.poses.get(index)) < 0.1,
+      'visual constraints should determine the camera pose when sensor priors are absent');
+  }
+  assert.equal(result.diagnostics.connectedComponents, 1);
+  assert.ok(result.diagnostics.averageResidualAfterDeg < 0.01);
+});
+
 test('global pose graph reconciles camera rows using shared visual constraints', () => {
   const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const truth = new Map([
