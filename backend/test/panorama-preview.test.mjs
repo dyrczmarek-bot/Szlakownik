@@ -372,8 +372,12 @@ test('38-frame preview keeps one shared FOV across every pose-graph edge', async
     'global FOV must be measured before pose-graph alignments are created');
   assert.match(source, /const preferredHorizontalFovDeg = Number\.isFinite\(matchOptions\.preferredHorizontalFovDeg\)/);
   assert.match(source, /selectSharedPoseGraphFovCandidates\(sharedHorizontalFovDeg\)/);
-  assert.ok((source.match(/horizontalFovCandidates:\s*poseGraphFovCandidates/g) || []).length >= 2,
-    'both initial and cross-component alignments must use the exact same shared FOV');
+  assert.match(source, /const bridgeHorizontalFovCandidates = selectBridgeHorizontalFovCandidates/);
+  assert.equal((source.match(/horizontalFovCandidates:\s*poseGraphFovCandidates/g) || []).length, 1,
+    'standard pose-graph edges must use exactly one shared FOV');
+  assert.equal((source.match(/horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/g) || []).length, 1,
+    'only cross-component bridge recovery may compare alternate FOV hypotheses');
+  assert.match(source, /assessPoseGraphCandidateConsistency\([\s\S]{0,80}maximumResidualDeg:\s*20/);
   assert.match(source, /estimateGlobalHorizontalFov\(calibrationAlignments/);
   assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
   assert.doesNotMatch(source, /filterCompatibleHorizontalFovCandidates/,
