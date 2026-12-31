@@ -264,6 +264,24 @@ test('RANSAC estimates camera rotation despite several false feature matches', (
     'estimated rotation should be close to the known camera rotation');
 });
 
+test('rotation estimator reports how widely inliers are spread across both frames', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 68);
+  const result = estimateRelativeRotation(input.matches, {
+    width: input.width,
+    height: input.height,
+    horizontalFovDeg: input.horizontalFovDeg,
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+  assert.ok(result.rotation);
+  assert.ok(result.spatialCellsA >= 3);
+  assert.ok(result.spatialCellsB >= 3);
+  assert.ok(result.spatialCoverage > 0.2 && result.spatialCoverage <= 1);
+  assert.ok(result.supportScore > 0);
+});
+
 test('adaptive FOV estimation recovers a camera rotation with a different true field of view', () => {
   const expected = rotateAroundY(-30);
   const input = syntheticMatches(expected, 28, 80);
