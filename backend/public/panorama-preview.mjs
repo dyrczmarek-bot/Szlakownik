@@ -2034,6 +2034,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         minimumInlierRatio: 0.12,
         minimumSpatialCellsPerFrame: 4,
         minimumSpatialCoverage: 0.25,
+        maximumRmseMultiplier: 0.85,
         iterations: 700
       }
     ];
@@ -2248,6 +2249,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         minimumInlierRatio: 0.12,
         minimumSpatialCellsPerFrame: 4,
         minimumSpatialCoverage: 0.25,
+        maximumRmseMultiplier: 0.85,
         iterations: 950
       }
     ];
@@ -2292,6 +2294,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         spatialCellsB: attempt.spatialCellsB,
         spatialCoverage: attempt.spatialCoverage,
         rmseDeg: attempt.rmseDeg,
+        maximumRmseDeg: quality.maximumRmseDeg,
         rotationFound: hasRotation,
         accepted: spatiallySupported,
         rejectionReason: quality.rejectionReason
@@ -2668,6 +2671,11 @@ async function buildLocalSphericalPreview() {
             pass.spatialCellsB + ', rozkład ' +
             (Number.isFinite(pass.spatialCoverage)
               ? (pass.spatialCoverage * 100).toFixed(0) + '%'
+              : 'brak') +
+            ', RMSE ' + (Number.isFinite(pass.rmseDeg)
+              ? pass.rmseDeg.toFixed(2).replace('.', ',') + '°'
+              : 'brak') + '/' + (Number.isFinite(pass.maximumRmseDeg)
+              ? pass.maximumRmseDeg.toFixed(2).replace('.', ',') + '°'
               : 'brak') +
             (pass.accepted
               ? ' · PRZYJĘTO'

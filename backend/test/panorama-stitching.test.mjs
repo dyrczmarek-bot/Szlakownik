@@ -308,19 +308,20 @@ test('manual alignment accepts a modest inlier ratio only with broad spatial sup
     spatialCellsA: 5,
     spatialCellsB: 5,
     spatialCoverage: 0.42,
-    rmseDeg: 3.2
+    rmseDeg: 4.6
   }, {
     thresholdDeg: 6,
     minimumInliers: 10,
     minimumInlierRatio: 0.12,
     minimumSpatialCellsPerFrame: 4,
-    minimumSpatialCoverage: 0.25
+    minimumSpatialCoverage: 0.25,
+    maximumRmseMultiplier: 0.85
   });
 
   assert.equal(result.accepted, true);
   assert.equal(result.rejectionReason, null);
   assert.ok(result.inlierRatio > 0.14 && result.inlierRatio < 0.15);
-  assert.ok(Math.abs(result.maximumRmseDeg - 3.9) < 1e-9);
+  assert.ok(Math.abs(result.maximumRmseDeg - 5.1) < 1e-9);
 });
 
 test('manual alignment still rejects weak or concentrated feature evidence', () => {
@@ -344,6 +345,17 @@ test('manual alignment still rejects weak or concentrated feature evidence', () 
   });
   assert.equal(lowSupport.accepted, false);
   assert.equal(lowSupport.rejectionReason, 'za mało inlierów');
+
+  const excessiveError = assessFeatureAlignmentQuality({
+    rotation, matchCount: 70, inlierCount: 10,
+    spatialCellsA: 5, spatialCellsB: 5, spatialCoverage: 0.42, rmseDeg: 5.2
+  }, {
+    thresholdDeg: 6, minimumInliers: 10, minimumInlierRatio: 0.12,
+    minimumSpatialCellsPerFrame: 4, minimumSpatialCoverage: 0.25,
+    maximumRmseMultiplier: 0.85
+  });
+  assert.equal(excessiveError.accepted, false);
+  assert.equal(excessiveError.rejectionReason, 'zbyt duży błąd geometryczny po dopasowaniu');
 });
 
 test('standard alignment keeps its stricter inlier-ratio requirement', () => {

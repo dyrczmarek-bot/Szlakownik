@@ -307,6 +307,10 @@ test('38-frame bridge search retries failed pairs with high-recall mutual matchi
   assert.match(source, /assessFeatureAlignmentQuality\(attempt, strategy\)/);
   assert.match(source, /thresholdDeg: 4\.5/);
   assert.match(source, /thresholdDeg: 6/);
+  assert.match(source, /key: 'handheld-6\.0',[\s\S]{0,400}maximumRmseMultiplier: 0\.85/);
+  assert.match(source, /key: 'handheld-1\.00-136',[\s\S]{0,400}maximumRmseMultiplier: 0\.85/);
+  assert.match(source, /maximumRmseDeg: quality\.maximumRmseDeg/);
+  assert.match(source, /pass\.maximumRmseDeg/);
   assert.match(source, /minimumInliers: strategy\.minimumInliers/);
   assert.match(source, /minimumInlierRatio/);
   assert.match(source, /rankVisualOverlapCandidates/);
