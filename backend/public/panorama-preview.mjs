@@ -2294,12 +2294,12 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         maximumRmseMultiplier: 0.60,
         allowMultiFovSparseConsensus: true,
         sparseConsensusMinimumInliers: 6,
-        sparseConsensusMinimumFovCount: 3,
+        sparseConsensusMinimumFovCount: 2,
         sparseConsensusMinimumFovInliers: 5,
         sparseConsensusMaximumRotationSpreadDeg: 2.5,
         sparseConsensusMinimumSpatialCellsPerFrame: 4,
         sparseConsensusMinimumSpatialCoverage: 0.35,
-        sparseConsensusMaximumFovRmseDeg: 1.55,
+        sparseConsensusMaximumFovRmseDeg: 1.80,
         sparseConsensusMinimumInlierRatio: 0.10,
         iterations: 1200
       }

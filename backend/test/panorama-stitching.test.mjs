@@ -524,7 +524,7 @@ test('sparse bridge selects a multi-FOV rotation cluster instead of a single-FOV
   assert.ok(Math.abs(result.inlierRatio - 0.12) < 1e-9);
 });
 
-test('sparse bridge still rejects low-ratio matches without enough independent FOV support', () => {
+test('sparse bridge still rejects low-ratio matches with only one FOV support', () => {
   const rotation = rotateAroundY(23);
   const result = assessFeatureAlignmentQuality({
     rotation,
@@ -534,10 +534,10 @@ test('sparse bridge still rejects low-ratio matches without enough independent F
     spatialCellsB: 5,
     spatialCoverage: 0.42,
     rmseDeg: 1.47,
-    fovCandidateDiagnostics: [36, 40].map(horizontalFovDeg => ({
-      horizontalFovDeg, accepted: true, rotation,
+    fovCandidateDiagnostics: [{
+      horizontalFovDeg: 36, accepted: true, rotation,
       inlierCount: 6, rmseDeg: 1.47, spatialCellsA: 5, spatialCellsB: 5, spatialCoverage: 0.42
-    }))
+    }]
   }, {
     thresholdDeg: 3,
     minimumInliers: 5,
@@ -547,18 +547,79 @@ test('sparse bridge still rejects low-ratio matches without enough independent F
     maximumRmseMultiplier: 0.60,
     allowMultiFovSparseConsensus: true,
     sparseConsensusMinimumInliers: 6,
-    sparseConsensusMinimumFovCount: 3,
+    sparseConsensusMinimumFovCount: 2,
     sparseConsensusMinimumFovInliers: 5,
     sparseConsensusMaximumRotationSpreadDeg: 2.5,
     sparseConsensusMinimumSpatialCellsPerFrame: 4,
     sparseConsensusMinimumSpatialCoverage: 0.35,
-    sparseConsensusMaximumFovRmseDeg: 1.55,
+    sparseConsensusMaximumFovRmseDeg: 1.80,
     sparseConsensusMinimumInlierRatio: 0.10
   });
 
   assert.equal(result.accepted, false);
   assert.equal(result.rejectionReason, 'zbyt niski udział poprawnych dopasowań');
+  assert.equal(result.multiFovSparseConsensus.supportingFovCount, 1);
+});
+
+test('sparse bridge accepts two close FOV hypotheses with broad spatial support', () => {
+  const result = assessFeatureAlignmentQuality({
+    rotation: rotateAroundY(23),
+    matchCount: 50,
+    inlierCount: 6,
+    spatialCellsA: 5,
+    spatialCellsB: 5,
+    spatialCoverage: 0.42,
+    rmseDeg: 1.47,
+    fovCandidateDiagnostics: [
+      {
+        horizontalFovDeg: 48, accepted: true, rotation: rotateAroundY(67),
+        inlierCount: 6, rmseDeg: 1.53, spatialCellsA: 4, spatialCellsB: 4,
+        spatialCoverage: 0.33
+      },
+      {
+        horizontalFovDeg: 44, accepted: true, rotation: rotateAroundY(67),
+        inlierCount: 6, rmseDeg: 1.42, spatialCellsA: 4, spatialCellsB: 4,
+        spatialCoverage: 0.33
+      },
+      {
+        horizontalFovDeg: 40, accepted: true, rotation: rotateAroundY(24.3),
+        inlierCount: 6, rmseDeg: 1.66, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42
+      },
+      {
+        horizontalFovDeg: 36, accepted: true, rotation: rotateAroundY(23),
+        inlierCount: 6, rmseDeg: 1.47, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42
+      }
+    ]
+  }, {
+    thresholdDeg: 3,
+    minimumInliers: 5,
+    minimumInlierRatio: 0.25,
+    minimumSpatialCellsPerFrame: 2,
+    minimumSpatialCoverage: 0.17,
+    maximumRmseMultiplier: 0.60,
+    allowMultiFovSparseConsensus: true,
+    sparseConsensusMinimumInliers: 6,
+    sparseConsensusMinimumFovCount: 2,
+    sparseConsensusMinimumFovInliers: 5,
+    sparseConsensusMaximumRotationSpreadDeg: 2.5,
+    sparseConsensusMinimumSpatialCellsPerFrame: 4,
+    sparseConsensusMinimumSpatialCoverage: 0.35,
+    sparseConsensusMaximumFovRmseDeg: 1.80,
+    sparseConsensusMinimumInlierRatio: 0.10
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.rejectionReason, null);
   assert.equal(result.multiFovSparseConsensus.supportingFovCount, 2);
+  assert.deepEqual(result.multiFovSparseConsensus.supportingFovs, [36, 40]);
+  assert.ok(Math.abs(result.multiFovSparseConsensus.rotationSpreadDeg - 1.3) < 0.1);
+  assert.ok(Math.abs(result.inlierRatio - 0.12) < 1e-9);
+  assert.equal(result.multiFovSparseConsensus.candidateDiagnostics
+    .find(item => item.horizontalFovDeg === 44).eligible, false);
+  assert.equal(result.multiFovSparseConsensus.candidateDiagnostics
+    .find(item => item.horizontalFovDeg === 48).eligible, false);
 });
 
 test('sparse bridge rejects FOV hypotheses that disagree on the estimated rotation', () => {
