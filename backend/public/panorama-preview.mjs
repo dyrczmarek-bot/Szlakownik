@@ -22,7 +22,8 @@ import {
   summarizeRemainingBridgeCandidates,
   pruneInconsistentPoseGraphLoopEdges,
   assessPoseGraphCandidateConsistency,
-  selectSharedPoseGraphFovCandidates
+  selectSharedPoseGraphFovCandidates,
+  selectBridgeHorizontalFovCandidates
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -2023,7 +2024,13 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   // Calibration can compare many FOV values, but every accepted graph edge
   // must use the same shared camera intrinsics. Never mix pairwise FOV winners.
   const poseGraphFovCandidates = selectSharedPoseGraphFovCandidates(sharedHorizontalFovDeg);
-  const bridgeHorizontalFovCandidates = poseGraphFovCandidates;
+  // Only disconnected-component recovery may compare alternate FOV hypotheses.
+  // Any recovered edge still has to pass the independent global graph residual gate.
+  const bridgeHorizontalFovCandidates = selectBridgeHorizontalFovCandidates(
+    fovCalibration.candidateDiagnostics,
+    sharedHorizontalFovDeg,
+    { maximumCandidates: 5, minimumAcceptedPairs: 8, minimumScoreRatio: 0.72 }
+  );
 
   const addAlignment = async spec => {
     stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
@@ -2321,7 +2328,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
             minimumInliers: strategy.minimumInliers,
             iterations: strategy.iterations,
             preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-            horizontalFovCandidates: poseGraphFovCandidates
+            horizontalFovCandidates: bridgeHorizontalFovCandidates
           }
         ),
         candidate.fromIndex,
