@@ -588,13 +588,14 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
     .sort((left, right) =>
       Math.abs(left - preferredFov) - Math.abs(right - preferredFov) || left - right
     );
-  const attempts = candidates.map(horizontalFovDeg => ({
+  const candidateResults = candidates.map(horizontalFovDeg => ({
     horizontalFovDeg,
     estimate: estimateRelativeRotation(matches, {
       ...options,
       horizontalFovDeg
     })
-  })).filter(item => item.estimate);
+  }));
+  const attempts = candidateResults.filter(item => item.estimate);
   // Rank focal-length hypotheses by spatially supported consensus first.
   // Raw inlier count alone can prefer an overly narrow FOV when parallax creates
   // a locally dense cluster of matches.
@@ -611,7 +612,15 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
       confidence: 0
     }),
     horizontalFovDeg: best?.horizontalFovDeg ?? null,
-    testedFovDegs: candidates
+    testedFovDegs: candidates,
+    candidateDiagnostics: candidateResults.map(item => ({
+      horizontalFovDeg: item.horizontalFovDeg,
+      accepted: Boolean(item.estimate),
+      inlierCount: item.estimate?.inlierCount || 0,
+      rmseDeg: item.estimate?.rmseDeg ?? null,
+      spatialCoverage: item.estimate?.spatialCoverage ?? null,
+      supportScore: item.estimate?.supportScore ?? 0
+    }))
   };
 }
 
