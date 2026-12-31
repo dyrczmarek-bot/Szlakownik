@@ -2493,8 +2493,16 @@ async function buildLocalSphericalPreview() {
           ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
             item.componentsBefore + '→' + item.componentsAfter
           : ' · ' + (item.matcherPasses || []).map(pass =>
-            pass.label + ': ' + pass.matchCount + ' dopasowań' +
-            (pass.accepted ? ' / przyjęto' : ' / odrzucono')
+            pass.label + ': ' + pass.matchCount + ' dopasowań, ' +
+            pass.inlierCount + ' inlierów, pola ' + pass.spatialCellsA + '/' +
+            pass.spatialCellsB + ', rozkład ' +
+            (Number.isFinite(pass.spatialCoverage)
+              ? (pass.spatialCoverage * 100).toFixed(0) + '%'
+              : 'brak') +
+            (pass.accepted
+              ? ' · PRZYJĘTO'
+              : ' · ODRZUCONO (' +
+                (pass.rejectionReason || 'brak wiarygodnej geometrii') + ')')
           ).join(', '))
       )
       .join('; ') || 'brak dodatkowych prób';
