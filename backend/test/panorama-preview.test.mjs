@@ -307,6 +307,11 @@ test('38-frame bridge search retries failed pairs with high-recall mutual matchi
   assert.match(source, /thresholdDeg: 6/);
   assert.match(source, /minimumInliers: strategy\.minimumInliers/);
   assert.match(source, /minimumInlierRatio/);
+  assert.match(source, /rankVisualOverlapCandidates/);
+  assert.match(source, /maxCenterAngleDeg: 180/);
+  assert.match(source, /visualMatchCount >= 4/);
+  assert.match(source, /visualBridgeCandidateCount/);
+  assert.match(source, /visualBridgeMaximumMatches/);
 });
 
 test('38-frame preview uses a labelled provisional FOV when global candidate evidence is ambiguous', async () => {
