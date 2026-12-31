@@ -2189,8 +2189,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       width: STITCH_FEATURE_WIDTH,
       height: STITCH_FEATURE_HEIGHT,
       maximumPerCell: 10,
-      ratio: 1,
-      maxDistance: 128
+      ratio: 0.9,
+      maxDistance: 96
     }).map(item => [
       item.fromIndex < item.toIndex
         ? item.fromIndex + ':' + item.toIndex
@@ -2793,7 +2793,9 @@ async function buildLocalSphericalPreview() {
       alignment.additionalCrossComponentAttempts + ', dodatkowe dopasowania odrzucone ' +
       alignment.additionalFailedAlignments + ', zaakceptowane dodatkowe krawędzie ' +
       alignment.additionalAcceptedEdges + ', przebiegi matcherów ' +
-      alignment.additionalMatcherPasses + ', połączenia odzyskane tolerancją ręczną ' +
+      alignment.additionalMatcherPasses + ', pary z sygnałem wizualnym ≥4: ' +
+      alignment.visualBridgeCandidateCount + ', maks. wspólne cechy w parze: ' +
+      alignment.visualBridgeMaximumMatches + ', połączenia odzyskane tolerancją ręczną ' +
       alignment.manualRecoveryPairs + ', odrzucone przez kontrolę jakości ' +
       alignment.qualityRejectedPairs + ', maks. kandydatów między grupami ' +
       alignment.additionalCandidatePoolMax + ', połączenia kontrolne ' +
