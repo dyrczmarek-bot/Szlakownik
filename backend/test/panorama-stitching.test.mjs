@@ -437,6 +437,8 @@ test('sparse bridge accepts a low inlier ratio only with stable multi-FOV rotati
       rotation,
       inlierCount: 6,
       rmseDeg: 1.47,
+      spatialCellsA: 5,
+      spatialCellsB: 5,
       spatialCoverage: 0.42
     }))
   };
@@ -466,6 +468,62 @@ test('sparse bridge accepts a low inlier ratio only with stable multi-FOV rotati
   assert.ok(result.multiFovSparseConsensus.rotationSpreadDeg < 0.01);
 });
 
+test('sparse bridge selects a multi-FOV rotation cluster instead of a single-FOV outlier', () => {
+  const result = assessFeatureAlignmentQuality({
+    // The highest scoring individual FOV is deliberately an outlier.
+    rotation: rotateAroundY(20),
+    matchCount: 50,
+    inlierCount: 6,
+    spatialCellsA: 5,
+    spatialCellsB: 5,
+    spatialCoverage: 0.42,
+    rmseDeg: 1.47,
+    fovCandidateDiagnostics: [
+      { horizontalFovDeg: 68, accepted: true, rotation: rotateAroundY(20),
+        inlierCount: 6, rmseDeg: 1.40, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42, supportScore: 100 },
+      { horizontalFovDeg: 48, accepted: true, rotation: rotateAroundY(23),
+        inlierCount: 6, rmseDeg: 1.47, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42, supportScore: 7 },
+      { horizontalFovDeg: 44, accepted: true, rotation: rotateAroundY(23.5),
+        inlierCount: 6, rmseDeg: 1.45, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42, supportScore: 7 },
+      { horizontalFovDeg: 40, accepted: true, rotation: rotateAroundY(24),
+        inlierCount: 6, rmseDeg: 1.50, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42, supportScore: 7 },
+      { horizontalFovDeg: 36, accepted: true, rotation: rotateAroundY(42),
+        inlierCount: 6, rmseDeg: 1.40, spatialCellsA: 5, spatialCellsB: 5,
+        spatialCoverage: 0.42, supportScore: 90 }
+    ]
+  }, {
+    thresholdDeg: 3,
+    minimumInliers: 5,
+    minimumInlierRatio: 0.25,
+    minimumSpatialCellsPerFrame: 2,
+    minimumSpatialCoverage: 0.17,
+    maximumRmseMultiplier: 0.60,
+    allowMultiFovSparseConsensus: true,
+    sparseConsensusMinimumInliers: 6,
+    sparseConsensusMinimumFovCount: 3,
+    sparseConsensusMinimumFovInliers: 5,
+    sparseConsensusMaximumRotationSpreadDeg: 2.5,
+    sparseConsensusMinimumSpatialCellsPerFrame: 4,
+    sparseConsensusMinimumSpatialCoverage: 0.35,
+    sparseConsensusMaximumFovRmseDeg: 1.55,
+    sparseConsensusMinimumInlierRatio: 0.10
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.multiFovSparseConsensus.supportingFovCount, 3);
+  assert.deepEqual(result.multiFovSparseConsensus.supportingFovs, [40, 44, 48]);
+  assert.equal(result.multiFovSparseConsensus.consensusFovDeg, 44);
+  assert.ok(rotationAngularDifferenceDeg(
+    result.multiFovSparseConsensus.consensusRotation,
+    rotateAroundY(23.5)
+  ) < 0.6);
+  assert.ok(Math.abs(result.inlierRatio - 0.12) < 1e-9);
+});
+
 test('sparse bridge still rejects low-ratio matches without enough independent FOV support', () => {
   const rotation = rotateAroundY(23);
   const result = assessFeatureAlignmentQuality({
@@ -478,7 +536,7 @@ test('sparse bridge still rejects low-ratio matches without enough independent F
     rmseDeg: 1.47,
     fovCandidateDiagnostics: [36, 40].map(horizontalFovDeg => ({
       horizontalFovDeg, accepted: true, rotation,
-      inlierCount: 6, rmseDeg: 1.47, spatialCoverage: 0.42
+      inlierCount: 6, rmseDeg: 1.47, spatialCellsA: 5, spatialCellsB: 5, spatialCoverage: 0.42
     }))
   }, {
     thresholdDeg: 3,
@@ -516,7 +574,7 @@ test('sparse bridge rejects FOV hypotheses that disagree on the estimated rotati
     fovCandidateDiagnostics: [36, 40, 44, 48].map((horizontalFovDeg, index) => ({
       horizontalFovDeg, accepted: true,
       rotation: rotateAroundY(index * 8),
-      inlierCount: 6, rmseDeg: 1.47, spatialCoverage: 0.42
+      inlierCount: 6, rmseDeg: 1.47, spatialCellsA: 5, spatialCellsB: 5, spatialCoverage: 0.42
     }))
   }, {
     thresholdDeg: 3,

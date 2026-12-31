@@ -2330,6 +2330,10 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         byIndex
       );
       const quality = assessFeatureAlignmentQuality(attempt, strategy);
+      if (quality.multiFovSparseConsensus?.accepted &&
+          quality.multiFovSparseConsensus.consensusEstimate) {
+        Object.assign(attempt, quality.multiFovSparseConsensus.consensusEstimate);
+      }
       const hasRotation = Boolean(attempt.rotation);
       const spatiallySupported = quality.accepted;
       attempt.alignmentQuality = quality;
@@ -2351,12 +2355,19 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         rejectionReason: quality.rejectionReason,
         multiFovSparseConsensus: quality.multiFovSparseConsensus,
         testedFovDegs: attempt.testedFovDegs || [],
-        fovCandidateSummary: (attempt.fovCandidateDiagnostics || []).map(item => ({
-          horizontalFovDeg: item.horizontalFovDeg,
-          rotationFound: item.accepted,
-          inlierCount: item.inlierCount || 0,
-          rmseDeg: item.rmseDeg ?? null
-        }))
+        fovCandidateSummary: quality.multiFovSparseConsensus?.candidateDiagnostics ||
+          (attempt.fovCandidateDiagnostics || []).map(item => ({
+            horizontalFovDeg: item.horizontalFovDeg,
+            rotationFound: item.accepted,
+            inlierCount: item.inlierCount || 0,
+            rmseDeg: item.rmseDeg ?? null,
+            spatialCellsA: item.spatialCellsA || 0,
+            spatialCellsB: item.spatialCellsB || 0,
+            spatialCoverage: item.spatialCoverage ?? null,
+            rotationDifferenceDeg: null,
+            eligible: false,
+            supporting: false
+          }))
       });
       if (hasRotation && !spatiallySupported) {
         attempt.rotation = null;
@@ -2833,14 +2844,27 @@ async function buildLocalSphericalPreview() {
               : 'brak') + '/' + (Number.isFinite(pass.maximumRmseDeg)
               ? pass.maximumRmseDeg.toFixed(2).replace('.', ',') + '°'
               : 'brak') +
-            ', FOV/inlierzy ' + (pass.fovCandidateSummary || []).map(item =>
-              item.horizontalFovDeg.toFixed(0) + '°:' + item.inlierCount
-            ).join('/') +
+            ', FOV: ' + (pass.fovCandidateSummary || []).map(item =>
+              item.horizontalFovDeg.toFixed(0) + '°:' + item.inlierCount +
+              '/' + item.spatialCellsA + 'x' + item.spatialCellsB +
+              '/' + (Number.isFinite(item.spatialCoverage)
+                ? Math.round(item.spatialCoverage * 100) + '%'
+                : '—') +
+              '/' + (Number.isFinite(item.rmseDeg)
+                ? item.rmseDeg.toFixed(2).replace('.', ',') + '°'
+                : '—') +
+              (Number.isFinite(item.rotationDifferenceDeg)
+                ? '/Δ' + item.rotationDifferenceDeg.toFixed(1).replace('.', ',') + '°'
+                : '') +
+              (item.supporting ? '✓' : '')
+            ).join(' · ') +
             (pass.multiFovSparseConsensus?.supportingFovCount
               ? ', wspólny obrót ' + pass.multiFovSparseConsensus.supportingFovCount +
-                ' FOV, rozrzut ' +
+                ' FOV (' + (pass.multiFovSparseConsensus.supportingFovs || []).join('/') + '°)' +
+                ', medoid ' + pass.multiFovSparseConsensus.consensusFovDeg + '°' +
+                ', rozrzut ' +
                 pass.multiFovSparseConsensus.rotationSpreadDeg.toFixed(2).replace('.', ',') + '°'
-              : '') +
+              : ', brak zgodnego klastra FOV') +
               (pass.accepted
                 ? ' · PRZYJĘTO LOKALNIE'
                 : ' · ODRZUCONO (' +
