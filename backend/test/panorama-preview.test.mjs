@@ -378,7 +378,7 @@ test('38-frame preview keeps one shared FOV across every pose-graph edge', async
   assert.equal((source.match(/horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/g) || []).length, 1,
     'only cross-component bridge recovery may compare alternate FOV hypotheses');
   assert.match(source, /assessPoseGraphCandidateConsistency\([\s\S]{0,80}maximumResidualDeg:\s*20/);
-  assert.match(source, /inspectRotationPoseGraph\([\s\S]{0,180}graphEdges\)/);
+  assert.match(source, /inspectRotationPoseGraph\(\s*Array\.from\(initialPoses\.keys\(\)\),\s*graphEdges/);
   assert.match(source, /const closesCycle = currentConnectivity\.componentByNode\.get\(spec\.fromIndex\)/);
   assert.match(source, /if \(closesCycle\) \{[\s\S]*?maximumResidualDeg:\s*20/);
   assert.match(source, /initialLoopCycleChecks/);
