@@ -320,3 +320,20 @@ test('legacy frames without recorded camera settings cannot be mixed with a new 
   assert.match(source, /nowe zdjęcie mogłoby mieć inne pole widzenia/);
   assert.match(source, /cameraInfo,\n      byteSize: blob\.size/);
 });
+
+
+test('camera diagnostics reports selected device label and real video element dimensions', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /navigator\.mediaDevices\.enumerateDevices\(\)/);
+  assert.match(source, /selectedDevice\?\.label/);
+  assert.match(source, /diagnosticVideo\.videoWidth/);
+  assert.match(source, /diagnosticVideo\.videoHeight/);
+  assert.match(source, /Wymiary obrazu przekazanego do video/);
+  assert.match(source, /Wybrany aparat:/);
+});
+
+test('camera diagnostic text uses actual line breaks instead of literal backslash-n text', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /\.filter\(Boolean\)\.join\(newline\)/);
+  assert.match(source, /String\.fromCharCode\(10, 10\)/);
+});
