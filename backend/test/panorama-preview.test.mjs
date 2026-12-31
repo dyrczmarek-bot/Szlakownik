@@ -310,6 +310,13 @@ test('38-frame bridge search retries failed pairs with high-recall mutual matchi
   assert.match(source, /key: 'handheld-6\.0',[\s\S]{0,400}maximumRmseMultiplier: 0\.85/);
   assert.match(source, /key: 'handheld-1\.00-136',[\s\S]{0,400}maximumRmseMultiplier: 0\.85/);
   assert.match(source, /key: 'sparse-bridge-3\.0-136',[\s\S]{0,500}minimumInliers: 5/);
+  assert.match(source, /allowMultiFovSparseConsensus: true/);
+  assert.match(source, /sparseConsensusMinimumFovCount: 3/);
+  assert.match(source, /sparseConsensusMaximumRotationSpreadDeg: 2\.5/);
+  assert.match(source, /sparseConsensusMinimumSpatialCoverage: 0\.35/);
+  assert.match(source, /sparseConsensusMaximumFovRmseDeg: 1\.55/);
+  assert.match(source, /multiFovSparseConsensus/);
+
   assert.match(source, /minimumInlierRatio: 0\.25/);
   assert.match(source, /minimumSpatialCellsPerFrame: 2/);
   assert.match(source, /minimumSpatialCoverage: 0\.17/);
