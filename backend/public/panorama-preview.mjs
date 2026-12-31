@@ -2051,6 +2051,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   let additionalFailedAlignments = 0;
   let additionalAcceptedEdges = 0;
   let additionalCandidatePoolMax = 0;
+  let additionalMatcherPasses = 0;
   const additionalCandidateDiagnostics = [];
   for (; additionalAttempts < maxAdditionalAttempts; additionalAttempts += 1) {
     const candidateSet = selectPoseGraphCandidatePairs(
@@ -2085,27 +2086,75 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       (additionalAttempts + 1) + '/' + maxAdditionalAttempts +
       ' · ' + beforeComponents + ' grup · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
 
-    const alignment = attachSensorRotationDiagnostic(
-      buildFeatureAlignment(
+    const bridgeStrategies = [
+      { key: 'mutual-0.90-104', label: 'standardowy', ratio: 0.90, maxDistance: 104, minimumInliers: 7 },
+      { key: 'mutual-1.00-128', label: 'rozszerzony', ratio: 1.00, maxDistance: 128, minimumInliers: 8 }
+    ];
+    const bridgePasses = [];
+    let alignment = null;
+    for (const strategy of bridgeStrategies) {
+      additionalMatcherPasses += 1;
+      const attempt = attachSensorRotationDiagnostic(
+        buildFeatureAlignment(
+          candidate.fromIndex,
+          candidate.toIndex,
+          featureSets,
+          fullFrameRegions,
+          bridgeKind,
+          {
+            ratio: strategy.ratio,
+            maxDistance: strategy.maxDistance,
+            thresholdDeg: 2.5,
+            minimumInliers: strategy.minimumInliers,
+            iterations: 700,
+            preferredHorizontalFovDeg: sharedHorizontalFovDeg,
+            horizontalFovCandidates: [sharedHorizontalFovDeg]
+          }
+        ),
         candidate.fromIndex,
         candidate.toIndex,
-        featureSets,
-        fullFrameRegions,
-        bridgeKind,
-        {
-          ratio: 0.9,
-          maxDistance: 104,
-          thresholdDeg: 2.5,
-          minimumInliers: 7,
-          iterations: 500,
-          preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-          horizontalFovCandidates: [sharedHorizontalFovDeg]
-        }
-      ),
-      candidate.fromIndex,
-      candidate.toIndex,
-      byIndex
-    );
+        byIndex
+      );
+      const hasRotation = Boolean(attempt.rotation);
+      const spatiallySupported = hasRotation &&
+        attempt.inlierCount >= 8 &&
+        attempt.spatialCellsA >= 2 &&
+        attempt.spatialCellsB >= 2 &&
+        attempt.spatialCoverage >= 0.15;
+      bridgePasses.push({
+        strategy: strategy.key,
+        label: strategy.label,
+        matchCount: attempt.matchCount,
+        inlierCount: attempt.inlierCount,
+        spatialCellsA: attempt.spatialCellsA,
+        spatialCellsB: attempt.spatialCellsB,
+        spatialCoverage: attempt.spatialCoverage,
+        rmseDeg: attempt.rmseDeg,
+        rotationFound: hasRotation,
+        accepted: spatiallySupported,
+        rejectionReason: !hasRotation
+          ? 'brak wiarygodnego obrotu'
+          : !spatiallySupported
+            ? 'za mało inlierów lub zbyt skupione punkty'
+            : null
+      });
+      if (hasRotation && !spatiallySupported) {
+        attempt.rotation = null;
+        attempt.bridgeRejectionReason = 'insufficient-spatial-support';
+      }
+      if (!alignment ||
+          (Boolean(attempt.rotation) && !alignment.rotation) ||
+          (Boolean(attempt.rotation) === Boolean(alignment.rotation) &&
+            (attempt.inlierCount > alignment.inlierCount ||
+              (attempt.inlierCount === alignment.inlierCount &&
+                attempt.matchCount > alignment.matchCount)))) {
+        alignment = attempt;
+      }
+      if (attempt.rotation) break;
+    }
+    alignment.bridgeMatchStrategy = bridgePasses.find(item => item.accepted)?.strategy ||
+      bridgePasses[bridgePasses.length - 1]?.strategy || 'none';
+    alignment.bridgePasses = bridgePasses;
     alignments.push(alignment);
     const attemptDiagnostic = {
       fromIndex: candidate.fromIndex,
@@ -2118,6 +2167,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       inlierCount: alignment.inlierCount,
       rmseDeg: alignment.rmseDeg,
       spatialCoverage: alignment.spatialCoverage,
+      matcherStrategy: alignment.bridgeMatchStrategy,
+      matcherPasses: alignment.bridgePasses,
       accepted: Boolean(alignment.rotation),
       componentsAfter: beforeComponents
     };
@@ -2192,6 +2243,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       additionalFailedAlignments,
       additionalAcceptedEdges,
       additionalCandidatePoolMax,
+      additionalMatcherPasses,
       additionalCandidateDiagnostics
     }
   };
@@ -2241,6 +2293,11 @@ async function createLocalSphericalPreview(records, session) {
   const outputWidth = STITCH_PREVIEW_WIDTH;
   const outputHeight = STITCH_PREVIEW_HEIGHT;
   const pixelCount = outputWidth * outputHeight;
+  const graphComponents = alignment.summary.graph.components || [];
+  const largestConnectedComponent = new Set(
+    [...graphComponents].sort((left, right) => right.length - left.length)[0] || []
+  );
+  const largestComponentCoverage = new Uint8Array(pixelCount);
   const sumRed = new Float32Array(pixelCount);
   const sumGreen = new Float32Array(pixelCount);
   const sumBlue = new Float32Array(pixelCount);
@@ -2325,6 +2382,9 @@ async function createLocalSphericalPreview(records, session) {
         sumGreen[offset] += sampledColor[1] * weight;
         sumBlue[offset] += sampledColor[2] * weight;
         sumWeight[offset] += weight;
+        if (largestConnectedComponent.has(item.index)) {
+          largestComponentCoverage[offset] = 1;
+        }
       }
     } finally {
       bitmap?.close?.();
@@ -2342,7 +2402,9 @@ async function createLocalSphericalPreview(records, session) {
   if (!outputContext) throw new Error('Nie udało się utworzyć obrazu panoramy.');
   const output = outputContext.createImageData(outputWidth, outputHeight);
   let coveredPixels = 0;
+  let largestComponentCoveredPixels = 0;
   for (let offset = 0; offset < pixelCount; offset += 1) {
+    if (largestComponentCoverage[offset]) largestComponentCoveredPixels += 1;
     const weight = sumWeight[offset];
     const target = offset * 4;
     if (weight <= 0) {
@@ -2368,6 +2430,8 @@ async function createLocalSphericalPreview(records, session) {
   return {
     blob,
     coveredPercent: coveredPixels / pixelCount * 100,
+    largestComponentCoveredPercent: largestComponentCoveredPixels / pixelCount * 100,
+    largestComponentFrameCount: largestConnectedComponent.size,
     width: outputWidth,
     height: outputHeight,
     alignmentSummary: alignment.summary
@@ -2428,7 +2492,10 @@ async function buildLocalSphericalPreview() {
         (item.accepted
           ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
             item.componentsBefore + '→' + item.componentsAfter
-          : ' · brak dopasowania · ' + item.matchCount + ' par cech')
+          : ' · ' + (item.matcherPasses || []).map(pass =>
+            pass.label + ': ' + pass.matchCount + ' dopasowań' +
+            (pass.accepted ? ' / przyjęto' : ' / odrzucono')
+          ).join(', '))
       )
       .join('; ') || 'brak dodatkowych prób';
     const selection = alignment.fovCalibration.candidateSelection;
@@ -2456,7 +2523,10 @@ async function buildLocalSphericalPreview() {
       ? 'Podgląd roboczy 360° — geometria ciągła'
       : 'PODGLĄD DIAGNOSTYCZNY — PANORAMA NIEKOMPLETNA';
     stitchStatus.textContent = previewLabel + ': ' + result.width + '×' + result.height +
-      ' px. Pokrycie sfery: ' + result.coveredPercent.toFixed(1).replace('.', ',') +
+      ' px. Pokrycie geometryczne wszystkich ujęć: ' +
+      result.coveredPercent.toFixed(1).replace('.', ',') + '%. Największa spójna grupa obrazowa: ' +
+      result.largestComponentFrameCount + '/38 kadrów, pokrycie tej grupy: ' +
+      result.largestComponentCoveredPercent.toFixed(1).replace('.', ',') +
       '%. Dopasowane pary: ' + alignment.usedPairs + '/' + alignment.attemptedPairs +
       ', zgodne punkty: ' + alignment.totalInliers +
       ', średni błąd dopasowania: ' + meanRmse +
@@ -2504,7 +2574,8 @@ async function buildLocalSphericalPreview() {
       ', nowe mosty ' + alignment.additionalConnections + ', próby między grupami ' +
       alignment.additionalCrossComponentAttempts + ', dodatkowe dopasowania odrzucone ' +
       alignment.additionalFailedAlignments + ', zaakceptowane dodatkowe krawędzie ' +
-      alignment.additionalAcceptedEdges + ', maks. kandydatów między grupami ' +
+      alignment.additionalAcceptedEdges + ', przebiegi matcherów ' +
+      alignment.additionalMatcherPasses + ', maks. kandydatów między grupami ' +
       alignment.additionalCandidatePoolMax + ', połączenia kontrolne ' +
       alignment.additionalLoopEdges + ', ' + graph.iterations +
       ' iteracji. Pierwsze próby mostów: ' + bridgeDiagnosticsText +

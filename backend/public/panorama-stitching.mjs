@@ -1227,6 +1227,7 @@ export function optimizeRotationPoseGraph(initialPoses, edges, options = {}) {
       connectedComponents: connectivity.componentCount,
       cycleRank: connectivity.cycleRank,
       componentSizes: connectivity.componentSizes,
+      components: connectivity.components.map(component => [...component]),
       iterations: completedIterations,
       converged,
       averageResidualBeforeDeg: before.averageDeg,

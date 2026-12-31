@@ -232,6 +232,33 @@ test('oriented BRIEF descriptors keep matches under small handheld camera roll',
     'the recovered rotation must be supported by at least seven inliers');
 });
 
+test('high-recall mutual bridge matching does not discard more candidates than the standard ratio test', () => {
+  const width = 320;
+  const height = 240;
+  const original = structuredTexture(width, height);
+  const rotated = rotateImageData(original, width, height, 7);
+  const first = detectBriefFeatures(original, width, height, {
+    maxFeatures: 520,
+    threshold: 12
+  });
+  const second = detectBriefFeatures(rotated, width, height, {
+    maxFeatures: 520,
+    threshold: 12
+  });
+  const fullFrame = { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 };
+  const standard = matchBriefFeatures(first, second, {
+    width, height, firstRegion: fullFrame, secondRegion: fullFrame,
+    ratio: 0.90, maxDistance: 104
+  });
+  const highRecall = matchBriefFeatures(first, second, {
+    width, height, firstRegion: fullFrame, secondRegion: fullFrame,
+    ratio: 1.00, maxDistance: 128
+  });
+  assert.ok(highRecall.length >= standard.length);
+  assert.ok(highRecall.length >= 8,
+    'relaxed mutual matching should retain enough candidates for robust geometric verification');
+});
+
 test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
   const expected = rotateAroundZ(8);
   const input = syntheticMatches(expected);
@@ -570,6 +597,24 @@ test('loop-closure correction rejects invalid camera pose input', () => {
 });
 
 
+
+test('pose graph diagnostics retain actual node ids for disconnected components', () => {
+  const poses = new Map([
+    [0, [[1,0,0],[0,1,0],[0,0,1]]],
+    [1, [[1,0,0],[0,1,0],[0,0,1]]],
+    [2, [[1,0,0],[0,1,0],[0,0,1]]],
+    [3, [[1,0,0],[0,1,0],[0,0,1]]]
+  ]);
+  const edge = {
+    fromIndex: 0, toIndex: 1,
+    rotation: [[1,0,0],[0,1,0],[0,0,1]], weight: 1
+  };
+  const result = optimizeRotationPoseGraph(poses, [edge], {
+    fixedNodeIds: [0], iterations: 2
+  });
+  assert.deepEqual(result.diagnostics.components, [[0, 1], [2], [3]]);
+  assert.equal(result.diagnostics.componentSizes.length, 3);
+});
 
 test('global pose graph reconciles camera rows using shared visual constraints', () => {
   const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
