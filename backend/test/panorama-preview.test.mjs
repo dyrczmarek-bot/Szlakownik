@@ -286,6 +286,18 @@ test('pose graph refinement returns bridge-search counters with its alignment su
 });
 
 
+test('38-frame preview uses a labelled provisional FOV when global candidate evidence is ambiguous', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /assessGlobalFovCandidates/);
+  assert.match(source, /minimumRelativeGap:\s*0\.05/);
+  assert.match(source, /competing-fov-hypotheses-too-close/);
+  assert.match(source, /FOV niejednoznaczny/);
+  assert.match(source, /ustawienie robocze/);
+  assert.match(source, /estimatedFovDeg = null/);
+  assert.match(source, /usedFallback = true/);
+  assert.match(source, /layoutSupported = false/);
+});
+
 test('38-frame preview reports per-FOV calibration evidence and why bridge attempts fail', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /fovCandidateDiagnostics: estimate\?\.candidateDiagnostics/);
