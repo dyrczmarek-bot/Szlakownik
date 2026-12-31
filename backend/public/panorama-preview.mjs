@@ -16,7 +16,10 @@ import {
   selectPoseGraphCandidatePairs,
   rankVisualOverlapCandidates,
   assessFeatureAlignmentQuality,
-  getAspectPreservingDimensions
+  getAspectPreservingDimensions,
+  summarizePanoramaFrameMetadata,
+  summarizePoseGraphEdgeResiduals,
+  summarizeRemainingBridgeCandidates
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -1794,7 +1797,12 @@ function summarizeFeatureAlignments(alignments, graph, options = {}) {
           finalResidualDeg: residual?.residualDeg ?? null
         };
       }),
-    graph: graph.diagnostics
+    graph: graph.diagnostics,
+    componentFrameNumbers: (graph.diagnostics.components || []).map(component =>
+      component.map(index => index + 1)
+    ),
+    edgeResidualDiagnostics: summarizePoseGraphEdgeResiduals(graph.edgeResiduals, 8),
+    frameMetadata: summarizePanoramaFrameMetadata(options.frameRecords || [])
   };
 }
 
@@ -2376,6 +2384,28 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     await new Promise(resolve => setTimeout(resolve, 0));
   }
 
+  // Re-evaluate the pending cross-component pool after the final bridge attempt.
+  // This reveals whether the 64-attempt budget ended while plausible candidates remained.
+  const remainingBridgeCandidateSet = selectPoseGraphCandidatePairs(
+    candidatePoses,
+    graphEdges,
+    alignments,
+    { maxCenterAngleDeg: 180, limit: 2000 }
+  );
+  const remainingBridgeRanking = rankVisualOverlapCandidates(
+    remainingBridgeCandidateSet.candidates,
+    featureSets,
+    {
+      width: STITCH_FEATURE_WIDTH,
+      height: STITCH_FEATURE_HEIGHT,
+      scoreByPair: visualBridgeEvidence
+    }
+  );
+  const remainingBridgeSummary = summarizeRemainingBridgeCandidates(
+    remainingBridgeRanking,
+    { minimumVisualMatchCount: 4, limit: 12 }
+  );
+
   const graph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
     fixedNodeIds: [0],
     priorWeight: 0.035,
@@ -2391,7 +2421,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
 
   const summary = summarizeFeatureAlignments(alignments, graph, {
     minimumHorizontalFovDeg,
-    fovCalibration
+    fovCalibration,
+    frameRecords: records
   });
   summary.manualRecoveryPairs = alignments.filter(item =>
     item.rotation && item.matchingStrategy && item.matchingStrategy !== 'standard-2.5'
@@ -2416,6 +2447,13 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       additionalMatcherPasses,
       visualBridgeCandidateCount,
       visualBridgeMaximumMatches,
+      additionalSearchLimit: maxAdditionalAttempts,
+      additionalSearchAttemptsUsed: additionalAttempts,
+      additionalSearchLimitReached: additionalAttempts >= maxAdditionalAttempts,
+      remainingBridgeCandidateCount: remainingBridgeSummary.candidateCount,
+      remainingBridgeCandidates: remainingBridgeSummary.candidates,
+      remainingBridgeComponentCount: remainingBridgeCandidateSet.componentCount,
+      remainingBridgeCycleRank: remainingBridgeCandidateSet.cycleRank,
       additionalCandidateDiagnostics
     }
   };
@@ -2684,6 +2722,55 @@ async function buildLocalSphericalPreview() {
           ).join(', '))
       )
       .join('; ') || 'brak dodatkowych prób';
+    const componentMembersText = (alignment.componentFrameNumbers || [])
+      .map((component, index) => 'G' + (index + 1) + '[' + component.join(',') + ']')
+      .join(' · ') || 'brak danych';
+    const edgeResidualText = alignment.edgeResidualDiagnostics?.worstEdges?.length
+      ? alignment.edgeResidualDiagnostics.worstEdges.map(item =>
+          item.fromFrame + '↔' + item.toFrame + ' ' +
+          item.residualDeg.toFixed(2).replace('.', ',') + '° (przed ' +
+          (Number.isFinite(item.initialResidualDeg)
+            ? item.initialResidualDeg.toFixed(2).replace('.', ',') + '°'
+            : 'brak') + ')'
+        ).join(' · ')
+      : 'brak danych';
+    const frameMetadata = alignment.frameMetadata || {};
+    const missingOrientation = frameMetadata.missingOrientationFrameNumbers || [];
+    const missingCameraInfo = frameMetadata.missingCameraInfoFrameNumbers || [];
+    const frameMetadataText =
+      'orientacja ' + (frameMetadata.orientationFrameCount || 0) + '/' +
+      (frameMetadata.frameCount || 0) +
+      (missingOrientation.length
+        ? ' (brak kadrów ' + missingOrientation.slice(0, 12).join(',') +
+          (missingOrientation.length > 12 ? ',…' : '') + ')'
+        : '') +
+      '; metadane aparatu ' + (frameMetadata.cameraInfoFrameCount || 0) +
+      '/' + (frameMetadata.frameCount || 0) +
+      (missingCameraInfo.length
+        ? ' (brak kadrów ' + missingCameraInfo.slice(0, 12).join(',') +
+          (missingCameraInfo.length > 12 ? ',…' : '') + ')'
+        : '') +
+      '; zoom 1× potwierdzony ' + (frameMetadata.verifiedOneXCount || 0) +
+      '/' + (frameMetadata.frameCount || 0) +
+      '; aparat tylny ' + (frameMetadata.rearCameraFrameCount || 0) +
+      '/' + (frameMetadata.frameCount || 0) +
+      '; wymiary ' + ((frameMetadata.imageDimensions || []).join(', ') || 'brak danych');
+    const bridgeBudgetText =
+      (alignment.additionalSearchAttemptsUsed || 0) + '/' +
+      (alignment.additionalSearchLimit || 0) + ' prób' +
+      (alignment.additionalSearchLimitReached ? ' · limit osiągnięty' : ' · limit nieosiągnięty') +
+      '; pozostałe wiarygodne wizualnie kandydatury ' +
+      (alignment.remainingBridgeCandidateCount || 0) +
+      '; składowe po wyszukiwaniu ' +
+      (alignment.remainingBridgeComponentCount || 0) +
+      '; cykle ' + (alignment.remainingBridgeCycleRank || 0);
+    const remainingBridgeText = (alignment.remainingBridgeCandidates || []).length
+      ? alignment.remainingBridgeCandidates.map(item =>
+          (item.fromIndex + 1) + '↔' + (item.toIndex + 1) +
+          ' (' + item.visualMatchCount + ' cech, ' +
+          (Number.isFinite(item.angleDeg) ? item.angleDeg.toFixed(1) : '?') + '°)'
+        ).join(' · ')
+      : 'brak';
     const selection = alignment.fovCalibration.candidateSelection;
     const fovDecisionText = alignment.fovCalibration.usedFallback
       ? selection?.reason === 'competing-fov-hypotheses-too-close'
@@ -2776,6 +2863,12 @@ async function buildLocalSphericalPreview() {
         : 'brak danych') +
       '. Pary bez dopasowania: ' + failureText +
       '. Słabe dopasowania: ' + lowConfidenceText +
+      '. Skład rozłącznych grup: ' + componentMembersText +
+      '. Największe reszty zaakceptowanych krawędzi (po optymalizacji): ' +
+      edgeResidualText +
+      '. Metadane zapisane przy zdjęciach: ' + frameMetadataText +
+      '. Budżet wyszukiwania mostów: ' + bridgeBudgetText +
+      '. Pozostali kandydaci między grupami: ' + remainingBridgeText +
       '. Pozycje czujników są słabymi wskazówkami; oryginały pozostawiono bez zmian.';
 
   } catch (error) {
