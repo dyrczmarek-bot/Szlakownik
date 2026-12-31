@@ -21,7 +21,8 @@ import {
   summarizePoseGraphEdgeResiduals,
   summarizeRemainingBridgeCandidates,
   pruneInconsistentPoseGraphLoopEdges,
-  assessPoseGraphCandidateConsistency
+  assessPoseGraphCandidateConsistency,
+  selectBridgeHorizontalFovCandidates
 } from '../public/panorama-stitching.mjs';
 
 function multiplyMatrixVector(matrix, vector) {
@@ -1146,4 +1147,64 @@ test('pose-graph candidate consistency supports a stricter caller threshold', ()
   const result = assessPoseGraphCandidateConsistency(17.72, { maximumResidualDeg: 15 });
   assert.equal(result.accepted, false);
   assert.equal(result.maximumResidualDeg, 15);
+});
+
+
+test('bridge FOV hypotheses retain close competing calibration candidates and the provisional projection FOV', () => {
+  const candidates = selectBridgeHorizontalFovCandidates([
+    { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.9, averageSupportScore: 15.06,
+      averageSpatialCoverage: 0.46, averageRmseDeg: 0.70 },
+    { horizontalFovDeg: 40, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.8, averageSupportScore: 14.90,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.73 },
+    { horizontalFovDeg: 44, testedPairs: 62, acceptedPairs: 27,
+      averageInliers: 19.6, averageSupportScore: 14.80,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.75 },
+    { horizontalFovDeg: 68, testedPairs: 62, acceptedPairs: 26,
+      averageInliers: 19.4, averageSupportScore: 14.60,
+      averageSpatialCoverage: 0.45, averageRmseDeg: 0.80 }
+  ], 68, {
+    maximumCandidates: 5,
+    minimumAcceptedPairs: 8,
+    minimumScoreRatio: 0.72
+  });
+
+  assert.ok(candidates.includes(36));
+  assert.ok(candidates.includes(40),
+    'near-tied calibration hypotheses must both be tried for bridge matching');
+  assert.ok(candidates.includes(68),
+    'the provisional shared projection FOV must remain available as a matching hypothesis');
+  assert.equal(new Set(candidates).size, candidates.length);
+  assert.ok(candidates.length <= 5);
+});
+
+test('bridge FOV hypothesis selection falls back to the provisional FOV without enough calibration support', () => {
+  const candidates = selectBridgeHorizontalFovCandidates([
+    { horizontalFovDeg: 36, testedPairs: 62, acceptedPairs: 3,
+      averageInliers: 20, averageSupportScore: 15, averageSpatialCoverage: 0.5,
+      averageRmseDeg: 0.7 }
+  ], 68, { minimumAcceptedPairs: 8 });
+
+  assert.deepEqual(candidates, [68]);
+});
+
+test('bridge matching can recover a rotation at a supported FOV different from the provisional projection FOV', () => {
+  const expected = rotateAroundY(-30);
+  const input = syntheticMatches(expected, 28, 40);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [36, 40, 44, 68],
+    thresholdDeg: 1.5,
+    minimumInliers: 12,
+    iterations: 500
+  });
+
+  assert.ok(result.rotation,
+    'one of the competing FOV hypotheses should support the camera rotation');
+  assert.equal(result.horizontalFovDeg, 40,
+    'the actual matching FOV hypothesis should win without changing the preview projection FOV');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
 });

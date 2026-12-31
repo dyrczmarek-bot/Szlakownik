@@ -876,6 +876,70 @@ export function assessGlobalFovCandidates(candidateDiagnostics, options = {}) {
   };
 }
 
+/**
+ * Selects a small set of plausible horizontal-FOV hypotheses for recovering
+ * cross-component bridge rotations. The preview projection still uses the
+ * separately calibrated/provisional shared FOV; these values are hypotheses
+ * only for pairwise geometric matching.
+ *
+ * Keeping close competing calibration hypotheses is important when the global
+ * calibration curve is ambiguous (for example 36° vs 40°). Restricting bridge
+ * matching to the provisional projection FOV can otherwise reject every true
+ * overlap before its geometry is tested.
+ */
+export function selectBridgeHorizontalFovCandidates(candidateDiagnostics, preferredFovDeg, options = {}) {
+  const preferred = Number.isFinite(preferredFovDeg) && preferredFovDeg > 10 &&
+    preferredFovDeg < 150 ? preferredFovDeg : 68;
+  const maximumCandidates = Number.isFinite(options.maximumCandidates)
+    ? Math.max(1, Math.min(9, Math.floor(options.maximumCandidates)))
+    : 5;
+  const minimumAcceptedPairs = Number.isFinite(options.minimumAcceptedPairs)
+    ? Math.max(1, Math.floor(options.minimumAcceptedPairs))
+    : 8;
+  const minimumScoreRatio = Number.isFinite(options.minimumScoreRatio)
+    ? Math.max(0, Math.min(1, options.minimumScoreRatio))
+    : 0.72;
+
+  const ranked = (Array.isArray(candidateDiagnostics) ? candidateDiagnostics : [])
+    .filter(item => item && Number.isFinite(item.horizontalFovDeg) &&
+      item.horizontalFovDeg > 10 && item.horizontalFovDeg < 150 &&
+      Number.isFinite(item.testedPairs) && item.testedPairs > 0 &&
+      Number.isFinite(item.acceptedPairs) &&
+      item.acceptedPairs >= minimumAcceptedPairs)
+    .map(item => {
+      const acceptanceRate = item.acceptedPairs / item.testedPairs;
+      const support = Number.isFinite(item.averageSupportScore)
+        ? Math.max(0, item.averageSupportScore)
+        : Math.max(0, Number(item.averageInliers || 0));
+      const coverage = Number.isFinite(item.averageSpatialCoverage)
+        ? Math.max(0, Math.min(1, item.averageSpatialCoverage))
+        : 0;
+      const rmsePenalty = Number.isFinite(item.averageRmseDeg)
+        ? 1 / (1 + Math.pow(item.averageRmseDeg / 2.5, 2))
+        : 0.5;
+      return {
+        horizontalFovDeg: item.horizontalFovDeg,
+        score: acceptanceRate * support * rmsePenalty * (0.75 + 0.25 * coverage)
+      };
+    })
+    .filter(item => Number.isFinite(item.score) && item.score > 0)
+    .sort((left, right) =>
+      right.score - left.score ||
+      Math.abs(left.horizontalFovDeg - preferred) -
+        Math.abs(right.horizontalFovDeg - preferred)
+    );
+
+  const bestScore = ranked[0]?.score || 0;
+  const selected = ranked
+    .filter(item => item.score >= bestScore * minimumScoreRatio)
+    .slice(0, Math.max(0, maximumCandidates - 1))
+    .map(item => item.horizontalFovDeg);
+  selected.push(preferred);
+  return Array.from(new Set(selected)).sort((left, right) =>
+    Math.abs(left - preferred) - Math.abs(right - preferred) || left - right
+  );
+}
+
 export function estimateGlobalHorizontalFov(alignments, options = {}) {
   const fallbackFovDeg = Number.isFinite(options.fallbackFovDeg)
     ? options.fallbackFovDeg
