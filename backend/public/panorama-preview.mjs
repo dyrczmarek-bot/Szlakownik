@@ -1703,7 +1703,7 @@ function assessFeatureAlignmentQuality(alignment, strategy = {}) {
   const spatialCellsA = Number(alignment?.spatialCellsA || 0);
   const spatialCellsB = Number(alignment?.spatialCellsB || 0);
   const spatialCoverage = Number(alignment?.spatialCoverage || 0);
-  const rmseDeg = Number(alignment?.rmseDeg);
+  const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : NaN;
   let rejectionReason = null;
 
   if (!alignment?.rotation) rejectionReason = 'brak wiarygodnego obrotu';
@@ -2745,7 +2745,9 @@ async function buildLocalSphericalPreview() {
       alignment.additionalCrossComponentAttempts + ', dodatkowe dopasowania odrzucone ' +
       alignment.additionalFailedAlignments + ', zaakceptowane dodatkowe krawędzie ' +
       alignment.additionalAcceptedEdges + ', przebiegi matcherów ' +
-      alignment.additionalMatcherPasses + ', maks. kandydatów między grupami ' +
+      alignment.additionalMatcherPasses + ', połączenia odzyskane tolerancją ręczną ' +
+      alignment.manualRecoveryPairs + ', odrzucone przez kontrolę jakości ' +
+      alignment.qualityRejectedPairs + ', maks. kandydatów między grupami ' +
       alignment.additionalCandidatePoolMax + ', połączenia kontrolne ' +
       alignment.additionalLoopEdges + ', ' + graph.iterations +
       ' iteracji. Pierwsze próby mostów: ' + bridgeDiagnosticsText +
