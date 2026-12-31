@@ -369,6 +369,13 @@ test('38-frame preview enables edge-seeded initialization for every visual-only 
     'initial cycle checks, bridge checks and final optimization must use visual spanning-tree seeds');
 });
 
+test('38-frame preview enables cycle pruning for the observed 40-degree graph contradiction', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /residualThresholdDeg:\s*12,\s*severeResidualDeg:\s*25/);
+  assert.match(source, /graphPruning\.removedEdges\.length/);
+  assert.match(source, /ODRZUCONO GLOBALNIE/);
+});
+
 test('38-frame preview uses visual-only pose solving without complete stored orientations and excludes disconnected frames from blending', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /hasCompleteStoredOrientations/);

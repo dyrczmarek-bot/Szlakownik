@@ -2590,7 +2590,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     Array.from(initialPoses.keys()),
     graphEdges,
     initialGraph,
-    { residualThresholdDeg: 12, severeResidualDeg: 45, maximumWeakEdgeWeight: 0.25 }
+    // A 40° cycle contradiction was observed in the saved 38-frame test.
+    // Prune a clearly incompatible redundant edge above 25°, but the pruning
+    // helper still preserves every connected-component partition: true bridges
+    // are never removed, regardless of their residual.
+    { residualThresholdDeg: 12, severeResidualDeg: 25, maximumWeakEdgeWeight: 0.25 }
   );
   for (const rejected of graphPruning.removedEdges) {
     const alignment = alignments.find(item =>

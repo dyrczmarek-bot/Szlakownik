@@ -1490,6 +1490,41 @@ test('pose graph pruning never removes a high-residual bridge that would split a
   assert.equal(result.afterComponentCount, 1);
 });
 
+test('pose graph pruning removes a strong 40-degree inconsistent loop edge without splitting the component', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const nodes = [0, 1, 2, 3];
+  const edges = [
+    { fromIndex: 0, toIndex: 1, rotation: identity, weight: 1 },
+    { fromIndex: 1, toIndex: 2, rotation: identity, weight: 1 },
+    { fromIndex: 2, toIndex: 3, rotation: identity, weight: 1 },
+    { fromIndex: 3, toIndex: 0, rotation: identity, weight: 1 },
+    { fromIndex: 0, toIndex: 2, rotation: rotateAroundY(40), weight: 0.82 }
+  ];
+  const result = pruneInconsistentPoseGraphLoopEdges(nodes, edges, {
+    edgeResiduals: [{
+      fromIndex: 0, toIndex: 2, residualDeg: 40.26,
+      initialResidualDeg: 40.26, weight: 0.82
+    }]
+  }, {
+    severeResidualDeg: 25,
+    residualThresholdDeg: 12,
+    maximumWeakEdgeWeight: 0.25
+  });
+
+  assert.equal(result.removedEdges.length, 1,
+    'a high-confidence edge cannot override a grossly contradictory independent cycle');
+  assert.deepEqual(
+    [result.removedEdges[0].fromIndex, result.removedEdges[0].toIndex],
+    [0, 2]
+  );
+  assert.equal(result.beforeComponentCount, 1);
+  assert.equal(result.afterComponentCount, 1,
+    'the redundant loop edge may be removed only while all frames remain connected');
+  assert.equal(result.beforeCycleRank, 2);
+  assert.equal(result.afterCycleRank, 1);
+  assert.equal(result.edges.length, 4);
+});
+
 test('pose graph pruning leaves moderately inconsistent strong loop edges for review', () => {
   const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const nodes = [0, 1, 2];
