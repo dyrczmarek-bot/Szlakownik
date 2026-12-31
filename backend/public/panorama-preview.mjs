@@ -21,7 +21,8 @@ import {
   summarizePoseGraphEdgeResiduals,
   summarizeRemainingBridgeCandidates,
   pruneInconsistentPoseGraphLoopEdges,
-  assessPoseGraphCandidateConsistency
+  assessPoseGraphCandidateConsistency,
+  selectBridgeHorizontalFovCandidates
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -2019,6 +2020,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     fovCalibration.fallbackReason = fovCandidateSelection.reason;
   }
   const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg;
+  const bridgeHorizontalFovCandidates = selectBridgeHorizontalFovCandidates(
+    fovCalibration.candidateDiagnostics,
+    sharedHorizontalFovDeg,
+    { maximumCandidates: 5, minimumAcceptedPairs: 8, minimumScoreRatio: 0.72 }
+  );
 
   const addAlignment = async spec => {
     stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
@@ -2078,7 +2084,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
             minimumInliers: strategy.minimumInliers,
             iterations: strategy.iterations,
             preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-            horizontalFovCandidates: [sharedHorizontalFovDeg]
+            horizontalFovCandidates: bridgeHorizontalFovCandidates
           }
         ),
         spec.fromIndex,
@@ -2354,6 +2360,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       spatialCoverage: alignment.spatialCoverage,
       matcherStrategy: alignment.bridgeMatchStrategy,
       matcherPasses: alignment.bridgePasses,
+      testedFovDegs: alignment.testedFovDegs || [],
+      selectedFovDeg: alignment.horizontalFovDeg ?? null,
       accepted: false,
       componentsAfter: beforeComponents
     };
@@ -2516,6 +2524,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       additionalAcceptedEdges,
       additionalCandidatePoolMax,
       additionalMatcherPasses,
+      bridgeHorizontalFovCandidates,
       visualBridgeCandidateCount,
       visualBridgeMaximumMatches,
       additionalSearchLimit: maxAdditionalAttempts,
@@ -2934,7 +2943,9 @@ async function buildLocalSphericalPreview() {
       alignment.additionalFailedAlignments + ', odrzucone przez globalną kontrolę spójności ' +
       alignment.additionalGlobalConsistencyRejections + ', zaakceptowane dodatkowe krawędzie ' +
       alignment.additionalAcceptedEdges + ', przebiegi matcherów ' +
-      alignment.additionalMatcherPasses + ', pary z sygnałem wizualnym ≥4: ' +
+      alignment.additionalMatcherPasses + ', hipotezy FOV sprawdzane przy mostach ' +
+      (alignment.bridgeHorizontalFovCandidates || []).map(value => value.toFixed(1) + '°').join('/') +
+      ', pary z sygnałem wizualnym ≥4: ' +
       alignment.visualBridgeCandidateCount + ', maks. wspólne cechy w parze: ' +
       alignment.visualBridgeMaximumMatches + ', połączenia odzyskane tolerancją ręczną ' +
       alignment.manualRecoveryPairs + ', odrzucone przez kontrolę jakości ' +
