@@ -4,6 +4,7 @@ import {
   detectBriefFeatures,
   getAspectPreservingDimensions,
   matchBriefFeatures,
+  rankVisualOverlapCandidates,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
   compareFovEstimateReliability,
@@ -257,6 +258,45 @@ test('high-recall mutual bridge matching does not discard more candidates than t
   assert.ok(highRecall.length >= standard.length);
   assert.ok(highRecall.length >= 8,
     'relaxed mutual matching should retain enough candidates for robust geometric verification');
+});
+
+
+test('visual bridge ranking prefers real shared image features over sensor-angle order', () => {
+  const makeFeatures = (count, repeated = false) => Array.from({ length: count }, (_, index) => {
+    const column = index % 4;
+    const row = Math.floor(index / 4) % 3;
+    const descriptor = new Uint32Array(8);
+    if (!repeated) descriptor[index >>> 5] = (1 << (index & 31)) >>> 0;
+    return {
+      x: 40 + column * 78,
+      y: 35 + row * 82,
+      score: 100 - index,
+      descriptor
+    };
+  });
+  const shared = makeFeatures(12);
+  const unrelated = makeFeatures(12, true);
+  const featureSets = new Map([
+    [0, { features: shared }],
+    [1, { features: shared.map(feature => ({ ...feature, descriptor: feature.descriptor.slice() })) }],
+    [2, { features: unrelated }]
+  ]);
+  const ranked = rankVisualOverlapCandidates([
+    {
+      fromIndex: 0, toIndex: 2, angleDeg: 8,
+      crossesComponents: true, componentPairKey: '0:2'
+    },
+    {
+      fromIndex: 0, toIndex: 1, angleDeg: 65,
+      crossesComponents: true, componentPairKey: '0:1'
+    }
+  ], featureSets, { width: 320, height: 240 });
+
+  assert.equal(ranked[0].fromIndex, 0);
+  assert.equal(ranked[0].toIndex, 1);
+  assert.equal(ranked[0].visualMatchCount, 12);
+  assert.ok(ranked[0].visualSpatialCoverage > 0.9);
+  assert.equal(ranked[1].visualMatchCount, 0);
 });
 
 test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
