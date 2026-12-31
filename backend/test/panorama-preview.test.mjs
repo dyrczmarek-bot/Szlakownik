@@ -286,6 +286,24 @@ test('pose graph refinement returns bridge-search counters with its alignment su
 });
 
 
+test('38-frame preview distinguishes projected coverage from the largest connected image group', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /largestConnectedComponent/);
+  assert.match(source, /largestComponentCoveredPercent/);
+  assert.match(source, /Największa spójna grupa obrazowa/);
+  assert.match(source, /Pokrycie geometryczne wszystkich ujęć/);
+});
+
+test('38-frame bridge search retries failed pairs with high-recall mutual matching and spatial checks', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /mutual-1\.00-128/);
+  assert.match(source, /additionalMatcherPasses/);
+  assert.match(source, /spatialCellsA >= 2/);
+  assert.match(source, /spatialCellsB >= 2/);
+  assert.match(source, /spatialCoverage >= 0\.15/);
+  assert.match(source, /minimumInliers: strategy\.minimumInliers/);
+});
+
 test('38-frame preview uses a labelled provisional FOV when global candidate evidence is ambiguous', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /assessGlobalFovCandidates/);
