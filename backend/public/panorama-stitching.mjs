@@ -294,6 +294,68 @@ export function matchBriefFeatures(firstFeatures, secondFeatures, options = {}) 
 
 
 /**
+ * Validates visual rotation estimates. Handheld recovery may use a slightly
+ * lower inlier ratio, but only when the consensus is supported across several
+ * spatial cells in both frames and retains a bounded angular reprojection error.
+ */
+export function assessFeatureAlignmentQuality(alignment, strategy = {}) {
+  const thresholdDeg = Number.isFinite(strategy.thresholdDeg)
+    ? strategy.thresholdDeg
+    : Number.isFinite(alignment?.thresholdDeg) ? alignment.thresholdDeg : 2.5;
+  const minimumInliers = Number.isFinite(strategy.minimumInliers)
+    ? strategy.minimumInliers
+    : Number.isFinite(alignment?.minimumInliers) ? alignment.minimumInliers : 7;
+  const minimumInlierRatio = Number.isFinite(strategy.minimumInlierRatio)
+    ? strategy.minimumInlierRatio
+    : 0.15;
+  const minimumSpatialCellsPerFrame = Number.isFinite(strategy.minimumSpatialCellsPerFrame)
+    ? Math.max(1, Math.floor(strategy.minimumSpatialCellsPerFrame))
+    : 2;
+  const minimumSpatialCoverage = Number.isFinite(strategy.minimumSpatialCoverage)
+    ? strategy.minimumSpatialCoverage
+    : 0.15;
+  const maximumRmseMultiplier = Number.isFinite(strategy.maximumRmseMultiplier)
+    ? Math.max(0.1, strategy.maximumRmseMultiplier)
+    : 0.65;
+  const inlierCount = Number(alignment?.inlierCount || 0);
+  const matchCount = Number(alignment?.matchCount || 0);
+  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
+  const spatialCellsA = Number(alignment?.spatialCellsA || 0);
+  const spatialCellsB = Number(alignment?.spatialCellsB || 0);
+  const spatialCoverage = Number(alignment?.spatialCoverage || 0);
+  const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : NaN;
+  const maximumRmseDeg = thresholdDeg * maximumRmseMultiplier;
+  let rejectionReason = null;
+
+  if (!alignment?.rotation) rejectionReason = 'brak wiarygodnego obrotu';
+  else if (inlierCount < minimumInliers) rejectionReason = 'za mało inlierów';
+  else if (inlierRatio < minimumInlierRatio) rejectionReason = 'zbyt niski udział poprawnych dopasowań';
+  else if (spatialCellsA < minimumSpatialCellsPerFrame ||
+      spatialCellsB < minimumSpatialCellsPerFrame ||
+      spatialCoverage < minimumSpatialCoverage) {
+    rejectionReason = 'punkty są zbyt skupione w jednym fragmencie zdjęcia';
+  } else if (!Number.isFinite(rmseDeg) || rmseDeg > maximumRmseDeg) {
+    rejectionReason = 'zbyt duży błąd geometryczny po dopasowaniu';
+  }
+
+  return {
+    accepted: rejectionReason === null,
+    rejectionReason,
+    thresholdDeg,
+    minimumInliers,
+    minimumInlierRatio,
+    minimumSpatialCellsPerFrame,
+    minimumSpatialCoverage,
+    maximumRmseDeg,
+    inlierRatio,
+    spatialCellsA,
+    spatialCellsB,
+    spatialCoverage,
+    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null
+  };
+}
+
+/**
  * Ranks candidate frame pairs by cheap, spatially balanced descriptor evidence.
  * Sensor poses are useful hints, but handheld capture can make their relative
  * angles inaccurate. This prefilter searches the image content before the
