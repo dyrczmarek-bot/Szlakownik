@@ -307,6 +307,13 @@ test('review screen can inspect rear-camera zoom without taking or saving a phot
   assert.match(source, /Test zakończony\. Nie wykonano ani nie zapisano żadnego zdjęcia\./);
 });
 
+test('camera capture blocks a track that remains digitally zoomed above 1x', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /currentCameraInfo\.zoom > 1\.02/);
+  assert.match(source, /Zoom aparatu nadal wynosi/);
+  assert.match(source, /do tej serii potrzebny jest aparat ustawiony na 1×/);
+});
+
 test('legacy frames without recorded camera settings cannot be mixed with a new camera capture', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /existingFrames\.some\(item => !item\.cameraInfo\)/);
