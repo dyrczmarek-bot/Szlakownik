@@ -1501,14 +1501,14 @@ test('pose graph pruning removes a strong 40-degree inconsistent loop edge witho
     { fromIndex: 0, toIndex: 2, rotation: rotateAroundY(40), weight: 0.82 }
   ];
   const result = pruneInconsistentPoseGraphLoopEdges(nodes, edges, {
-    severeResidualDeg: 25,
-    residualThresholdDeg: 12,
-    maximumWeakEdgeWeight: 0.25
-  }, {
     edgeResiduals: [{
       fromIndex: 0, toIndex: 2, residualDeg: 40.26,
       initialResidualDeg: 40.26, weight: 0.82
     }]
+  }, {
+    severeResidualDeg: 25,
+    residualThresholdDeg: 12,
+    maximumWeakEdgeWeight: 0.25
   });
 
   assert.equal(result.removedEdges.length, 1,
