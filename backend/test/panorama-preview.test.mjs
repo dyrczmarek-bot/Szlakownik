@@ -363,7 +363,7 @@ test('38-frame preview reports per-FOV calibration evidence and why bridge attem
   assert.match(source, /Pierwsze próby mostów/);
 });
 
-test('38-frame preview calibrates one measured FOV before building all pose-graph edges', async () => {
+test('38-frame preview keeps one shared FOV across every pose-graph edge', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   const calibration = source.indexOf('const calibrationAlignments = []');
   const sharedFov = source.indexOf('const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg');
@@ -371,9 +371,13 @@ test('38-frame preview calibrates one measured FOV before building all pose-grap
   assert.ok(calibration >= 0 && sharedFov > calibration && graphAlignment > sharedFov,
     'global FOV must be measured before pose-graph alignments are created');
   assert.match(source, /const preferredHorizontalFovDeg = Number\.isFinite\(matchOptions\.preferredHorizontalFovDeg\)/);
-  assert.match(source, /preferredHorizontalFovDeg:\s*sharedHorizontalFovDeg,[\s\S]*horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/);
-  assert.ok((source.match(/horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/g) || []).length >= 2,
-    'both the initial alignment and cross-component bridge recovery must use calibrated FOV hypotheses');
+  assert.match(source, /selectSharedPoseGraphFovCandidates\(sharedHorizontalFovDeg\)/);
+  assert.match(source, /const bridgeHorizontalFovCandidates = selectBridgeHorizontalFovCandidates/);
+  assert.equal((source.match(/horizontalFovCandidates:\s*poseGraphFovCandidates/g) || []).length, 1,
+    'standard pose-graph edges must use exactly one shared FOV');
+  assert.equal((source.match(/horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/g) || []).length, 1,
+    'only cross-component bridge recovery may compare alternate FOV hypotheses');
+  assert.match(source, /assessPoseGraphCandidateConsistency\([\s\S]{0,80}maximumResidualDeg:\s*20/);
   assert.match(source, /estimateGlobalHorizontalFov\(calibrationAlignments/);
   assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
   assert.doesNotMatch(source, /filterCompatibleHorizontalFovCandidates/,

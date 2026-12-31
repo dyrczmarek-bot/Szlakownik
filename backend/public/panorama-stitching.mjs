@@ -1068,6 +1068,19 @@ export function assessGlobalFovCandidates(candidateDiagnostics, options = {}) {
  * matching to the provisional projection FOV can otherwise reject every true
  * overlap before its geometry is tested.
  */
+/**
+ * Pose-graph edges must all use the same camera intrinsics. Calibration may
+ * compare several FOV hypotheses, but those alternatives must never be mixed
+ * inside one graph because they encode different camera-ray geometry.
+ */
+export function selectSharedPoseGraphFovCandidates(horizontalFovDeg) {
+  if (!Number.isFinite(horizontalFovDeg) ||
+      horizontalFovDeg <= 10 || horizontalFovDeg >= 150) {
+    throw new TypeError('Nieprawidłowe wspólne poziome pole widzenia grafu.');
+  }
+  return [horizontalFovDeg];
+}
+
 export function selectBridgeHorizontalFovCandidates(candidateDiagnostics, preferredFovDeg, options = {}) {
   const preferred = Number.isFinite(preferredFovDeg) && preferredFovDeg > 10 &&
     preferredFovDeg < 150 ? preferredFovDeg : 68;
