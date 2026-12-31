@@ -20,7 +20,8 @@ import {
   summarizePanoramaFrameMetadata,
   summarizePoseGraphEdgeResiduals,
   summarizeRemainingBridgeCandidates,
-  pruneInconsistentPoseGraphLoopEdges
+  pruneInconsistentPoseGraphLoopEdges,
+  assessPoseGraphCandidateConsistency
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -2189,6 +2190,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   let additionalLoopEdges = 0;
   let additionalCrossComponentAttempts = 0;
   let additionalFailedAlignments = 0;
+  let additionalGlobalConsistencyRejections = 0;
   let additionalAcceptedEdges = 0;
   let additionalCandidatePoolMax = 0;
   let additionalMatcherPasses = 0;
@@ -2352,12 +2354,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       spatialCoverage: alignment.spatialCoverage,
       matcherStrategy: alignment.bridgeMatchStrategy,
       matcherPasses: alignment.bridgePasses,
-      accepted: Boolean(alignment.rotation),
+      accepted: false,
       componentsAfter: beforeComponents
     };
     if (!alignment.rotation) additionalFailedAlignments += 1;
     if (alignment.rotation) {
-      additionalAcceptedEdges += 1;
       const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
       const confidence = 0.35 + 0.65 * alignment.confidence;
       const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
@@ -2369,27 +2370,53 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         weight,
         kind: bridgeKind
       });
-      // Re-estimate candidate directions from the current visual graph. This
-      // prevents noisy per-frame sensor readings from freezing the bridge search.
+      // Treat the new edge transactionally: accept it only if its residual
+      // remains compatible with the globally optimized capture-plan geometry.
+      // A locally convincing false match must not become the only bridge between
+      // groups and then prevent the search from trying better image pairs.
       const provisionalGraph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
         fixedNodeIds: [0],
         priorWeight: 0.035,
         huberDeltaDeg: 2.5,
-        iterations: 24,
+        iterations: 48,
         damping: 0.72,
         maxUpdateDeg: 4,
         convergenceDeg: 0.015
       });
-      candidatePoses = provisionalGraph.poses;
-      const afterConnectivity = selectPoseGraphCandidatePairs(
-        candidatePoses,
-        graphEdges,
-        alignments,
-        { maxCenterAngleDeg: 108, limit: 1 }
+      const candidateResidual = provisionalGraph.edgeResiduals.find(item =>
+        (item.fromIndex === candidate.fromIndex && item.toIndex === candidate.toIndex) ||
+        (item.fromIndex === candidate.toIndex && item.toIndex === candidate.fromIndex)
       );
-      attemptDiagnostic.componentsAfter = afterConnectivity.componentCount;
-      if (afterConnectivity.componentCount < beforeComponents) additionalConnections += 1;
-      else additionalLoopEdges += 1;
+      const consistency = assessPoseGraphCandidateConsistency(
+        candidateResidual?.residualDeg,
+        { maximumResidualDeg: 20 }
+      );
+      attemptDiagnostic.graphResidualAfterOptimization = consistency.residualDeg;
+      attemptDiagnostic.graphMaximumAllowedResidualDeg = consistency.maximumResidualDeg;
+      attemptDiagnostic.graphRejectionReason = consistency.rejectionReason;
+
+      if (!consistency.accepted) {
+        graphEdges.pop();
+        alignment.graphRejectedReason = consistency.rejectionReason;
+        alignment.graphRejectedResidualDeg = consistency.residualDeg;
+        alignment.graphRejectedInitialResidualDeg = Number.isFinite(candidateResidual?.initialResidualDeg)
+          ? candidateResidual.initialResidualDeg
+          : null;
+        additionalGlobalConsistencyRejections += 1;
+      } else {
+        additionalAcceptedEdges += 1;
+        candidatePoses = provisionalGraph.poses;
+        const afterConnectivity = selectPoseGraphCandidatePairs(
+          candidatePoses,
+          graphEdges,
+          alignments,
+          { maxCenterAngleDeg: 108, limit: 1 }
+        );
+        attemptDiagnostic.accepted = true;
+        attemptDiagnostic.componentsAfter = afterConnectivity.componentCount;
+        if (afterConnectivity.componentCount < beforeComponents) additionalConnections += 1;
+        else additionalLoopEdges += 1;
+      }
     }
     additionalCandidateDiagnostics.push(attemptDiagnostic);
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -2485,6 +2512,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       additionalLoopEdges,
       additionalCrossComponentAttempts,
       additionalFailedAlignments,
+      additionalGlobalConsistencyRejections,
       additionalAcceptedEdges,
       additionalCandidatePoolMax,
       additionalMatcherPasses,
@@ -2742,11 +2770,17 @@ async function buildLocalSphericalPreview() {
         (item.fromIndex + 1) + '↔' + (item.toIndex + 1) + ' ' +
         item.centerAngleDeg.toFixed(1) + '°' +
         (item.crossesComponents ? ' między grupami' : ' kontrolne') +
-        (item.accepted
-          ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
-            item.componentsBefore + '→' + item.componentsAfter
-          : ' · ' + (item.matcherPasses || []).map(pass =>
-            pass.label + ' (' + pass.thresholdDeg.toFixed(1).replace('.', ',') + '°): ' +
+        (item.graphRejectionReason
+          ? ' · ODRZUCONO GLOBALNIE (reszta ' +
+            (Number.isFinite(item.graphResidualAfterOptimization)
+              ? item.graphResidualAfterOptimization.toFixed(2).replace('.', ',') + '°'
+              : 'brak') + ' / limit ' +
+            item.graphMaximumAllowedResidualDeg.toFixed(1).replace('.', ',') + '°)'
+          : item.accepted
+            ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
+              item.componentsBefore + '→' + item.componentsAfter
+            : ' · ' + (item.matcherPasses || []).map(pass =>
+              pass.label + ' (' + pass.thresholdDeg.toFixed(1).replace('.', ',') + '°): ' +
             pass.matchCount + ' dopasowań, ' +
             pass.inlierCount + ' inlierów, pola ' + pass.spatialCellsA + '/' +
             pass.spatialCellsB + ', rozkład ' +
@@ -2758,11 +2792,11 @@ async function buildLocalSphericalPreview() {
               : 'brak') + '/' + (Number.isFinite(pass.maximumRmseDeg)
               ? pass.maximumRmseDeg.toFixed(2).replace('.', ',') + '°'
               : 'brak') +
-            (pass.accepted
-              ? ' · PRZYJĘTO'
-              : ' · ODRZUCONO (' +
-                (pass.rejectionReason || 'brak wiarygodnej geometrii') + ')')
-          ).join(', '))
+              (pass.accepted
+                ? ' · PRZYJĘTO LOKALNIE'
+                : ' · ODRZUCONO (' +
+                  (pass.rejectionReason || 'brak wiarygodnej geometrii') + ')')
+            ).join(', '))
       )
       .join('; ') || 'brak dodatkowych prób';
     const componentMembersText = (alignment.componentFrameNumbers || [])
@@ -2771,8 +2805,9 @@ async function buildLocalSphericalPreview() {
     const graphRejectedText = (alignment.graphRejectedEdges || []).length
       ? alignment.graphRejectedEdges.map(item =>
           item.fromFrame + '↔' + item.toFrame + ' (' +
-          item.residualDeg.toFixed(2).replace('.', ',') + '°; ' +
-          item.reason + ')'
+          (Number.isFinite(item.residualDeg)
+            ? item.residualDeg.toFixed(2).replace('.', ',') + '°'
+            : 'brak reszty') + '; ' + item.reason + ')'
         ).join(' · ')
       : 'brak';
     const edgeResidualText = alignment.edgeResidualDiagnostics?.worstEdges?.length
@@ -2896,7 +2931,8 @@ async function buildLocalSphericalPreview() {
       ' cykli kontrolnych; dodatkowe próby ' + alignment.additionalAttempts +
       ', nowe mosty ' + alignment.additionalConnections + ', próby między grupami ' +
       alignment.additionalCrossComponentAttempts + ', dodatkowe dopasowania odrzucone ' +
-      alignment.additionalFailedAlignments + ', zaakceptowane dodatkowe krawędzie ' +
+      alignment.additionalFailedAlignments + ', odrzucone przez globalną kontrolę spójności ' +
+      alignment.additionalGlobalConsistencyRejections + ', zaakceptowane dodatkowe krawędzie ' +
       alignment.additionalAcceptedEdges + ', przebiegi matcherów ' +
       alignment.additionalMatcherPasses + ', pary z sygnałem wizualnym ≥4: ' +
       alignment.visualBridgeCandidateCount + ', maks. wspólne cechy w parze: ' +

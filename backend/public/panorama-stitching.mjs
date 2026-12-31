@@ -1079,6 +1079,34 @@ export function pruneInconsistentPoseGraphLoopEdges(nodeIds, edges, optimizedGra
   };
 }
 
+/**
+ * Validates a newly proposed visual edge against the globally optimized pose
+ * graph before it is allowed to connect components or add a loop constraint.
+ * This is intentionally a separate gate from local feature-match quality:
+ * a pair can look convincing locally yet contradict the capture-plan geometry.
+ */
+export function assessPoseGraphCandidateConsistency(residualDeg, options = {}) {
+  const maximumResidualDeg = Number.isFinite(options.maximumResidualDeg)
+    ? Math.max(1, Math.min(90, options.maximumResidualDeg))
+    : 20;
+  if (!Number.isFinite(residualDeg)) {
+    return {
+      accepted: false,
+      residualDeg: null,
+      maximumResidualDeg,
+      rejectionReason: 'brak wiarygodnej reszty globalnej'
+    };
+  }
+  const normalizedResidualDeg = Math.max(0, residualDeg);
+  const accepted = normalizedResidualDeg <= maximumResidualDeg;
+  return {
+    accepted,
+    residualDeg: normalizedResidualDeg,
+    maximumResidualDeg,
+    rejectionReason: accepted ? null : 'zbyt duża reszta po optymalizacji grafu'
+  };
+}
+
 export function summarizePanoramaFrameMetadata(frameRecords) {
   const frames = Array.isArray(frameRecords) ? frameRecords : [];
   const frameNumber = (frame, index) =>

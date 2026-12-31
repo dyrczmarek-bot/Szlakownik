@@ -20,7 +20,8 @@ import {
   summarizePanoramaFrameMetadata,
   summarizePoseGraphEdgeResiduals,
   summarizeRemainingBridgeCandidates,
-  pruneInconsistentPoseGraphLoopEdges
+  pruneInconsistentPoseGraphLoopEdges,
+  assessPoseGraphCandidateConsistency
 } from '../public/panorama-stitching.mjs';
 
 function multiplyMatrixVector(matrix, vector) {
@@ -1120,4 +1121,29 @@ test('pose graph pruning leaves moderately inconsistent strong loop edges for re
   assert.equal(result.removedEdges.length, 0);
   assert.equal(result.edges.length, 3);
   assert.equal(result.afterComponentCount, 1);
+});
+
+
+test('new pose-graph bridge candidates must pass the global residual gate', () => {
+  const falseBridge = assessPoseGraphCandidateConsistency(100.94);
+  assert.equal(falseBridge.accepted, false);
+  assert.equal(falseBridge.maximumResidualDeg, 20);
+  assert.equal(falseBridge.rejectionReason, 'zbyt duża reszta po optymalizacji grafu');
+
+  const plausibleBridge = assessPoseGraphCandidateConsistency(17.72);
+  assert.equal(plausibleBridge.accepted, true);
+  assert.equal(plausibleBridge.rejectionReason, null);
+});
+
+test('pose-graph candidate consistency rejects missing global residuals conservatively', () => {
+  const missing = assessPoseGraphCandidateConsistency(null);
+  assert.equal(missing.accepted, false);
+  assert.equal(missing.residualDeg, null);
+  assert.equal(missing.rejectionReason, 'brak wiarygodnej reszty globalnej');
+});
+
+test('pose-graph candidate consistency supports a stricter caller threshold', () => {
+  const result = assessPoseGraphCandidateConsistency(17.72, { maximumResidualDeg: 15 });
+  assert.equal(result.accepted, false);
+  assert.equal(result.maximumResidualDeg, 15);
 });
