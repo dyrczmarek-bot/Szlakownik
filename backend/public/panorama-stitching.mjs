@@ -387,11 +387,13 @@ export function rankVisualOverlapCandidates(candidates, featureSets, options = {
   for (const group of bridgeGroups.values()) group.sort(compareVisual);
   loopCandidates.sort(compareVisual);
 
+  const orderedBridgeGroups = Array.from(bridgeGroups.values())
+    .sort((left, right) => compareVisual(left[0], right[0]));
   const diversifiedBridges = [];
   let hasMore = true;
   while (hasMore) {
     hasMore = false;
-    for (const group of bridgeGroups.values()) {
+    for (const group of orderedBridgeGroups) {
       if (!group.length) continue;
       diversifiedBridges.push(group.shift());
       hasMore = true;
