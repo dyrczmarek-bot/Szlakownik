@@ -2278,6 +2278,21 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         minimumSpatialCoverage: 0.25,
         maximumRmseMultiplier: 0.85,
         iterations: 950
+      },
+      {
+        // Sparse recovery is deliberately last and remains guarded by both
+        // spatial distribution and the independent global pose-graph gate.
+        key: 'sparse-bridge-3.0-136',
+        label: 'rzadkie dopasowanie 3°',
+        ratio: 1.00,
+        maxDistance: 136,
+        thresholdDeg: 3,
+        minimumInliers: 5,
+        minimumInlierRatio: 0.25,
+        minimumSpatialCellsPerFrame: 2,
+        minimumSpatialCoverage: 0.17,
+        maximumRmseMultiplier: 0.60,
+        iterations: 1200
       }
     ];
     const bridgePasses = [];
@@ -2324,7 +2339,14 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         maximumRmseDeg: quality.maximumRmseDeg,
         rotationFound: hasRotation,
         accepted: spatiallySupported,
-        rejectionReason: quality.rejectionReason
+        rejectionReason: quality.rejectionReason,
+        testedFovDegs: attempt.testedFovDegs || [],
+        fovCandidateSummary: (attempt.fovCandidateDiagnostics || []).map(item => ({
+          horizontalFovDeg: item.horizontalFovDeg,
+          rotationFound: item.accepted,
+          inlierCount: item.inlierCount || 0,
+          rmseDeg: item.rmseDeg ?? null
+        }))
       });
       if (hasRotation && !spatiallySupported) {
         attempt.rotation = null;
@@ -2801,6 +2823,9 @@ async function buildLocalSphericalPreview() {
               : 'brak') + '/' + (Number.isFinite(pass.maximumRmseDeg)
               ? pass.maximumRmseDeg.toFixed(2).replace('.', ',') + '°'
               : 'brak') +
+            ', FOV/inlierzy ' + (pass.fovCandidateSummary || []).map(item =>
+              item.horizontalFovDeg.toFixed(0) + '°:' + item.inlierCount
+            ).join('/') +
               (pass.accepted
                 ? ' · PRZYJĘTO LOKALNIE'
                 : ' · ODRZUCONO (' +
