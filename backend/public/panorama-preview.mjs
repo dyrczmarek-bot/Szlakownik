@@ -2176,6 +2176,12 @@ async function captureFrame() {
     if (!currentCameraInfo) {
       throw new Error('Brakuje odczytu parametrów aparatu. Uruchom aparat ponownie przed wykonaniem zdjęcia.');
     }
+    if (Number.isFinite(currentCameraInfo.zoom) && currentCameraInfo.zoom > 1.02) {
+      throw new Error(
+        'Zoom aparatu nadal wynosi ' + currentCameraInfo.zoom.toFixed(2).replace('.', ',') +
+        '×. Nie wykonuję zdjęcia — do tej serii potrzebny jest aparat ustawiony na 1×.'
+      );
+    }
     setStatus(captureStatus, 'Zapisuję klatkę wyłącznie na tym telefonie…');
     const index = retakeIndex === null ? currentIndex : retakeIndex;
     const frame = await captureJpeg();
