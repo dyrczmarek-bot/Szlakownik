@@ -16,7 +16,10 @@ import {
   inspectRotationPoseGraph,
   selectPoseGraphCandidatePairs,
   isSphericalPreviewReady,
-  distributeLoopClosureCorrection
+  distributeLoopClosureCorrection,
+  summarizePanoramaFrameMetadata,
+  summarizePoseGraphEdgeResiduals,
+  summarizeRemainingBridgeCandidates
 } from '../public/panorama-stitching.mjs';
 
 function multiplyMatrixVector(matrix, vector) {
@@ -693,6 +696,67 @@ test('spherical preview is ready only with a connected graph, a control cycle an
   assert.equal(isSphericalPreviewReady(completeGraph, Number.NaN), false);
   assert.equal(isSphericalPreviewReady(null, 100), false);
   assert.equal(isSphericalPreviewReady(completeGraph, 95, 95), true);
+});
+
+test('frame metadata summary reports missing orientation and camera calibration without touching frames', () => {
+  const frames = [
+    {
+      index: 0,
+      width: 4000,
+      height: 3000,
+      orientation: { alpha: 10, beta: 20, gamma: 30 },
+      cameraInfo: { facingMode: 'environment', zoomOneXVerified: true }
+    },
+    { index: 1, width: 4000, height: 3000 },
+    {
+      index: 2,
+      width: 1920,
+      height: 1080,
+      orientation: { alpha: 10, beta: null, gamma: 30 },
+      cameraInfo: { facingMode: 'user', zoomOneXVerified: false }
+    }
+  ];
+  const result = summarizePanoramaFrameMetadata(frames);
+
+  assert.equal(result.frameCount, 3);
+  assert.equal(result.orientationFrameCount, 1);
+  assert.deepEqual(result.missingOrientationFrameNumbers, [2, 3]);
+  assert.equal(result.cameraInfoFrameCount, 2);
+  assert.deepEqual(result.missingCameraInfoFrameNumbers, [2]);
+  assert.equal(result.verifiedOneXCount, 1);
+  assert.equal(result.rearCameraFrameCount, 1);
+  assert.deepEqual(result.imageDimensions, ['1920×1080', '4000×3000']);
+  assert.equal(frames[0].orientation.alpha, 10, 'source metadata must remain unchanged');
+});
+
+test('pose graph residual summary ranks post-optimization errors without mutating edges', () => {
+  const edges = [
+    { fromIndex: 0, toIndex: 1, kind: 'small', residualDeg: 0.4, initialResidualDeg: 2.1, weight: 1 },
+    { fromIndex: 2, toIndex: 3, kind: 'large', residualDeg: 8.2, initialResidualDeg: 1.5, weight: 0.5 },
+    { fromIndex: 4, toIndex: 5, kind: 'middle', residualDeg: 2.3, initialResidualDeg: 3.2, weight: 0.8 }
+  ];
+  const result = summarizePoseGraphEdgeResiduals(edges, 2);
+
+  assert.equal(result.edgeCount, 3);
+  assert.deepEqual(result.worstEdges.map(item => item.kind), ['large', 'middle']);
+  assert.equal(result.worstEdges[0].fromFrame, 3);
+  assert.equal(result.worstEdges[0].toFrame, 4);
+  assert.equal(result.worstEdges[0].initialResidualDeg, 1.5);
+  assert.equal(edges[0].residualDeg, 0.4, 'input edge diagnostics must remain unchanged');
+});
+
+test('remaining bridge summary counts and ranks only untried cross-component candidates', () => {
+  const result = summarizeRemainingBridgeCandidates([
+    { fromIndex: 0, toIndex: 3, crossesComponents: true, visualMatchCount: 6, visualScore: 4, angleDeg: 35 },
+    { fromIndex: 1, toIndex: 4, crossesComponents: true, visualMatchCount: 8, visualScore: 9, angleDeg: 70 },
+    { fromIndex: 2, toIndex: 5, crossesComponents: false, visualMatchCount: 20, visualScore: 20, angleDeg: 5 },
+    { fromIndex: 6, toIndex: 7, crossesComponents: true, visualMatchCount: 3, visualScore: 2, angleDeg: 15 }
+  ], { minimumVisualMatchCount: 4, limit: 1 });
+
+  assert.equal(result.candidateCount, 2);
+  assert.equal(result.candidates.length, 1);
+  assert.deepEqual([result.candidates[0].fromIndex, result.candidates[0].toIndex], [1, 4]);
+  assert.equal(result.candidates[0].visualMatchCount, 8);
 });
 
 test('rotation estimator rejects too few correspondences', () => {
