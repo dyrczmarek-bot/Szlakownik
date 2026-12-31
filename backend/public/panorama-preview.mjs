@@ -15,6 +15,7 @@ import {
   optimizeRotationPoseGraph,
   selectPoseGraphCandidatePairs,
   rankVisualOverlapCandidates,
+  assessFeatureAlignmentQuality,
   getAspectPreservingDimensions
 } from './panorama-stitching.mjs';
 
@@ -1685,51 +1686,6 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
   };
 }
 
-function assessFeatureAlignmentQuality(alignment, strategy = {}) {
-  const thresholdDeg = Number.isFinite(strategy.thresholdDeg)
-    ? strategy.thresholdDeg
-    : Number.isFinite(alignment?.thresholdDeg) ? alignment.thresholdDeg : 2.5;
-  const minimumInliers = Number.isFinite(strategy.minimumInliers)
-    ? strategy.minimumInliers
-    : Number.isFinite(alignment?.minimumInliers) ? alignment.minimumInliers : 7;
-  const minimumInlierRatio = Number.isFinite(strategy.minimumInlierRatio)
-    ? strategy.minimumInlierRatio
-    : 0.15;
-  const minimumSpatialCoverage = Number.isFinite(strategy.minimumSpatialCoverage)
-    ? strategy.minimumSpatialCoverage
-    : 0.15;
-  const inlierCount = Number(alignment?.inlierCount || 0);
-  const matchCount = Number(alignment?.matchCount || 0);
-  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
-  const spatialCellsA = Number(alignment?.spatialCellsA || 0);
-  const spatialCellsB = Number(alignment?.spatialCellsB || 0);
-  const spatialCoverage = Number(alignment?.spatialCoverage || 0);
-  const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : NaN;
-  let rejectionReason = null;
-
-  if (!alignment?.rotation) rejectionReason = 'brak wiarygodnego obrotu';
-  else if (inlierCount < minimumInliers) rejectionReason = 'za mało inlierów';
-  else if (inlierRatio < minimumInlierRatio) rejectionReason = 'zbyt niski udział poprawnych dopasowań';
-  else if (spatialCellsA < 2 || spatialCellsB < 2 ||
-      spatialCoverage < minimumSpatialCoverage) {
-    rejectionReason = 'punkty są zbyt skupione w jednym fragmencie zdjęcia';
-  } else if (!Number.isFinite(rmseDeg) || rmseDeg > thresholdDeg * 0.65) {
-    rejectionReason = 'zbyt duży błąd geometryczny po dopasowaniu';
-  }
-
-  return {
-    accepted: rejectionReason === null,
-    rejectionReason,
-    thresholdDeg,
-    minimumInliers,
-    inlierRatio,
-    spatialCellsA,
-    spatialCellsB,
-    spatialCoverage,
-    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null
-  };
-}
-
 function attachSensorRotationDiagnostic(alignment, firstIndex, secondIndex, byIndex) {
   const firstOrientation = byIndex.get(firstIndex)?.orientation;
   const secondOrientation = byIndex.get(secondIndex)?.orientation;
@@ -2075,7 +2031,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         maxDistance: 128,
         thresholdDeg: 6,
         minimumInliers: 10,
-        minimumInlierRatio: 0.15,
+        minimumInlierRatio: 0.12,
+        minimumSpatialCellsPerFrame: 4,
+        minimumSpatialCoverage: 0.25,
         iterations: 700
       }
     ];
@@ -2287,7 +2245,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         maxDistance: 136,
         thresholdDeg: 6,
         minimumInliers: 10,
-        minimumInlierRatio: 0.15,
+        minimumInlierRatio: 0.12,
+        minimumSpatialCellsPerFrame: 4,
+        minimumSpatialCoverage: 0.25,
         iterations: 950
       }
     ];

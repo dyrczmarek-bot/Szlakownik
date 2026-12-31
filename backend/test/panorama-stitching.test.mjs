@@ -5,6 +5,7 @@ import {
   getAspectPreservingDimensions,
   matchBriefFeatures,
   rankVisualOverlapCandidates,
+  assessFeatureAlignmentQuality,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
   compareFovEstimateReliability,
@@ -297,6 +298,70 @@ test('visual bridge ranking prefers real shared image features over sensor-angle
   assert.equal(ranked[0].visualMatchCount, 12);
   assert.ok(ranked[0].visualSpatialCoverage > 0.9);
   assert.equal(ranked[1].visualMatchCount, 0);
+});
+
+test('manual alignment accepts a modest inlier ratio only with broad spatial support', () => {
+  const result = assessFeatureAlignmentQuality({
+    rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    matchCount: 70,
+    inlierCount: 10,
+    spatialCellsA: 5,
+    spatialCellsB: 5,
+    spatialCoverage: 0.42,
+    rmseDeg: 3.2
+  }, {
+    thresholdDeg: 6,
+    minimumInliers: 10,
+    minimumInlierRatio: 0.12,
+    minimumSpatialCellsPerFrame: 4,
+    minimumSpatialCoverage: 0.25
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.rejectionReason, null);
+  assert.ok(result.inlierRatio > 0.14 && result.inlierRatio < 0.15);
+  assert.ok(Math.abs(result.maximumRmseDeg - 3.9) < 1e-9);
+});
+
+test('manual alignment still rejects weak or concentrated feature evidence', () => {
+  const rotation = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const concentrated = assessFeatureAlignmentQuality({
+    rotation, matchCount: 70, inlierCount: 10,
+    spatialCellsA: 2, spatialCellsB: 2, spatialCoverage: 0.17, rmseDeg: 2.0
+  }, {
+    thresholdDeg: 6, minimumInliers: 10, minimumInlierRatio: 0.12,
+    minimumSpatialCellsPerFrame: 4, minimumSpatialCoverage: 0.25
+  });
+  assert.equal(concentrated.accepted, false);
+  assert.equal(concentrated.rejectionReason, 'punkty są zbyt skupione w jednym fragmencie zdjęcia');
+
+  const lowSupport = assessFeatureAlignmentQuality({
+    rotation, matchCount: 100, inlierCount: 9,
+    spatialCellsA: 5, spatialCellsB: 5, spatialCoverage: 0.42, rmseDeg: 2.0
+  }, {
+    thresholdDeg: 6, minimumInliers: 10, minimumInlierRatio: 0.12,
+    minimumSpatialCellsPerFrame: 4, minimumSpatialCoverage: 0.25
+  });
+  assert.equal(lowSupport.accepted, false);
+  assert.equal(lowSupport.rejectionReason, 'za mało inlierów');
+});
+
+test('standard alignment keeps its stricter inlier-ratio requirement', () => {
+  const result = assessFeatureAlignmentQuality({
+    rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    matchCount: 70,
+    inlierCount: 10,
+    spatialCellsA: 5,
+    spatialCellsB: 5,
+    spatialCoverage: 0.42,
+    rmseDeg: 1.0
+  }, {
+    thresholdDeg: 2.5,
+    minimumInliers: 7,
+    minimumInlierRatio: 0.15
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.rejectionReason, 'zbyt niski udział poprawnych dopasowań');
 });
 
 test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
