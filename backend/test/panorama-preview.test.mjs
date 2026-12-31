@@ -298,10 +298,15 @@ test('38-frame bridge search retries failed pairs with high-recall mutual matchi
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /mutual-1\.00-128/);
   assert.match(source, /additionalMatcherPasses/);
-  assert.match(source, /spatialCellsA >= 2/);
-  assert.match(source, /spatialCellsB >= 2/);
-  assert.match(source, /spatialCoverage >= 0\.15/);
+  assert.match(source, /function assessFeatureAlignmentQuality/);
+  assert.match(source, /spatialCellsA < 2/);
+  assert.match(source, /spatialCellsB < 2/);
+  assert.match(source, /spatialCoverage < minimumSpatialCoverage/);
+  assert.match(source, /assessFeatureAlignmentQuality\(attempt, strategy\)/);
+  assert.match(source, /thresholdDeg: 4\.5/);
+  assert.match(source, /thresholdDeg: 6/);
   assert.match(source, /minimumInliers: strategy\.minimumInliers/);
+  assert.match(source, /minimumInlierRatio/);
 });
 
 test('38-frame preview uses a labelled provisional FOV when global candidate evidence is ambiguous', async () => {
