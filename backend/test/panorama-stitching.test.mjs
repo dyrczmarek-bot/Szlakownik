@@ -515,7 +515,7 @@ test('sparse bridge selects a multi-FOV rotation cluster instead of a single-FOV
 
   assert.equal(result.accepted, true);
   assert.equal(result.multiFovSparseConsensus.supportingFovCount, 3);
-  assert.deepEqual(result.multiFovSparseConsensus.supportingFovs, [48, 44, 40]);
+  assert.deepEqual(result.multiFovSparseConsensus.supportingFovs, [40, 44, 48]);
   assert.equal(result.multiFovSparseConsensus.consensusFovDeg, 44);
   assert.ok(rotationAngularDifferenceDeg(
     result.multiFovSparseConsensus.consensusRotation,
