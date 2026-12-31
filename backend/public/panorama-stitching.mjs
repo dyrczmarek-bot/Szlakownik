@@ -1338,18 +1338,31 @@ export function pruneInconsistentPoseGraphLoopEdges(nodeIds, edges, optimizedGra
 }
 
 /**
- * Validates a newly proposed visual edge against the globally optimized pose
- * graph before it is allowed to connect components or add a loop constraint.
- * This is intentionally a separate gate from local feature-match quality:
- * a pair can look convincing locally yet contradict the capture-plan geometry.
+ * Validates a newly proposed visual edge against independent pose-graph
+ * evidence. A cross-component bridge has no independent path yet, so its
+ * optimized residual is not a loop-closure measurement and must not be used
+ * to reject it. Bridges still need to pass local geometric feature quality;
+ * once connected, later cycle-closing edges can validate the global geometry.
  */
 export function assessPoseGraphCandidateConsistency(residualDeg, options = {}) {
   const maximumResidualDeg = Number.isFinite(options.maximumResidualDeg)
     ? Math.max(1, Math.min(90, options.maximumResidualDeg))
     : 20;
+
+  if (options.crossesComponents === true) {
+    return {
+      accepted: true,
+      checked: false,
+      residualDeg: null,
+      maximumResidualDeg,
+      rejectionReason: null
+    };
+  }
+
   if (!Number.isFinite(residualDeg)) {
     return {
       accepted: false,
+      checked: true,
       residualDeg: null,
       maximumResidualDeg,
       rejectionReason: 'brak wiarygodnej reszty globalnej'
@@ -1359,6 +1372,7 @@ export function assessPoseGraphCandidateConsistency(residualDeg, options = {}) {
   const accepted = normalizedResidualDeg <= maximumResidualDeg;
   return {
     accepted,
+    checked: true,
     residualDeg: normalizedResidualDeg,
     maximumResidualDeg,
     rejectionReason: accepted ? null : 'zbyt duża reszta po optymalizacji grafu'
