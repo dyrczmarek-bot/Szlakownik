@@ -2393,6 +2393,18 @@ async function buildLocalSphericalPreview() {
         ).join(' · ')
       : 'brak';
     const graph = alignment.graph;
+    const bridgeDiagnosticsText = (alignment.additionalCandidateDiagnostics || [])
+      .slice(0, 10)
+      .map(item =>
+        (item.fromIndex + 1) + '↔' + (item.toIndex + 1) + ' ' +
+        item.centerAngleDeg.toFixed(1) + '°' +
+        (item.crossesComponents ? ' między grupami' : ' kontrolne') +
+        (item.accepted
+          ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
+            item.componentsBefore + '→' + item.componentsAfter
+          : ' · brak dopasowania · ' + item.matchCount + ' par cech')
+      )
+      .join('; ') || 'brak dodatkowych prób';
     const fovDecisionText = alignment.fovCalibration.usedFallback
       ? ' (użyto wartości zapasowej 68° — brak wiarygodnych oszacowań; pole widzenia wymaga potwierdzenia)'
       : alignment.fovCalibration.layoutSupported === false
@@ -2420,7 +2432,10 @@ async function buildLocalSphericalPreview() {
       '. Kandydaci kalibracji FOV (kąt: zaakceptowane pary/testowane pary; średnie inliery): ' +
       (alignment.fovCalibration.candidateDiagnostics || []).map(item =>
         item.horizontalFovDeg.toFixed(1) + '°: ' + item.acceptedPairs + '/' +
-        item.testedPairs + ', ' + item.averageInliers.toFixed(1)
+        item.testedPairs + ', inliery ' + item.averageInliers.toFixed(1) +
+        ', rozkład ' + (Number.isFinite(item.averageSpatialCoverage)
+          ? (item.averageSpatialCoverage * 100).toFixed(0) + '%'
+          : 'brak')
       ).join('; ') + '.' +
       ' Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
       alignment.featureHeight + ' px (oryginał ' +
@@ -2449,7 +2464,8 @@ async function buildLocalSphericalPreview() {
       alignment.additionalAcceptedEdges + ', maks. kandydatów między grupami ' +
       alignment.additionalCandidatePoolMax + ', połączenia kontrolne ' +
       alignment.additionalLoopEdges + ', ' + graph.iterations +
-      ' iteracji; średnia reszta ważona ' + graphBefore +
+      ' iteracji. Pierwsze próby mostów: ' + bridgeDiagnosticsText +
+      '. Średnia reszta ważona ' + graphBefore +
       ' → ' + graphAverage + ', maksymalna reszta ' +
       (Number.isFinite(graph.maxResidualAfterDeg)
         ? graph.maxResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
