@@ -1651,13 +1651,15 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
   const preferredHorizontalFovDeg = Number.isFinite(matchOptions.preferredHorizontalFovDeg)
     ? matchOptions.preferredHorizontalFovDeg
     : STITCH_HORIZONTAL_FOV_DEG;
+  const thresholdDeg = Number.isFinite(matchOptions.thresholdDeg) ? matchOptions.thresholdDeg : 2.5;
+  const minimumInliers = Number.isFinite(matchOptions.minimumInliers) ? matchOptions.minimumInliers : 7;
   const estimate = estimateRelativeRotationAcrossFov(matches, {
     width: STITCH_FEATURE_WIDTH,
     height: STITCH_FEATURE_HEIGHT,
     preferredHorizontalFovDeg,
     horizontalFovCandidates,
-    thresholdDeg: Number.isFinite(matchOptions.thresholdDeg) ? matchOptions.thresholdDeg : 2.5,
-    minimumInliers: Number.isFinite(matchOptions.minimumInliers) ? matchOptions.minimumInliers : 7,
+    thresholdDeg,
+    minimumInliers,
     iterations: Number.isFinite(matchOptions.iterations) ? matchOptions.iterations : 280
   });
   return {
@@ -1666,6 +1668,8 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     toIndex: secondIndex,
     firstFeatureCount,
     secondFeatureCount,
+    thresholdDeg,
+    minimumInliers,
     matchCount: matches.length,
     inlierCount: estimate?.inlierCount || 0,
     rmseDeg: estimate?.rmseDeg ?? null,
@@ -1677,6 +1681,51 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     horizontalFovDeg: estimate?.horizontalFovDeg ?? null,
     testedFovDegs: estimate?.testedFovDegs || horizontalFovCandidates,
     fovCandidateDiagnostics: estimate?.candidateDiagnostics || []
+  };
+}
+
+function assessFeatureAlignmentQuality(alignment, strategy = {}) {
+  const thresholdDeg = Number.isFinite(strategy.thresholdDeg)
+    ? strategy.thresholdDeg
+    : Number.isFinite(alignment?.thresholdDeg) ? alignment.thresholdDeg : 2.5;
+  const minimumInliers = Number.isFinite(strategy.minimumInliers)
+    ? strategy.minimumInliers
+    : Number.isFinite(alignment?.minimumInliers) ? alignment.minimumInliers : 7;
+  const minimumInlierRatio = Number.isFinite(strategy.minimumInlierRatio)
+    ? strategy.minimumInlierRatio
+    : 0.15;
+  const minimumSpatialCoverage = Number.isFinite(strategy.minimumSpatialCoverage)
+    ? strategy.minimumSpatialCoverage
+    : 0.15;
+  const inlierCount = Number(alignment?.inlierCount || 0);
+  const matchCount = Number(alignment?.matchCount || 0);
+  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
+  const spatialCellsA = Number(alignment?.spatialCellsA || 0);
+  const spatialCellsB = Number(alignment?.spatialCellsB || 0);
+  const spatialCoverage = Number(alignment?.spatialCoverage || 0);
+  const rmseDeg = Number(alignment?.rmseDeg);
+  let rejectionReason = null;
+
+  if (!alignment?.rotation) rejectionReason = 'brak wiarygodnego obrotu';
+  else if (inlierCount < minimumInliers) rejectionReason = 'za mało inlierów';
+  else if (inlierRatio < minimumInlierRatio) rejectionReason = 'zbyt niski udział poprawnych dopasowań';
+  else if (spatialCellsA < 2 || spatialCellsB < 2 ||
+      spatialCoverage < minimumSpatialCoverage) {
+    rejectionReason = 'punkty są zbyt skupione w jednym fragmencie zdjęcia';
+  } else if (!Number.isFinite(rmseDeg) || rmseDeg > thresholdDeg * 0.65) {
+    rejectionReason = 'zbyt duży błąd geometryczny po dopasowaniu';
+  }
+
+  return {
+    accepted: rejectionReason === null,
+    rejectionReason,
+    thresholdDeg,
+    minimumInliers,
+    inlierRatio,
+    spatialCellsA,
+    spatialCellsB,
+    spatialCoverage,
+    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null
   };
 }
 
@@ -1997,22 +2046,103 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   const addAlignment = async spec => {
     stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
       (alignments.length + 1) + '/' + totalPairs + ' par…';
-    const alignment = attachSensorRotationDiagnostic(
-      buildFeatureAlignment(
+    const strategies = [
+      {
+        key: 'standard-2.5',
+        label: 'standardowy',
+        ratio: 0.84,
+        maxDistance: 88,
+        thresholdDeg: 2.5,
+        minimumInliers: 7,
+        minimumInlierRatio: 0.16,
+        iterations: 280
+      },
+      {
+        key: 'handheld-4.5',
+        label: 'ręczny 4,5°',
+        ratio: 0.90,
+        maxDistance: 104,
+        thresholdDeg: 4.5,
+        minimumInliers: 8,
+        minimumInlierRatio: 0.15,
+        iterations: 520
+      },
+      {
+        key: 'handheld-6.0',
+        label: 'ręczny 6°',
+        ratio: 1.00,
+        maxDistance: 128,
+        thresholdDeg: 6,
+        minimumInliers: 10,
+        minimumInlierRatio: 0.15,
+        iterations: 700
+      }
+    ];
+    const attempts = [];
+    let selected = null;
+    let bestAttempt = null;
+    let bestQuality = null;
+
+    for (const strategy of strategies) {
+      const attempt = attachSensorRotationDiagnostic(
+        buildFeatureAlignment(
+          spec.fromIndex,
+          spec.toIndex,
+          featureSets,
+          spec.regions,
+          spec.kind,
+          {
+            ratio: strategy.ratio,
+            maxDistance: strategy.maxDistance,
+            thresholdDeg: strategy.thresholdDeg,
+            minimumInliers: strategy.minimumInliers,
+            iterations: strategy.iterations,
+            preferredHorizontalFovDeg: sharedHorizontalFovDeg,
+            horizontalFovCandidates: [sharedHorizontalFovDeg]
+          }
+        ),
         spec.fromIndex,
         spec.toIndex,
-        featureSets,
-        spec.regions,
-        spec.kind,
-        {
-          preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-          horizontalFovCandidates: [sharedHorizontalFovDeg]
-        }
-      ),
-      spec.fromIndex,
-      spec.toIndex,
-      byIndex
-    );
+        byIndex
+      );
+      const quality = assessFeatureAlignmentQuality(attempt, strategy);
+      attempt.matchingStrategy = strategy.key;
+      attempt.alignmentQuality = quality;
+      attempts.push({
+        strategy: strategy.key,
+        label: strategy.label,
+        thresholdDeg: strategy.thresholdDeg,
+        matchCount: attempt.matchCount,
+        inlierCount: attempt.inlierCount,
+        spatialCellsA: attempt.spatialCellsA,
+        spatialCellsB: attempt.spatialCellsB,
+        spatialCoverage: attempt.spatialCoverage,
+        rmseDeg: attempt.rmseDeg,
+        accepted: quality.accepted,
+        rejectionReason: quality.rejectionReason
+      });
+
+      if (!bestAttempt ||
+          (quality.accepted && !bestQuality?.accepted) ||
+          (quality.accepted === Boolean(bestQuality?.accepted) &&
+            (attempt.inlierCount > bestAttempt.inlierCount ||
+              (attempt.inlierCount === bestAttempt.inlierCount &&
+                attempt.spatialCoverage > bestAttempt.spatialCoverage)))) {
+        bestAttempt = attempt;
+        bestQuality = quality;
+      }
+      if (quality.accepted) {
+        selected = attempt;
+        break;
+      }
+    }
+
+    const alignment = selected || bestAttempt;
+    alignment.recoveryAttempts = attempts;
+    if (!bestQuality?.accepted) {
+      alignment.rotation = null;
+      alignment.bridgeRejectionReason = bestQuality?.rejectionReason || 'brak wiarygodnej geometrii';
+    }
     alignments.push(alignment);
 
     if (alignment.rotation) {
@@ -2087,8 +2217,36 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       ' · ' + beforeComponents + ' grup · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
 
     const bridgeStrategies = [
-      { key: 'mutual-0.90-104', label: 'standardowy', ratio: 0.90, maxDistance: 104, minimumInliers: 7 },
-      { key: 'mutual-1.00-128', label: 'rozszerzony', ratio: 1.00, maxDistance: 128, minimumInliers: 8 }
+      {
+        key: 'mutual-0.90-104',
+        label: 'standardowy 2,5°',
+        ratio: 0.90,
+        maxDistance: 104,
+        thresholdDeg: 2.5,
+        minimumInliers: 7,
+        minimumInlierRatio: 0.16,
+        iterations: 700
+      },
+      {
+        key: 'mutual-1.00-128',
+        label: 'rozszerzony 4,5°',
+        ratio: 1.00,
+        maxDistance: 128,
+        thresholdDeg: 4.5,
+        minimumInliers: 8,
+        minimumInlierRatio: 0.15,
+        iterations: 850
+      },
+      {
+        key: 'handheld-1.00-136',
+        label: 'ręczny 6°',
+        ratio: 1.00,
+        maxDistance: 136,
+        thresholdDeg: 6,
+        minimumInliers: 10,
+        minimumInlierRatio: 0.15,
+        iterations: 950
+      }
     ];
     const bridgePasses = [];
     let alignment = null;
@@ -2104,9 +2262,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
           {
             ratio: strategy.ratio,
             maxDistance: strategy.maxDistance,
-            thresholdDeg: 2.5,
+            thresholdDeg: strategy.thresholdDeg,
             minimumInliers: strategy.minimumInliers,
-            iterations: 700,
+            iterations: strategy.iterations,
             preferredHorizontalFovDeg: sharedHorizontalFovDeg,
             horizontalFovCandidates: [sharedHorizontalFovDeg]
           }
@@ -2115,28 +2273,25 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         candidate.toIndex,
         byIndex
       );
+      const quality = assessFeatureAlignmentQuality(attempt, strategy);
       const hasRotation = Boolean(attempt.rotation);
-      const spatiallySupported = hasRotation &&
-        attempt.inlierCount >= 8 &&
-        attempt.spatialCellsA >= 2 &&
-        attempt.spatialCellsB >= 2 &&
-        attempt.spatialCoverage >= 0.15;
+      const spatiallySupported = quality.accepted;
+      attempt.alignmentQuality = quality;
+      attempt.matchingStrategy = strategy.key;
       bridgePasses.push({
         strategy: strategy.key,
         label: strategy.label,
+        thresholdDeg: strategy.thresholdDeg,
         matchCount: attempt.matchCount,
         inlierCount: attempt.inlierCount,
+        inlierRatio: quality.inlierRatio,
         spatialCellsA: attempt.spatialCellsA,
         spatialCellsB: attempt.spatialCellsB,
         spatialCoverage: attempt.spatialCoverage,
         rmseDeg: attempt.rmseDeg,
         rotationFound: hasRotation,
         accepted: spatiallySupported,
-        rejectionReason: !hasRotation
-          ? 'brak wiarygodnego obrotu'
-          : !spatiallySupported
-            ? 'za mało inlierów lub zbyt skupione punkty'
-            : null
+        rejectionReason: quality.rejectionReason
       });
       if (hasRotation && !spatiallySupported) {
         attempt.rotation = null;
@@ -2150,7 +2305,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
                 attempt.matchCount > alignment.matchCount)))) {
         alignment = attempt;
       }
-      if (attempt.rotation) break;
+      if (spatiallySupported) break;
     }
     alignment.bridgeMatchStrategy = bridgePasses.find(item => item.accepted)?.strategy ||
       bridgePasses[bridgePasses.length - 1]?.strategy || 'none';
@@ -2229,6 +2384,12 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     minimumHorizontalFovDeg,
     fovCalibration
   });
+  summary.manualRecoveryPairs = alignments.filter(item =>
+    item.rotation && item.matchingStrategy && item.matchingStrategy !== 'standard-2.5'
+  ).length;
+  summary.qualityRejectedPairs = alignments.filter(item =>
+    item.alignmentQuality && !item.alignmentQuality.accepted
+  ).length;
   return {
     poses,
     summary: {
@@ -2493,7 +2654,8 @@ async function buildLocalSphericalPreview() {
           ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
             item.componentsBefore + '→' + item.componentsAfter
           : ' · ' + (item.matcherPasses || []).map(pass =>
-            pass.label + ': ' + pass.matchCount + ' dopasowań, ' +
+            pass.label + ' (' + pass.thresholdDeg.toFixed(1).replace('.', ',') + '°): ' +
+            pass.matchCount + ' dopasowań, ' +
             pass.inlierCount + ' inlierów, pola ' + pass.spatialCellsA + '/' +
             pass.spatialCellsB + ', rozkład ' +
             (Number.isFinite(pass.spatialCoverage)
