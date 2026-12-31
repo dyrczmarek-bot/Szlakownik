@@ -19,7 +19,8 @@ import {
   getAspectPreservingDimensions,
   summarizePanoramaFrameMetadata,
   summarizePoseGraphEdgeResiduals,
-  summarizeRemainingBridgeCandidates
+  summarizeRemainingBridgeCandidates,
+  pruneInconsistentPoseGraphLoopEdges
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -1715,7 +1716,7 @@ function attachSensorRotationDiagnostic(alignment, firstIndex, secondIndex, byIn
 }
 
 function summarizeFeatureAlignments(alignments, graph, options = {}) {
-  const used = alignments.filter(item => item.rotation);
+  const used = alignments.filter(item => item.rotation && !item.graphRejectedReason);
   const inliers = used.reduce((sum, item) => sum + item.inlierCount, 0);
   const rmseValues = used.map(item => item.rmseDeg).filter(Number.isFinite);
   const edgeByKind = new Map(graph.edgeResiduals.map(item => [item.kind, item]));
@@ -1768,6 +1769,16 @@ function summarizeFeatureAlignments(alignments, graph, options = {}) {
         firstFeatureCount: item.firstFeatureCount,
         secondFeatureCount: item.secondFeatureCount,
         matchCount: item.matchCount
+      })),
+    graphRejectedEdges: alignments
+      .filter(item => item.graphRejectedReason)
+      .map(item => ({
+        kind: item.kind,
+        fromFrame: item.fromIndex + 1,
+        toFrame: item.toIndex + 1,
+        residualDeg: item.graphRejectedResidualDeg,
+        initialResidualDeg: item.graphRejectedInitialResidualDeg,
+        reason: item.graphRejectedReason
       })),
     lowConfidence: used
       .filter(item => item.confidence < 0.55 || item.rmseDeg > 1.5)
@@ -2406,7 +2417,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     { minimumVisualMatchCount: 4, limit: 12 }
   );
 
-  const graph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
+  const initialGraph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
     fixedNodeIds: [0],
     priorWeight: 0.035,
     huberDeltaDeg: 2.5,
@@ -2415,6 +2426,34 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     maxUpdateDeg: 4,
     convergenceDeg: 0.015
   });
+  const graphPruning = pruneInconsistentPoseGraphLoopEdges(
+    Array.from(initialPoses.keys()),
+    graphEdges,
+    initialGraph,
+    { residualThresholdDeg: 12, severeResidualDeg: 45, maximumWeakEdgeWeight: 0.25 }
+  );
+  for (const rejected of graphPruning.removedEdges) {
+    const alignment = alignments.find(item =>
+      (item.fromIndex === rejected.fromIndex && item.toIndex === rejected.toIndex) ||
+      (item.fromIndex === rejected.toIndex && item.toIndex === rejected.fromIndex)
+    );
+    if (alignment) {
+      alignment.graphRejectedReason = rejected.reason;
+      alignment.graphRejectedResidualDeg = rejected.residualDeg;
+      alignment.graphRejectedInitialResidualDeg = rejected.initialResidualDeg;
+    }
+  }
+  const graph = graphPruning.removedEdges.length
+    ? optimizeRotationPoseGraph(initialPoses, graphPruning.edges, {
+        fixedNodeIds: [0],
+        priorWeight: 0.035,
+        huberDeltaDeg: 2.5,
+        iterations: 48,
+        damping: 0.72,
+        maxUpdateDeg: 4,
+        convergenceDeg: 0.015
+      })
+    : initialGraph;
   const poses = new Map(
     Array.from(graph.poses, ([index, matrix]) => [index, poseFromMatrix(matrix)])
   );
@@ -2425,8 +2464,13 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     frameRecords: records
   });
   summary.manualRecoveryPairs = alignments.filter(item =>
-    item.rotation && item.matchingStrategy && item.matchingStrategy !== 'standard-2.5'
+    item.rotation && !item.graphRejectedReason && item.matchingStrategy && item.matchingStrategy !== 'standard-2.5'
   ).length;
+  summary.graphRejectedEdges = graphPruning.removedEdges;
+  summary.graphPruningBeforeComponents = graphPruning.beforeComponentCount;
+  summary.graphPruningAfterComponents = graphPruning.afterComponentCount;
+  summary.graphPruningBeforeCycleRank = graphPruning.beforeCycleRank;
+  summary.graphPruningAfterCycleRank = graphPruning.afterCycleRank;
   summary.qualityRejectedPairs = alignments.filter(item =>
     item.alignmentQuality && !item.alignmentQuality.accepted
   ).length;
@@ -2725,6 +2769,13 @@ async function buildLocalSphericalPreview() {
     const componentMembersText = (alignment.componentFrameNumbers || [])
       .map((component, index) => 'G' + (index + 1) + '[' + component.join(',') + ']')
       .join(' · ') || 'brak danych';
+    const graphRejectedText = (alignment.graphRejectedEdges || []).length
+      ? alignment.graphRejectedEdges.map(item =>
+          item.fromFrame + '↔' + item.toFrame + ' (' +
+          item.residualDeg.toFixed(2).replace('.', ',') + '°; ' +
+          item.reason + ')'
+        ).join(' · ')
+      : 'brak';
     const edgeResidualText = alignment.edgeResidualDiagnostics?.worstEdges?.length
       ? alignment.edgeResidualDiagnostics.worstEdges.map(item =>
           item.fromFrame + '↔' + item.toFrame + ' ' +
@@ -2866,6 +2917,8 @@ async function buildLocalSphericalPreview() {
       '. Skład rozłącznych grup: ' + componentMembersText +
       '. Największe reszty zaakceptowanych krawędzi (po optymalizacji): ' +
       edgeResidualText +
+      '. Odrzucone niespójne połączenia pętli (bez rozrywania grup): ' +
+      graphRejectedText +
       '. Metadane zapisane przy zdjęciach: ' + frameMetadataText +
       '. Budżet wyszukiwania mostów: ' + bridgeBudgetText +
       '. Pozostali kandydaci między grupami: ' + remainingBridgeText +
