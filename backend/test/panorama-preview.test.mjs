@@ -145,7 +145,7 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
 
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /async function saveFrame\\(\\s*sessionId,\\s*index,\\s*blob,\\s*width,\\s*height,\\s*orientation = null,\\s*cameraInfo = null\\s*\\)/);
+  assert.match(source, /async function saveFrame\(\s*sessionId,\s*index,\s*blob,\s*width,\s*height,\s*orientation = null,\s*cameraInfo = null\s*\)/);
   assert.match(source, /orientation,/);
   assert.match(source, /const capturedOrientation = normalizeOrientation\(latestCaptureOrientation\)/);
   assert.match(source, /orientationMatrix/);
