@@ -13,6 +13,7 @@ import {
   isSphericalPreviewReady,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
+  inspectRotationPoseGraph,
   selectPoseGraphCandidatePairs,
   rankVisualOverlapCandidates,
   assessFeatureAlignmentQuality,
@@ -2142,13 +2143,63 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       const confidence = 0.35 + 0.65 * alignment.confidence;
       const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
       const weight = Math.max(0.08, Math.min(1, support * confidence * residualWeight));
-      graphEdges.push({
+      const proposedEdge = {
         fromIndex: spec.fromIndex,
         toIndex: spec.toIndex,
         rotation: alignment.rotation,
         weight,
         kind: spec.kind
-      });
+      };
+
+      // Initial capture-plan edges can also create false loop closures.
+      // Check only edges whose endpoints are already connected: an ordinary
+      // bridge between separate components has no independent loop evidence.
+      const currentConnectivity = inspectRotationPoseGraph(
+        Array.from(initialPoses.keys()),
+        graphEdges
+      );
+      const closesCycle = currentConnectivity.componentByNode.get(spec.fromIndex) ===
+        currentConnectivity.componentByNode.get(spec.toIndex);
+      if (closesCycle) {
+        const provisionalGraph = optimizeRotationPoseGraph(
+          initialPoses,
+          [...graphEdges, proposedEdge],
+          {
+            fixedNodeIds: [0],
+            priorWeight: 0.035,
+            huberDeltaDeg: 2.5,
+            iterations: 48,
+            damping: 0.72,
+            maxUpdateDeg: 4,
+            convergenceDeg: 0.015
+          }
+        );
+        const candidateResidual = provisionalGraph.edgeResiduals.find(item =>
+          (item.fromIndex === spec.fromIndex && item.toIndex === spec.toIndex) ||
+          (item.fromIndex === spec.toIndex && item.toIndex === spec.fromIndex)
+        );
+        const consistency = assessPoseGraphCandidateConsistency(
+          candidateResidual?.residualDeg,
+          { maximumResidualDeg: 20 }
+        );
+        alignment.initialLoopCheck = {
+          accepted: consistency.accepted,
+          residualDeg: consistency.residualDeg,
+          maximumResidualDeg: consistency.maximumResidualDeg
+        };
+        if (!consistency.accepted) {
+          alignment.graphRejectedReason = consistency.rejectionReason;
+          alignment.graphRejectedResidualDeg = consistency.residualDeg;
+          alignment.graphRejectedInitialResidualDeg =
+            Number.isFinite(candidateResidual?.initialResidualDeg)
+              ? candidateResidual.initialResidualDeg
+              : null;
+        } else {
+          graphEdges.push(proposedEdge);
+        }
+      } else {
+        graphEdges.push(proposedEdge);
+      }
     }
     await new Promise(resolve => setTimeout(resolve, 0));
   };
@@ -2550,6 +2601,10 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   summary.manualRecoveryPairs = alignments.filter(item =>
     item.rotation && !item.graphRejectedReason && item.matchingStrategy && item.matchingStrategy !== 'standard-2.5'
   ).length;
+  summary.initialLoopCycleChecks = alignments.filter(item => item.initialLoopCheck).length;
+  summary.initialLoopCycleRejections = alignments.filter(item =>
+    item.initialLoopCheck && !item.initialLoopCheck.accepted
+  ).length;
   summary.graphPruningBeforeComponents = graphPruning.beforeComponentCount;
   summary.graphPruningAfterComponents = graphPruning.afterComponentCount;
   summary.graphPruningBeforeCycleRank = graphPruning.beforeCycleRank;
@@ -2889,6 +2944,9 @@ async function buildLocalSphericalPreview() {
             : 'brak reszty') + '; ' + item.reason + ')'
         ).join(' · ')
       : 'brak';
+    const initialLoopCheckText =
+      (alignment.initialLoopCycleChecks || 0) + ' sprawdzonych, ' +
+      (alignment.initialLoopCycleRejections || 0) + ' odrzuconych';
     const edgeResidualText = alignment.edgeResidualDiagnostics?.worstEdges?.length
       ? alignment.edgeResidualDiagnostics.worstEdges.map(item =>
           item.fromFrame + '↔' + item.toFrame + ' ' +
@@ -3035,6 +3093,7 @@ async function buildLocalSphericalPreview() {
       edgeResidualText +
       '. Odrzucone niespójne połączenia pętli (bez rozrywania grup): ' +
       graphRejectedText +
+      '. Kontrole pętli z planu: ' + initialLoopCheckText +
       '. Metadane zapisane przy zdjęciach: ' + frameMetadataText +
       '. Budżet wyszukiwania mostów: ' + bridgeBudgetText +
       '. Pozostali kandydaci między grupami: ' + remainingBridgeText +
