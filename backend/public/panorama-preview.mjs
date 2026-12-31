@@ -2823,6 +2823,9 @@ async function buildLocalSphericalPreview() {
               : 'brak') + '/' + (Number.isFinite(pass.maximumRmseDeg)
               ? pass.maximumRmseDeg.toFixed(2).replace('.', ',') + '°'
               : 'brak') +
+            ', FOV/inlierzy ' + (pass.fovCandidateSummary || []).map(item =>
+              item.horizontalFovDeg.toFixed(0) + '°:' + item.inlierCount
+            ).join('/') +
               (pass.accepted
                 ? ' · PRZYJĘTO LOKALNIE'
                 : ' · ODRZUCONO (' +
