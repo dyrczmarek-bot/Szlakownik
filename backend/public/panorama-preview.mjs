@@ -1674,7 +1674,8 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     spatialCoverage: estimate?.spatialCoverage || 0,
     rotation: estimate?.rotation || null,
     horizontalFovDeg: estimate?.horizontalFovDeg ?? null,
-    testedFovDegs: estimate?.testedFovDegs || horizontalFovCandidates
+    testedFovDegs: estimate?.testedFovDegs || horizontalFovCandidates,
+    fovCandidateDiagnostics: estimate?.candidateDiagnostics || []
   };
 }
 
@@ -1917,6 +1918,54 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     maximumRmseDeg: 2.5,
     minimumHorizontalFovDeg
   });
+  const fovCandidateStats = new Map();
+  for (const alignment of calibrationAlignments) {
+    for (const candidate of alignment.fovCandidateDiagnostics || []) {
+      const current = fovCandidateStats.get(candidate.horizontalFovDeg) || {
+        horizontalFovDeg: candidate.horizontalFovDeg,
+        testedPairs: 0,
+        acceptedPairs: 0,
+        totalInliers: 0,
+        totalSupportScore: 0,
+        coverageSamples: 0,
+        totalSpatialCoverage: 0,
+        rmseSamples: 0,
+        totalRmseDeg: 0
+      };
+      current.testedPairs += 1;
+      if (candidate.accepted) {
+        current.acceptedPairs += 1;
+        current.totalInliers += candidate.inlierCount;
+        current.totalSupportScore += candidate.supportScore;
+        if (Number.isFinite(candidate.spatialCoverage)) {
+          current.coverageSamples += 1;
+          current.totalSpatialCoverage += candidate.spatialCoverage;
+        }
+        if (Number.isFinite(candidate.rmseDeg)) {
+          current.rmseSamples += 1;
+          current.totalRmseDeg += candidate.rmseDeg;
+        }
+      }
+      fovCandidateStats.set(candidate.horizontalFovDeg, current);
+    }
+  }
+  fovCalibration.candidateDiagnostics = Array.from(fovCandidateStats.values())
+    .map(item => ({
+      horizontalFovDeg: item.horizontalFovDeg,
+      testedPairs: item.testedPairs,
+      acceptedPairs: item.acceptedPairs,
+      averageInliers: item.acceptedPairs ? item.totalInliers / item.acceptedPairs : 0,
+      averageSupportScore: item.acceptedPairs
+        ? item.totalSupportScore / item.acceptedPairs
+        : 0,
+      averageSpatialCoverage: item.coverageSamples
+        ? item.totalSpatialCoverage / item.coverageSamples
+        : null,
+      averageRmseDeg: item.rmseSamples
+        ? item.totalRmseDeg / item.rmseSamples
+        : null
+    }))
+    .sort((left, right) => left.horizontalFovDeg - right.horizontalFovDeg);
   const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg;
 
   const addAlignment = async spec => {
@@ -1972,6 +2021,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   let additionalAttempts = 0;
   let additionalConnections = 0;
   let additionalLoopEdges = 0;
+  let additionalCrossComponentAttempts = 0;
+  let additionalFailedAlignments = 0;
+  let additionalAcceptedEdges = 0;
+  let additionalCandidatePoolMax = 0;
+  const additionalCandidateDiagnostics = [];
   for (; additionalAttempts < maxAdditionalAttempts; additionalAttempts += 1) {
     const candidateSet = selectPoseGraphCandidatePairs(
       candidatePoses,
@@ -1995,6 +2049,10 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     if (!candidate) break;
 
     const beforeComponents = candidateSet.componentCount;
+    const crossesComponents = Boolean(candidate.crossesComponents);
+    const crossCandidateCount = candidateSet.candidates.filter(item => item.crossesComponents).length;
+    additionalCandidatePoolMax = Math.max(additionalCandidatePoolMax, crossCandidateCount);
+    if (crossesComponents) additionalCrossComponentAttempts += 1;
     const bridgeKind = 'graf dodatkowy · ' + (candidate.fromIndex + 1) +
       '↔' + (candidate.toIndex + 1) + ' · ' + candidate.angleDeg.toFixed(1) + '°';
     stitchStatus.textContent = 'Wyszukiwanie dodatkowych połączeń: ' +
@@ -2023,7 +2081,23 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       byIndex
     );
     alignments.push(alignment);
+    const attemptDiagnostic = {
+      fromIndex: candidate.fromIndex,
+      toIndex: candidate.toIndex,
+      centerAngleDeg: candidate.angleDeg,
+      crossesComponents,
+      componentPairKey: candidate.componentPairKey || null,
+      componentsBefore: beforeComponents,
+      matchCount: alignment.matchCount,
+      inlierCount: alignment.inlierCount,
+      rmseDeg: alignment.rmseDeg,
+      spatialCoverage: alignment.spatialCoverage,
+      accepted: Boolean(alignment.rotation),
+      componentsAfter: beforeComponents
+    };
+    if (!alignment.rotation) additionalFailedAlignments += 1;
     if (alignment.rotation) {
+      additionalAcceptedEdges += 1;
       const support = Math.sqrt(Math.min(1, alignment.inlierCount / 18));
       const confidence = 0.35 + 0.65 * alignment.confidence;
       const residualWeight = 1 / (1 + Math.pow(alignment.rmseDeg / 1.5, 2));
@@ -2053,9 +2127,11 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         alignments,
         { maxCenterAngleDeg: 108, limit: 1 }
       );
+      attemptDiagnostic.componentsAfter = afterConnectivity.componentCount;
       if (afterConnectivity.componentCount < beforeComponents) additionalConnections += 1;
       else additionalLoopEdges += 1;
     }
+    additionalCandidateDiagnostics.push(attemptDiagnostic);
     await new Promise(resolve => setTimeout(resolve, 0));
   }
 
@@ -2085,7 +2161,12 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       sourceAspectRatio: STITCH_SOURCE_ASPECT_RATIO,
       additionalAttempts,
       additionalConnections,
-      additionalLoopEdges
+      additionalLoopEdges,
+      additionalCrossComponentAttempts,
+      additionalFailedAlignments,
+      additionalAcceptedEdges,
+      additionalCandidatePoolMax,
+      additionalCandidateDiagnostics
     }
   };
 }
@@ -2312,6 +2393,18 @@ async function buildLocalSphericalPreview() {
         ).join(' · ')
       : 'brak';
     const graph = alignment.graph;
+    const bridgeDiagnosticsText = (alignment.additionalCandidateDiagnostics || [])
+      .slice(0, 10)
+      .map(item =>
+        (item.fromIndex + 1) + '↔' + (item.toIndex + 1) + ' ' +
+        item.centerAngleDeg.toFixed(1) + '°' +
+        (item.crossesComponents ? ' między grupami' : ' kontrolne') +
+        (item.accepted
+          ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
+            item.componentsBefore + '→' + item.componentsAfter
+          : ' · brak dopasowania · ' + item.matchCount + ' par cech')
+      )
+      .join('; ') || 'brak dodatkowych prób';
     const fovDecisionText = alignment.fovCalibration.usedFallback
       ? ' (użyto wartości zapasowej 68° — brak wiarygodnych oszacowań; pole widzenia wymaga potwierdzenia)'
       : alignment.fovCalibration.layoutSupported === false
@@ -2336,7 +2429,15 @@ async function buildLocalSphericalPreview() {
       ', średni błąd dopasowania: ' + meanRmse +
       '. Wspólne FOV użyte do projekcji: ' + alignment.horizontalFovDeg.toFixed(1).replace('.', ',') +
       '°' + fovDecisionText +
-      '. Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
+      '. Kandydaci kalibracji FOV (kąt: zaakceptowane pary/testowane pary; średnie inliery): ' +
+      (alignment.fovCalibration.candidateDiagnostics || []).map(item =>
+        item.horizontalFovDeg.toFixed(1) + '°: ' + item.acceptedPairs + '/' +
+        item.testedPairs + ', inliery ' + item.averageInliers.toFixed(1) +
+        ', rozkład ' + (Number.isFinite(item.averageSpatialCoverage)
+          ? (item.averageSpatialCoverage * 100).toFixed(0) + '%'
+          : 'brak')
+      ).join('; ') + '.' +
+      ' Proporcje obrazu w dopasowaniu: ' + alignment.featureWidth + '×' +
       alignment.featureHeight + ' px (oryginał ' +
       alignment.sourceAspectRatio.toFixed(3).replace('.', ',') +
       ':1, bez rozciągania). Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
@@ -2357,9 +2458,14 @@ async function buildLocalSphericalPreview() {
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +
       graph.componentSizes.join('/') + ' kadrów), ' + graph.cycleRank +
       ' cykli kontrolnych; dodatkowe próby ' + alignment.additionalAttempts +
-      ', nowe mosty ' + alignment.additionalConnections + ', połączenia kontrolne ' +
+      ', nowe mosty ' + alignment.additionalConnections + ', próby między grupami ' +
+      alignment.additionalCrossComponentAttempts + ', dodatkowe dopasowania odrzucone ' +
+      alignment.additionalFailedAlignments + ', zaakceptowane dodatkowe krawędzie ' +
+      alignment.additionalAcceptedEdges + ', maks. kandydatów między grupami ' +
+      alignment.additionalCandidatePoolMax + ', połączenia kontrolne ' +
       alignment.additionalLoopEdges + ', ' + graph.iterations +
-      ' iteracji; średnia reszta ważona ' + graphBefore +
+      ' iteracji. Pierwsze próby mostów: ' + bridgeDiagnosticsText +
+      '. Średnia reszta ważona ' + graphBefore +
       ' → ' + graphAverage + ', maksymalna reszta ' +
       (Number.isFinite(graph.maxResidualAfterDeg)
         ? graph.maxResidualAfterDeg.toFixed(2).replace('.', ',') + '°'
