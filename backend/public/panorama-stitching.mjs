@@ -313,7 +313,7 @@ function assessMultiFovSparseConsensus(alignment, strategy = {}) {
     : 2.5;
   const maximumFovRmseDeg = Number.isFinite(strategy.sparseConsensusMaximumFovRmseDeg)
     ? Math.max(0.25, strategy.sparseConsensusMaximumFovRmseDeg)
-    : 1.65;
+    : 1.80;
   const minimumCellsPerFrame = Number.isFinite(strategy.sparseConsensusMinimumSpatialCellsPerFrame)
     ? Math.max(2, Math.floor(strategy.sparseConsensusMinimumSpatialCellsPerFrame))
     : 4;
