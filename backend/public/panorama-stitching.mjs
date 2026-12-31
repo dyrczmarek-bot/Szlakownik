@@ -981,6 +981,104 @@ export function isSphericalPreviewReady(
  * Summarizes capture metadata without reading, decoding, or changing image blobs.
  * Frame indices are rendered as one-based numbers for the user-facing report.
  */
+/**
+ * Removes only strongly inconsistent redundant pose-graph edges.
+ *
+ * A bad loop-closure can pull an otherwise useful component apart. We first
+ * optimize the complete graph, then inspect post-optimization residuals.
+ * An edge is eligible only when its residual is extreme, or when it is both
+ * clearly inconsistent and weakly weighted. It is removed only if the same
+ * connected-component partition is preserved, so this pass can never split
+ * a component or pretend that missing visual evidence has been recovered.
+ */
+export function pruneInconsistentPoseGraphLoopEdges(nodeIds, edges, optimizedGraph, options = {}) {
+  if (!Array.isArray(nodeIds) || nodeIds.length < 2 || !Array.isArray(edges)) {
+    throw new TypeError('Kontrola błędnych połączeń wymaga listy kadrów i krawędzi grafu.');
+  }
+
+  const residualThresholdDeg = Number.isFinite(options.residualThresholdDeg)
+    ? Math.max(1, options.residualThresholdDeg)
+    : 12;
+  const severeResidualDeg = Number.isFinite(options.severeResidualDeg)
+    ? Math.max(residualThresholdDeg, options.severeResidualDeg)
+    : 45;
+  const maximumWeakEdgeWeight = Number.isFinite(options.maximumWeakEdgeWeight)
+    ? Math.max(0, options.maximumWeakEdgeWeight)
+    : 0.25;
+  const pairKey = (left, right) => left < right
+    ? left + ':' + right
+    : right + ':' + left;
+  const samePartition = (left, right) => {
+    if (left.componentCount !== right.componentCount) return false;
+    for (let first = 0; first < nodeIds.length; first += 1) {
+      for (let second = first + 1; second < nodeIds.length; second += 1) {
+        const sameBefore = left.componentByNode.get(nodeIds[first]) ===
+          left.componentByNode.get(nodeIds[second]);
+        const sameAfter = right.componentByNode.get(nodeIds[first]) ===
+          right.componentByNode.get(nodeIds[second]);
+        if (sameBefore !== sameAfter) return false;
+      }
+    }
+    return true;
+  };
+
+  const retainedEdges = edges.slice();
+  const beforeConnectivity = inspectRotationPoseGraph(nodeIds, retainedEdges);
+  const residuals = (Array.isArray(optimizedGraph?.edgeResiduals)
+    ? optimizedGraph.edgeResiduals
+    : []).slice().sort((left, right) =>
+      (Number(right?.residualDeg) || 0) - (Number(left?.residualDeg) || 0)
+    );
+  const removedEdges = [];
+
+  for (const residual of residuals) {
+    if (!Number.isFinite(residual?.residualDeg)) continue;
+    const edgeIndex = retainedEdges.findIndex(edge =>
+      pairKey(edge.fromIndex, edge.toIndex) === pairKey(residual.fromIndex, residual.toIndex)
+    );
+    if (edgeIndex < 0) continue;
+
+    const edge = retainedEdges[edgeIndex];
+    const weight = Number.isFinite(edge.weight) ? edge.weight : 1;
+    const severe = residual.residualDeg >= severeResidualDeg;
+    const weakAndInconsistent = residual.residualDeg >= residualThresholdDeg &&
+      weight <= maximumWeakEdgeWeight;
+    if (!severe && !weakAndInconsistent) continue;
+
+    const proposedEdges = retainedEdges.filter((_, index) => index !== edgeIndex);
+    const proposedConnectivity = inspectRotationPoseGraph(nodeIds, proposedEdges);
+    if (!samePartition(beforeConnectivity, proposedConnectivity)) continue;
+
+    retainedEdges.splice(edgeIndex, 1);
+    removedEdges.push({
+      fromIndex: edge.fromIndex,
+      toIndex: edge.toIndex,
+      kind: edge.kind || residual.kind || null,
+      residualDeg: residual.residualDeg,
+      initialResidualDeg: Number.isFinite(residual.initialResidualDeg)
+        ? residual.initialResidualDeg
+        : null,
+      weight,
+      reason: severe
+        ? 'skrajnie niespójna krawędź pętli'
+        : 'słaba i niespójna krawędź pętli'
+    });
+  }
+
+  const afterConnectivity = inspectRotationPoseGraph(nodeIds, retainedEdges);
+  return {
+    edges: retainedEdges,
+    removedEdges,
+    beforeComponentCount: beforeConnectivity.componentCount,
+    afterComponentCount: afterConnectivity.componentCount,
+    beforeCycleRank: beforeConnectivity.cycleRank,
+    afterCycleRank: afterConnectivity.cycleRank,
+    residualThresholdDeg,
+    severeResidualDeg,
+    maximumWeakEdgeWeight
+  };
+}
+
 export function summarizePanoramaFrameMetadata(frameRecords) {
   const frames = Array.isArray(frameRecords) ? frameRecords : [];
   const frameNumber = (frame, index) =>
