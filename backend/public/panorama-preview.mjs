@@ -22,7 +22,7 @@ import {
   summarizeRemainingBridgeCandidates,
   pruneInconsistentPoseGraphLoopEdges,
   assessPoseGraphCandidateConsistency,
-  selectBridgeHorizontalFovCandidates
+  selectSharedPoseGraphFovCandidates
 } from './panorama-stitching.mjs';
 
 const DB_NAME = 'szlakownik_panorama_camera_test_v1';
@@ -2020,11 +2020,10 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     fovCalibration.fallbackReason = fovCandidateSelection.reason;
   }
   const sharedHorizontalFovDeg = fovCalibration.horizontalFovDeg;
-  const bridgeHorizontalFovCandidates = selectBridgeHorizontalFovCandidates(
-    fovCalibration.candidateDiagnostics,
-    sharedHorizontalFovDeg,
-    { maximumCandidates: 5, minimumAcceptedPairs: 8, minimumScoreRatio: 0.72 }
-  );
+  // Calibration can compare many FOV values, but every accepted graph edge
+  // must use the same shared camera intrinsics. Never mix pairwise FOV winners.
+  const poseGraphFovCandidates = selectSharedPoseGraphFovCandidates(sharedHorizontalFovDeg);
+  const bridgeHorizontalFovCandidates = poseGraphFovCandidates;
 
   const addAlignment = async spec => {
     stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
@@ -2084,7 +2083,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
             minimumInliers: strategy.minimumInliers,
             iterations: strategy.iterations,
             preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-            horizontalFovCandidates: bridgeHorizontalFovCandidates
+            horizontalFovCandidates: poseGraphFovCandidates
           }
         ),
         spec.fromIndex,
@@ -2322,7 +2321,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
             minimumInliers: strategy.minimumInliers,
             iterations: strategy.iterations,
             preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-            horizontalFovCandidates: bridgeHorizontalFovCandidates
+            horizontalFovCandidates: poseGraphFovCandidates
           }
         ),
         candidate.fromIndex,
