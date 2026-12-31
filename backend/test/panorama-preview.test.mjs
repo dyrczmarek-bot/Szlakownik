@@ -288,7 +288,7 @@ test('pose graph refinement returns bridge-search counters with its alignment su
 
 test('38-frame preview reports per-FOV calibration evidence and why bridge attempts fail', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /candidateDiagnostics: estimate\?\.candidateDiagnostics/);
+  assert.match(source, /fovCandidateDiagnostics: estimate\\?\\.candidateDiagnostics/);
   assert.match(source, /fovCandidateStats/);
   assert.match(source, /Kandydaci kalibracji FOV/);
   assert.match(source, /additionalCrossComponentAttempts/);
