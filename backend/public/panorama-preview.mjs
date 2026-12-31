@@ -68,6 +68,29 @@ const finishButton = $('finishButton');
 const reviewBackButton = $('reviewBackButton');
 const reviewStatus = $('reviewStatus');
 
+const cameraDiagnosticPanel = document.createElement('section');
+cameraDiagnosticPanel.className = 'panel';
+cameraDiagnosticPanel.style.marginTop = '14px';
+const cameraDiagnosticHeading = document.createElement('h2');
+cameraDiagnosticHeading.textContent = 'Diagnostyka tylnego aparatu';
+const cameraDiagnosticHelp = document.createElement('p');
+cameraDiagnosticHelp.className = 'note';
+cameraDiagnosticHelp.textContent = 'Sprawdza rozdzielczość strumienia, tryb tylnego aparatu i dostępny zoom. Gdy przeglądarka udostępnia sterowanie zoomem, ustawia 1×. Test nie wykonuje ani nie zapisuje zdjęć.';
+const cameraDiagnosticButton = document.createElement('button');
+cameraDiagnosticButton.type = 'button';
+cameraDiagnosticButton.textContent = 'Sprawdź aparat bez robienia zdjęć';
+const cameraDiagnosticOutput = document.createElement('pre');
+cameraDiagnosticOutput.className = 'status';
+cameraDiagnosticOutput.setAttribute('role', 'status');
+cameraDiagnosticOutput.setAttribute('aria-live', 'polite');
+cameraDiagnosticOutput.textContent = 'Diagnostyka nie została jeszcze uruchomiona.';
+cameraDiagnosticPanel.append(
+  cameraDiagnosticHeading,
+  cameraDiagnosticHelp,
+  cameraDiagnosticButton,
+  cameraDiagnosticOutput
+);
+reviewSummary.after(cameraDiagnosticPanel);
 
 const qualityPanel = document.createElement('section');
 qualityPanel.className = 'panel';
@@ -255,6 +278,7 @@ orientationCalibrateButton.addEventListener('click', () => {
 orientationStopButton.addEventListener('click', stopOrientationDiagnostics);
 
 let cameraStream = null;
+let currentCameraInfo = null;
 let currentSession = null;
 let currentIndex = 0;
 let retakeIndex = null;
@@ -275,6 +299,130 @@ function setStatus(node, message, state = 'info') {
   node.textContent = message;
   node.dataset.state = state;
 }
+
+function readCameraTrackInfo(track) {
+  const settings = typeof track?.getSettings === 'function' ? track.getSettings() : {};
+  const capabilities = typeof track?.getCapabilities === 'function'
+    ? track.getCapabilities()
+    : {};
+  const zoomRange = capabilities?.zoom &&
+    Number.isFinite(capabilities.zoom.min) &&
+    Number.isFinite(capabilities.zoom.max)
+    ? {
+        min: capabilities.zoom.min,
+        max: capabilities.zoom.max,
+        step: Number.isFinite(capabilities.zoom.step) ? capabilities.zoom.step : null
+      }
+    : null;
+  return {
+    facingMode: typeof settings.facingMode === 'string' ? settings.facingMode : null,
+    width: Number.isFinite(settings.width) ? settings.width : null,
+    height: Number.isFinite(settings.height) ? settings.height : null,
+    aspectRatio: Number.isFinite(settings.aspectRatio) ? settings.aspectRatio : null,
+    frameRate: Number.isFinite(settings.frameRate) ? settings.frameRate : null,
+    zoom: Number.isFinite(settings.zoom) ? settings.zoom : null,
+    zoomRange
+  };
+}
+
+async function prepareOneXCameraTrack(track) {
+  const before = readCameraTrackInfo(track);
+  const canSelectOneX = before.zoomRange &&
+    before.zoomRange.min <= 1 &&
+    before.zoomRange.max >= 1 &&
+    typeof track?.applyConstraints === 'function';
+  let zoomAction = 'unavailable';
+  let zoomError = null;
+
+  if (canSelectOneX) {
+    if (Number.isFinite(before.zoom) && Math.abs(before.zoom - 1) <= 0.02) {
+      zoomAction = 'already-one-x';
+    } else {
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: 1 }] });
+        zoomAction = 'set-to-one-x';
+      } catch (error) {
+        zoomAction = 'set-failed';
+        zoomError = error?.message || 'Chrome odrzucił ustawienie zoomu 1×.';
+      }
+    }
+  }
+
+  const after = readCameraTrackInfo(track);
+  const zoomOneXVerified = Number.isFinite(after.zoom)
+    ? Math.abs(after.zoom - 1) <= 0.02
+    : Boolean(after.zoomRange &&
+        Math.abs(after.zoomRange.min - 1) <= 0.02 &&
+        Math.abs(after.zoomRange.max - 1) <= 0.02);
+  return {
+    ...after,
+    zoomBefore: before.zoom,
+    zoomAction,
+    zoomError,
+    zoomOneXVerified
+  };
+}
+
+function formatCameraTrackInfo(info) {
+  const dimensions = Number.isFinite(info.width) && Number.isFinite(info.height)
+    ? info.width + '×' + info.height + ' px'
+    : 'brak danych';
+  const aspect = Number.isFinite(info.aspectRatio)
+    ? info.aspectRatio.toFixed(3).replace('.', ',')
+    : 'brak danych';
+  const zoomBefore = Number.isFinite(info.zoomBefore)
+    ? info.zoomBefore.toFixed(2).replace('.', ',') + '×'
+    : 'nieudostępniony';
+  const zoomAfter = Number.isFinite(info.zoom)
+    ? info.zoom.toFixed(2).replace('.', ',') + '×'
+    : 'nieudostępniony';
+  const range = info.zoomRange
+    ? info.zoomRange.min + '–' + info.zoomRange.max + '×'
+    : 'brak sterowania zoomem';
+  return [
+    'Tryb kamery: ' + (info.facingMode || 'nieudostępniony'),
+    'Rozdzielczość strumienia: ' + dimensions,
+    'Proporcje strumienia: ' + aspect,
+    'Zoom przed / po sprawdzeniu: ' + zoomBefore + ' / ' + zoomAfter,
+    'Zakres zoomu: ' + range,
+    'Próba ustawienia 1×: ' + info.zoomAction,
+    info.zoomOneXVerified
+      ? 'Weryfikacja 1×: potwierdzona'
+      : 'Weryfikacja 1×: niepotwierdzona — przeglądarka nie udostępniła wystarczających danych.',
+    info.zoomError ? 'Błąd ustawienia zoomu: ' + info.zoomError : ''
+  ].filter(Boolean).join('\\n');
+}
+
+async function runCameraDiagnostics() {
+  if (cameraDiagnosticButton.disabled) return;
+  cameraDiagnosticButton.disabled = true;
+  cameraDiagnosticOutput.textContent = 'Uruchamiam strumień aparatu bez wykonywania zdjęć…';
+  let stream = null;
+  try {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Diagnostyka aparatu wymaga HTTPS i obsługi kamery przez Chrome.');
+    }
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1600 },
+        height: { ideal: 2133 }
+      }
+    });
+    const track = stream.getVideoTracks()[0];
+    if (!track) throw new Error('Chrome nie zwrócił ścieżki tylnego aparatu.');
+    const info = await prepareOneXCameraTrack(track);
+    cameraDiagnosticOutput.textContent = formatCameraTrackInfo(info) +
+      '\\n\\nTest zakończony. Nie wykonano ani nie zapisano żadnego zdjęcia.';
+  } catch (error) {
+    cameraDiagnosticOutput.textContent = error?.message || 'Nie udało się sprawdzić parametrów aparatu.';
+  } finally {
+    for (const track of stream?.getTracks?.() || []) track.stop();
+    cameraDiagnosticButton.disabled = false;
+  }
+}
+cameraDiagnosticButton.addEventListener('click', runCameraDiagnostics);
 
 // The capture screen reuses the same absolute-orientation geometry as the
 // guided-point prototype. The 38-frame plan itself remains unchanged.
@@ -440,7 +588,15 @@ async function createSession() {
   }
 }
 
-async function saveFrame(sessionId, index, blob, width, height, orientation = null) {
+async function saveFrame(
+  sessionId,
+  index,
+  blob,
+  width,
+  height,
+  orientation = null,
+  cameraInfo = null
+) {
   const db = await openDatabase();
   try {
     const tx = db.transaction(['sessions', 'frames'], 'readwrite');
@@ -449,6 +605,7 @@ async function saveFrame(sessionId, index, blob, width, height, orientation = nu
     frames.put({
       sessionId, index, blob, width, height,
       orientation,
+      cameraInfo,
       byteSize: blob.size,
       mimeType: 'image/jpeg',
       capturedAt: Date.now()
@@ -562,6 +719,7 @@ function stopCaptureOrientationListeners() {
 }
 
 function stopCamera() {
+  currentCameraInfo = null;
   stopCaptureOrientationListeners();
   resetCaptureAlignment();
   if (guidanceAnimationFrame) cancelAnimationFrame(guidanceAnimationFrame);
@@ -806,10 +964,25 @@ async function startCamera() {
         height: { ideal: 2133 }
       }
     });
+    const cameraTrack = cameraStream.getVideoTracks()[0];
+    if (!cameraTrack) throw new Error('Chrome nie zwrócił ścieżki tylnego aparatu.');
+    currentCameraInfo = await prepareOneXCameraTrack(cameraTrack);
     video.srcObject = cameraStream;
     video.muted = true;
     video.playsInline = true;
     await video.play();
+    currentCameraInfo = {
+      ...currentCameraInfo,
+      videoWidth: video.videoWidth || null,
+      videoHeight: video.videoHeight || null,
+      videoAspectRatio: video.videoWidth && video.videoHeight
+        ? video.videoWidth / video.videoHeight
+        : null
+    };
+    if (currentSession && Number(currentSession.frameCount || 0) === 0) {
+      await updateSession(currentSession.id, { cameraInfo: currentCameraInfo });
+      currentSession.cameraInfo = currentCameraInfo;
+    }
     resizeCaptureStage();
     cameraStage.hidden = false;
     centreReticle.style.display = 'block';
@@ -820,7 +993,14 @@ async function startCamera() {
     orientationListenersActive = true;
     captureCalibrationButton.disabled = true;
     captureCalibrationButton.textContent = referenceOrientation ? 'Ustaw kierunek ponownie' : 'Ustaw kierunek początkowy';
-    setStatus(captureStatus, 'Aparat działa. Obracaj się wokół własnej osi i korzystaj ze znacznika.');
+    setStatus(
+      captureStatus,
+      'Aparat działa. ' + (currentCameraInfo.zoomOneXVerified
+        ? 'Zoom 1× potwierdzony. '
+        : 'Nie udało się potwierdzić zoomu 1×. ') +
+        'Strumień ' + (currentCameraInfo.videoWidth || '?') + '×' +
+        (currentCameraInfo.videoHeight || '?') + ' px. Obracaj się wokół własnej osi.'
+    );
     if (referenceOrientation) {
       setStatus(captureGuidanceStatus, 'Wczytano zapisaną kalibrację. Poczekaj na absolutny odczyt kompasu.');
     } else {
@@ -1985,12 +2165,30 @@ async function captureFrame() {
   }
   captureInProgress = true;
   captureButton.disabled = true;
-  setStatus(captureStatus, 'Zapisuję klatkę wyłącznie na tym telefonie…');
+  setStatus(captureStatus, 'Sprawdzam zgodność parametrów aparatu przed zapisem…');
   try {
+    const existingFrames = await listFrames(currentSession.id);
+    if (existingFrames.length && existingFrames.some(item => !item.cameraInfo)) {
+      throw new Error(
+        'Nie wykonuję ponownego zdjęcia do tej starej serii. Dotychczasowe ujęcia nie mają zapisanego zoomu aparatu, więc nowe zdjęcie mogłoby mieć inne pole widzenia. Zachowujemy wszystkie 38 oryginałów; nowy test wykonamy jako osobną serię po potwierdzeniu 1×.'
+      );
+    }
+    if (!currentCameraInfo) {
+      throw new Error('Brakuje odczytu parametrów aparatu. Uruchom aparat ponownie przed wykonaniem zdjęcia.');
+    }
+    setStatus(captureStatus, 'Zapisuję klatkę wyłącznie na tym telefonie…');
     const index = retakeIndex === null ? currentIndex : retakeIndex;
     const frame = await captureJpeg();
     const capturedOrientation = normalizeOrientation(latestCaptureOrientation);
-    await saveFrame(currentSession.id, index, frame.blob, frame.width, frame.height, capturedOrientation);
+    await saveFrame(
+      currentSession.id,
+      index,
+      frame.blob,
+      frame.width,
+      frame.height,
+      capturedOrientation,
+      currentCameraInfo
+    );
     const records = await listFrames(currentSession.id);
     currentSession.frameCount = records.length;
     currentSession.updatedAt = Date.now();
