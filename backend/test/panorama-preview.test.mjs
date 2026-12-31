@@ -337,3 +337,22 @@ test('camera diagnostic text uses actual line breaks instead of literal backslas
   assert.match(source, /\.filter\(Boolean\)\.join\(newline\)/);
   assert.match(source, /String\.fromCharCode\(10, 10\)/);
 });
+
+
+test('camera comparison lists every video input and opens each by exact deviceId without capturing photos', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /Pokaż wszystkie dostępne kamery/);
+  assert.match(source, /devices\.filter\(device => device\.kind === 'videoinput'\)/);
+  assert.match(source, /deviceId:\s*\{ exact: device\.deviceId \}/);
+  assert.match(source, /async function previewSpecificCamera\(device\)/);
+  assert.match(source, /Podgląd na żywo\. Nie wykonano ani nie zapisano żadnego zdjęcia\./);
+  assert.match(source, /Zatrzymaj podgląd kamery/);
+});
+
+test('camera comparison always stops the previous stream before opening another lens', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /function stopCameraChoicePreview\(\)/);
+  assert.match(source, /for \(const track of cameraChoiceStream\.getTracks\(\)\) track\.stop\(\)/);
+  assert.match(source, /previewSpecificCamera\(device\)\s*\{[\s\S]*?stopCameraChoicePreview\(\)/);
+  assert.match(source, /window\.addEventListener\('pagehide', stopCameraChoicePreview\)/);
+});
