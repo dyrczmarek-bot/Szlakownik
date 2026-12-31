@@ -6,6 +6,7 @@ import {
   matchBriefFeatures,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
+  compareFovEstimateReliability,
   estimateGlobalHorizontalFov,
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
@@ -280,6 +281,44 @@ test('rotation estimator reports how widely inliers are spread across both frame
   assert.ok(result.spatialCellsB >= 3);
   assert.ok(result.spatialCoverage > 0.2 && result.spatialCoverage <= 1);
   assert.ok(result.supportScore > 0);
+});
+
+test('FOV candidate ranking prefers spatial support over a larger but concentrated inlier count', () => {
+  const concentrated = {
+    horizontalFovDeg: 36,
+    estimate: {
+      inlierCount: 35,
+      spatialCoverage: 0.05,
+      supportScore: 35 * (0.55 + 0.45 * 0.05),
+      rmseDeg: 0.4
+    }
+  };
+  const distributed = {
+    horizontalFovDeg: 52,
+    estimate: {
+      inlierCount: 25,
+      spatialCoverage: 1,
+      supportScore: 25,
+      rmseDeg: 0.7
+    }
+  };
+  assert.ok(
+    compareFovEstimateReliability(distributed, concentrated, 68) < 0,
+    'distributed support should rank before a larger but locally concentrated consensus'
+  );
+});
+
+test('global FOV weighted median downweights spatially concentrated pair estimates', () => {
+  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const result = estimateGlobalHorizontalFov([
+    { rotation: identity, horizontalFovDeg: 36, inlierCount: 35, rmseDeg: 0.4,
+      confidence: 1, spatialCoverage: 0.05 },
+    { rotation: identity, horizontalFovDeg: 52, inlierCount: 25, rmseDeg: 0.7,
+      confidence: 1, spatialCoverage: 1 }
+  ]);
+  assert.equal(result.horizontalFovDeg, 52);
+  assert.equal(result.sampleCount, 2);
+  assert.ok(result.averageSpatialCoverage > 0.5);
 });
 
 test('adaptive FOV estimation recovers a camera rotation with a different true field of view', () => {

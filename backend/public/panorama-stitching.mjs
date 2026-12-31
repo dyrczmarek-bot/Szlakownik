@@ -545,6 +545,35 @@ export function estimateRelativeRotation(matches, options = {}) {
   };
 }
 
+export function compareFovEstimateReliability(left, right, preferredFovDeg = 68) {
+  const score = item => Number.isFinite(item?.estimate?.supportScore)
+    ? item.estimate.supportScore
+    : Math.max(0, Number(item?.estimate?.inlierCount || 0)) *
+      (0.55 + 0.45 * Math.max(0, Math.min(1,
+        Number.isFinite(item?.estimate?.spatialCoverage) ? item.estimate.spatialCoverage : 1
+      )));
+  const leftScore = score(left);
+  const rightScore = score(right);
+  if (Math.abs(rightScore - leftScore) > 1e-9) return rightScore - leftScore;
+
+  const leftCoverage = Number.isFinite(left?.estimate?.spatialCoverage)
+    ? left.estimate.spatialCoverage : 1;
+  const rightCoverage = Number.isFinite(right?.estimate?.spatialCoverage)
+    ? right.estimate.spatialCoverage : 1;
+  if (Math.abs(rightCoverage - leftCoverage) > 1e-9) return rightCoverage - leftCoverage;
+
+  const inlierDifference = (right?.estimate?.inlierCount || 0) -
+    (left?.estimate?.inlierCount || 0);
+  if (inlierDifference) return inlierDifference;
+
+  const rmseDifference = (left?.estimate?.rmseDeg ?? Infinity) -
+    (right?.estimate?.rmseDeg ?? Infinity);
+  if (Math.abs(rmseDifference) > 1e-9) return rmseDifference;
+
+  return Math.abs((left?.horizontalFovDeg ?? Infinity) - preferredFovDeg) -
+    Math.abs((right?.horizontalFovDeg ?? Infinity) - preferredFovDeg);
+}
+
 export function estimateRelativeRotationAcrossFov(matches, options = {}) {
   const preferredFov = Number.isFinite(options.preferredHorizontalFovDeg)
     ? options.preferredHorizontalFovDeg
@@ -566,11 +595,11 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
       horizontalFovDeg
     })
   })).filter(item => item.estimate);
+  // Rank focal-length hypotheses by spatially supported consensus first.
+  // Raw inlier count alone can prefer an overly narrow FOV when parallax creates
+  // a locally dense cluster of matches.
   attempts.sort((left, right) =>
-    right.estimate.inlierCount - left.estimate.inlierCount ||
-    left.estimate.rmseDeg - right.estimate.rmseDeg ||
-    Math.abs(left.horizontalFovDeg - preferredFov) -
-      Math.abs(right.horizontalFovDeg - preferredFov)
+    compareFovEstimateReliability(left, right, preferredFov)
   );
   const best = attempts[0] || null;
   return {
@@ -615,9 +644,14 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
       const confidence = Number.isFinite(item.confidence)
         ? Math.max(0.05, Math.min(1, item.confidence))
         : 1;
+      const spatialCoverage = Number.isFinite(item.spatialCoverage)
+        ? Math.max(0, Math.min(1, item.spatialCoverage))
+        : 1;
       return {
         horizontalFovDeg: item.horizontalFovDeg,
-        weight: Math.max(1, item.inlierCount) * confidence
+        spatialCoverage,
+        weight: Math.max(1, item.inlierCount) * confidence *
+          (0.55 + 0.45 * spatialCoverage)
       };
     })
     .sort((left, right) => left.horizontalFovDeg - right.horizontalFovDeg);
@@ -656,6 +690,10 @@ export function estimateGlobalHorizontalFov(alignments, options = {}) {
     minimumHorizontalFovDeg,
     sampleCount: samples.length,
     totalWeight,
+    averageSpatialCoverage: samples.reduce((sum, item) =>
+      sum + (Number.isFinite(item.spatialCoverage) ? item.spatialCoverage : 1) * item.weight,
+      0
+    ) / totalWeight,
     usedFallback: false,
     layoutSupported,
     fallbackReason: layoutSupported ? null : 'too-narrow-for-vertical-row-spacing'
