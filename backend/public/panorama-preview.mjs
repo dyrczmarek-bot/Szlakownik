@@ -2466,7 +2466,6 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   summary.manualRecoveryPairs = alignments.filter(item =>
     item.rotation && !item.graphRejectedReason && item.matchingStrategy && item.matchingStrategy !== 'standard-2.5'
   ).length;
-  summary.graphRejectedEdges = graphPruning.removedEdges;
   summary.graphPruningBeforeComponents = graphPruning.beforeComponentCount;
   summary.graphPruningAfterComponents = graphPruning.afterComponentCount;
   summary.graphPruningBeforeCycleRank = graphPruning.beforeCycleRank;
