@@ -2298,7 +2298,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
             minimumInliers: strategy.minimumInliers,
             iterations: strategy.iterations,
             preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-            horizontalFovCandidates: [sharedHorizontalFovDeg]
+            horizontalFovCandidates: bridgeHorizontalFovCandidates
           }
         ),
         candidate.fromIndex,
