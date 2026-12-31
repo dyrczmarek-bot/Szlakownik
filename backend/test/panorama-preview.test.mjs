@@ -378,6 +378,11 @@ test('38-frame preview keeps one shared FOV across every pose-graph edge', async
   assert.equal((source.match(/horizontalFovCandidates:\s*bridgeHorizontalFovCandidates/g) || []).length, 1,
     'only cross-component bridge recovery may compare alternate FOV hypotheses');
   assert.match(source, /assessPoseGraphCandidateConsistency\([\s\S]{0,80}maximumResidualDeg:\s*20/);
+  assert.match(source, /inspectRotationPoseGraph\([\s\S]{0,180}graphEdges\)/);
+  assert.match(source, /const closesCycle = currentConnectivity\.componentByNode\.get\(spec\.fromIndex\)/);
+  assert.match(source, /if \(closesCycle\) \{[\s\S]*?maximumResidualDeg:\s*20/);
+  assert.match(source, /initialLoopCycleChecks/);
+  assert.match(source, /Kontrole pętli z planu/);
   assert.match(source, /estimateGlobalHorizontalFov\(calibrationAlignments/);
   assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
   assert.doesNotMatch(source, /filterCompatibleHorizontalFovCandidates/,
