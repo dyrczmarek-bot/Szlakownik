@@ -327,6 +327,9 @@ test('38-frame preview reports per-FOV calibration evidence and why bridge attem
   assert.match(source, /componentsBefore/);
   assert.match(source, /componentsAfter/);
   assert.match(source, /bridgeDiagnosticsText/);
+  assert.match(source, /pass\.inlierCount \+ ' inlierów, pola '/);
+  assert.match(source, /pass\.spatialCoverage/);
+  assert.match(source, /pass\.rejectionReason/);
   assert.match(source, /Pierwsze próby mostów/);
 });
 
