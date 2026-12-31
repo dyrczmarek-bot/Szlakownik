@@ -382,6 +382,65 @@ test('standard alignment keeps its stricter inlier-ratio requirement', () => {
   assert.equal(result.rejectionReason, 'zbyt niski udział poprawnych dopasowań');
 });
 
+test('sparse bridge recovery accepts five inliers only with broad support and low angular error', () => {
+  const rotation = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const strategy = {
+    thresholdDeg: 3,
+    minimumInliers: 5,
+    minimumInlierRatio: 0.25,
+    minimumSpatialCellsPerFrame: 2,
+    minimumSpatialCoverage: 0.17,
+    maximumRmseMultiplier: 0.60
+  };
+  const supported = assessFeatureAlignmentQuality({
+    rotation,
+    matchCount: 16,
+    inlierCount: 5,
+    spatialCellsA: 3,
+    spatialCellsB: 3,
+    spatialCoverage: 0.25,
+    rmseDeg: 1.2
+  }, strategy);
+
+  assert.equal(supported.accepted, true);
+  assert.equal(supported.inlierCount, 5);
+  assert.equal(supported.rejectionReason, null);
+  assert.ok(Math.abs(supported.maximumRmseDeg - 1.8) < 1e-9);
+
+  const concentrated = assessFeatureAlignmentQuality({
+    rotation,
+    matchCount: 16,
+    inlierCount: 5,
+    spatialCellsA: 1,
+    spatialCellsB: 2,
+    spatialCoverage: 0.125,
+    rmseDeg: 1.2
+  }, strategy);
+
+  assert.equal(concentrated.accepted, false);
+  assert.equal(concentrated.rejectionReason,
+    'punkty są zbyt skupione w jednym fragmencie zdjęcia');
+});
+
+test('sparse rotation estimation can recover five coherent correspondences from a small overlap', () => {
+  const expected = rotateAroundY(23);
+  const input = syntheticMatches(expected, 5, 40);
+  const result = estimateRelativeRotationAcrossFov(input.matches, {
+    width: input.width,
+    height: input.height,
+    preferredHorizontalFovDeg: 68,
+    horizontalFovCandidates: [68, 40],
+    thresholdDeg: 2.5,
+    minimumInliers: 5,
+    iterations: 1200
+  });
+
+  assert.ok(result.rotation);
+  assert.equal(result.inlierCount, 5);
+  assert.equal(result.horizontalFovDeg, 40);
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 0.8);
+});
+
 test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
   const expected = rotateAroundZ(8);
   const input = syntheticMatches(expected);
