@@ -2292,6 +2292,15 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         minimumSpatialCellsPerFrame: 2,
         minimumSpatialCoverage: 0.17,
         maximumRmseMultiplier: 0.60,
+        allowMultiFovSparseConsensus: true,
+        sparseConsensusMinimumInliers: 6,
+        sparseConsensusMinimumFovCount: 3,
+        sparseConsensusMinimumFovInliers: 5,
+        sparseConsensusMaximumRotationSpreadDeg: 2.5,
+        sparseConsensusMinimumSpatialCellsPerFrame: 4,
+        sparseConsensusMinimumSpatialCoverage: 0.35,
+        sparseConsensusMaximumFovRmseDeg: 1.55,
+        sparseConsensusMinimumInlierRatio: 0.10,
         iterations: 1200
       }
     ];
@@ -2340,6 +2349,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
         rotationFound: hasRotation,
         accepted: spatiallySupported,
         rejectionReason: quality.rejectionReason,
+        multiFovSparseConsensus: quality.multiFovSparseConsensus,
         testedFovDegs: attempt.testedFovDegs || [],
         fovCandidateSummary: (attempt.fovCandidateDiagnostics || []).map(item => ({
           horizontalFovDeg: item.horizontalFovDeg,
@@ -2826,6 +2836,11 @@ async function buildLocalSphericalPreview() {
             ', FOV/inlierzy ' + (pass.fovCandidateSummary || []).map(item =>
               item.horizontalFovDeg.toFixed(0) + '°:' + item.inlierCount
             ).join('/') +
+            (pass.multiFovSparseConsensus?.supportingFovCount
+              ? ', wspólny obrót ' + pass.multiFovSparseConsensus.supportingFovCount +
+                ' FOV, rozrzut ' +
+                pass.multiFovSparseConsensus.rotationSpreadDeg.toFixed(2).replace('.', ',') + '°'
+              : '') +
               (pass.accepted
                 ? ' · PRZYJĘTO LOKALNIE'
                 : ' · ODRZUCONO (' +
