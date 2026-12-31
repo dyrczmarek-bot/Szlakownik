@@ -327,58 +327,141 @@ function assessMultiFovSparseConsensus(alignment, strategy = {}) {
   const candidates = Array.isArray(alignment?.fovCandidateDiagnostics)
     ? alignment.fovCandidateDiagnostics
     : [];
-  const selectedRotation = alignment?.rotation;
   const usable = candidates
-    .filter(item => selectedRotation && item?.accepted && Number.isFinite(item.horizontalFovDeg) &&
+    .filter(item => item?.accepted && Number.isFinite(item.horizontalFovDeg) &&
       item.rotation && Number(item.inlierCount || 0) >= minimumFovInliers &&
+      Number(item.spatialCellsA || 0) >= minimumCellsPerFrame &&
+      Number(item.spatialCellsB || 0) >= minimumCellsPerFrame &&
       Number.isFinite(item.rmseDeg) && item.rmseDeg <= maximumFovRmseDeg &&
       Number.isFinite(item.spatialCoverage) && item.spatialCoverage >= minimumCoverage)
     .map(item => ({
       horizontalFovDeg: item.horizontalFovDeg,
+      rotation: item.rotation,
+      matchCount: Number(item.matchCount || alignment?.matchCount || 0),
       inlierCount: Number(item.inlierCount || 0),
       rmseDeg: item.rmseDeg,
-      rotationDifferenceDeg: rotationAngularDifferenceDeg(selectedRotation, item.rotation)
-    }))
-    .filter(item => Number.isFinite(item.rotationDifferenceDeg) &&
-      item.rotationDifferenceDeg <= maximumRotationSpreadDeg);
-  const distinct = new Map(usable.map(item => [item.horizontalFovDeg, item]));
-  const supportingCandidates = Array.from(distinct.values());
-  const inlierCount = Number(alignment?.inlierCount || 0);
-  const matchCount = Number(alignment?.matchCount || 0);
-  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
-  const spatialCellsA = Number(alignment?.spatialCellsA || 0);
-  const spatialCellsB = Number(alignment?.spatialCellsB || 0);
-  const spatialCoverage = Number(alignment?.spatialCoverage || 0);
-  const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : Infinity;
+      spatialCellsA: Number(item.spatialCellsA || 0),
+      spatialCellsB: Number(item.spatialCellsB || 0),
+      spatialCoverage: item.spatialCoverage,
+      supportScore: Number(item.supportScore || 0)
+    }));
+  const distinct = Array.from(new Map(
+    usable.map(item => [item.horizontalFovDeg, item])
+  ).values());
+
+  const qualityScore = item =>
+    item.supportScore ||
+    item.inlierCount * (0.55 + 0.45 * item.spatialCoverage) /
+      (1 + Math.max(0, item.rmseDeg));
+  const clusters = [];
+  for (const anchor of distinct) {
+    const nearAnchor = distinct.filter(item =>
+      rotationAngularDifferenceDeg(anchor.rotation, item.rotation) <= maximumRotationSpreadDeg
+    ).sort((left, right) =>
+      qualityScore(right) - qualityScore(left) ||
+      left.horizontalFovDeg - right.horizontalFovDeg
+    );
+    const cluster = [];
+    for (const candidate of nearAnchor) {
+      if (cluster.every(member =>
+        rotationAngularDifferenceDeg(member.rotation, candidate.rotation) <= maximumRotationSpreadDeg
+      )) cluster.push(candidate);
+    }
+    if (cluster.length) clusters.push(cluster);
+  }
+  clusters.sort((left, right) =>
+    right.length - left.length ||
+    right.reduce((sum, item) => sum + qualityScore(item), 0) -
+      left.reduce((sum, item) => sum + qualityScore(item), 0)
+  );
+  const supportingCandidates = clusters[0] || [];
+
+  let consensusEstimate = null;
+  let consensusFovDeg = null;
+  let rotationSpreadDeg = null;
+  if (supportingCandidates.length) {
+    const medoid = supportingCandidates.map(candidate => ({
+      candidate,
+      totalDistance: supportingCandidates.reduce((sum, other) =>
+        sum + rotationAngularDifferenceDeg(candidate.rotation, other.rotation), 0)
+    })).sort((left, right) =>
+      left.totalDistance - right.totalDistance ||
+      qualityScore(right.candidate) - qualityScore(left.candidate)
+    )[0].candidate;
+    rotationSpreadDeg = Math.max(...supportingCandidates.flatMap((item, index) =>
+      supportingCandidates.slice(index + 1).map(other =>
+        rotationAngularDifferenceDeg(item.rotation, other.rotation)
+      )
+    ), 0);
+    consensusFovDeg = medoid.horizontalFovDeg;
+    consensusEstimate = {
+      rotation: medoid.rotation,
+      horizontalFovDeg: medoid.horizontalFovDeg,
+      matchCount: medoid.matchCount,
+      inlierCount: medoid.inlierCount,
+      rmseDeg: medoid.rmseDeg,
+      spatialCellsA: medoid.spatialCellsA,
+      spatialCellsB: medoid.spatialCellsB,
+      spatialCoverage: medoid.spatialCoverage,
+      confidence: Math.min(1, medoid.inlierCount /
+        Math.max(1, medoid.matchCount * 0.45))
+    };
+  }
+
+  const inlierRatio = consensusEstimate?.matchCount > 0
+    ? consensusEstimate.inlierCount / consensusEstimate.matchCount
+    : 0;
   const accepted = Boolean(strategy.allowMultiFovSparseConsensus) &&
-    Boolean(selectedRotation) &&
-    inlierCount >= minimumInliers &&
+    Boolean(consensusEstimate?.rotation) &&
+    consensusEstimate.inlierCount >= minimumInliers &&
     inlierRatio >= minimumInlierRatio &&
-    spatialCellsA >= minimumCellsPerFrame &&
-    spatialCellsB >= minimumCellsPerFrame &&
-    spatialCoverage >= minimumCoverage &&
-    rmseDeg <= maximumFovRmseDeg &&
-    supportingCandidates.length >= minimumFovCount;
-  const rotationSpreadDeg = supportingCandidates.length
-    ? Math.max(...supportingCandidates.map(item => item.rotationDifferenceDeg))
-    : null;
+    consensusEstimate.spatialCellsA >= minimumCellsPerFrame &&
+    consensusEstimate.spatialCellsB >= minimumCellsPerFrame &&
+    consensusEstimate.spatialCoverage >= minimumCoverage &&
+    consensusEstimate.rmseDeg <= maximumFovRmseDeg &&
+    supportingCandidates.length >= minimumFovCount &&
+    rotationSpreadDeg <= maximumRotationSpreadDeg;
+
+  const candidateDiagnostics = candidates.map(item => {
+    const difference = consensusEstimate?.rotation && item?.rotation
+      ? rotationAngularDifferenceDeg(consensusEstimate.rotation, item.rotation)
+      : null;
+    return {
+      horizontalFovDeg: item.horizontalFovDeg,
+      rotationFound: Boolean(item.rotation),
+      inlierCount: Number(item.inlierCount || 0),
+      rmseDeg: Number.isFinite(item.rmseDeg) ? item.rmseDeg : null,
+      spatialCellsA: Number(item.spatialCellsA || 0),
+      spatialCellsB: Number(item.spatialCellsB || 0),
+      spatialCoverage: Number.isFinite(item.spatialCoverage) ? item.spatialCoverage : null,
+      rotationDifferenceDeg: Number.isFinite(difference) ? difference : null,
+      eligible: distinct.some(candidate => candidate.horizontalFovDeg === item.horizontalFovDeg),
+      supporting: supportingCandidates.some(candidate =>
+        candidate.horizontalFovDeg === item.horizontalFovDeg
+      )
+    };
+  });
 
   return {
     accepted,
     supportingFovCount: supportingCandidates.length,
     requiredFovCount: minimumFovCount,
     supportingFovs: supportingCandidates.map(item => item.horizontalFovDeg),
+    consensusFovDeg,
+    consensusRotation: consensusEstimate?.rotation || null,
+    consensusEstimate,
     rotationSpreadDeg,
     maximumRotationSpreadDeg,
     inlierRatio,
     minimumInlierRatio,
     minimumInliers,
-    spatialCellsA,
-    spatialCellsB,
-    spatialCoverage,
+    spatialCellsA: consensusEstimate?.spatialCellsA || 0,
+    spatialCellsB: consensusEstimate?.spatialCellsB || 0,
+    spatialCoverage: consensusEstimate?.spatialCoverage || 0,
     minimumSpatialCoverage: minimumCoverage,
-    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null,
-    maximumRmseDeg: maximumFovRmseDeg
+    rmseDeg: Number.isFinite(consensusEstimate?.rmseDeg) ? consensusEstimate.rmseDeg : null,
+    maximumRmseDeg: maximumFovRmseDeg,
+    candidateDiagnostics
   };
 }
 
@@ -880,7 +963,10 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
       inlierCount: item.estimate?.inlierCount || 0,
       rmseDeg: item.estimate?.rmseDeg ?? null,
       spatialCoverage: item.estimate?.spatialCoverage ?? null,
-      supportScore: item.estimate?.supportScore ?? 0
+      supportScore: item.estimate?.supportScore ?? 0,
+      matchCount: item.estimate?.matchCount || (Array.isArray(matches) ? matches.length : 0),
+      spatialCellsA: item.estimate?.spatialCellsA || 0,
+      spatialCellsB: item.estimate?.spatialCellsB || 0
     }))
   };
 }
