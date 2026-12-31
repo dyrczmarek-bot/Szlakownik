@@ -298,6 +298,90 @@ export function matchBriefFeatures(firstFeatures, secondFeatures, options = {}) 
  * lower inlier ratio, but only when the consensus is supported across several
  * spatial cells in both frames and retains a bounded angular reprojection error.
  */
+function assessMultiFovSparseConsensus(alignment, strategy = {}) {
+  const minimumInliers = Number.isFinite(strategy.sparseConsensusMinimumInliers)
+    ? Math.max(5, Math.floor(strategy.sparseConsensusMinimumInliers))
+    : 6;
+  const minimumFovCount = Number.isFinite(strategy.sparseConsensusMinimumFovCount)
+    ? Math.max(2, Math.floor(strategy.sparseConsensusMinimumFovCount))
+    : 3;
+  const minimumFovInliers = Number.isFinite(strategy.sparseConsensusMinimumFovInliers)
+    ? Math.max(4, Math.floor(strategy.sparseConsensusMinimumFovInliers))
+    : 5;
+  const maximumRotationSpreadDeg = Number.isFinite(strategy.sparseConsensusMaximumRotationSpreadDeg)
+    ? Math.max(0.25, strategy.sparseConsensusMaximumRotationSpreadDeg)
+    : 2.5;
+  const maximumFovRmseDeg = Number.isFinite(strategy.sparseConsensusMaximumFovRmseDeg)
+    ? Math.max(0.25, strategy.sparseConsensusMaximumFovRmseDeg)
+    : 1.65;
+  const minimumCellsPerFrame = Number.isFinite(strategy.sparseConsensusMinimumSpatialCellsPerFrame)
+    ? Math.max(2, Math.floor(strategy.sparseConsensusMinimumSpatialCellsPerFrame))
+    : 4;
+  const minimumCoverage = Number.isFinite(strategy.sparseConsensusMinimumSpatialCoverage)
+    ? Math.max(0.1, Math.min(1, strategy.sparseConsensusMinimumSpatialCoverage))
+    : 0.35;
+  const minimumInlierRatio = Number.isFinite(strategy.sparseConsensusMinimumInlierRatio)
+    ? Math.max(0.05, Math.min(0.5, strategy.sparseConsensusMinimumInlierRatio))
+    : 0.10;
+
+  const candidates = Array.isArray(alignment?.fovCandidateDiagnostics)
+    ? alignment.fovCandidateDiagnostics
+    : [];
+  const selectedRotation = alignment?.rotation;
+  const usable = candidates
+    .filter(item => item?.accepted && Number.isFinite(item.horizontalFovDeg) &&
+      item.rotation && Number(item.inlierCount || 0) >= minimumFovInliers &&
+      Number.isFinite(item.rmseDeg) && item.rmseDeg <= maximumFovRmseDeg &&
+      Number.isFinite(item.spatialCoverage) && item.spatialCoverage >= minimumCoverage)
+    .map(item => ({
+      horizontalFovDeg: item.horizontalFovDeg,
+      inlierCount: Number(item.inlierCount || 0),
+      rmseDeg: item.rmseDeg,
+      rotationDifferenceDeg: rotationAngularDifferenceDeg(selectedRotation, item.rotation)
+    }))
+    .filter(item => Number.isFinite(item.rotationDifferenceDeg) &&
+      item.rotationDifferenceDeg <= maximumRotationSpreadDeg);
+  const distinct = new Map(usable.map(item => [item.horizontalFovDeg, item]));
+  const supportingCandidates = Array.from(distinct.values());
+  const inlierCount = Number(alignment?.inlierCount || 0);
+  const matchCount = Number(alignment?.matchCount || 0);
+  const inlierRatio = matchCount > 0 ? inlierCount / matchCount : 0;
+  const spatialCellsA = Number(alignment?.spatialCellsA || 0);
+  const spatialCellsB = Number(alignment?.spatialCellsB || 0);
+  const spatialCoverage = Number(alignment?.spatialCoverage || 0);
+  const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : Infinity;
+  const accepted = Boolean(strategy.allowMultiFovSparseConsensus) &&
+    Boolean(selectedRotation) &&
+    inlierCount >= minimumInliers &&
+    inlierRatio >= minimumInlierRatio &&
+    spatialCellsA >= minimumCellsPerFrame &&
+    spatialCellsB >= minimumCellsPerFrame &&
+    spatialCoverage >= minimumCoverage &&
+    rmseDeg <= maximumFovRmseDeg &&
+    supportingCandidates.length >= minimumFovCount;
+  const rotationSpreadDeg = supportingCandidates.length
+    ? Math.max(...supportingCandidates.map(item => item.rotationDifferenceDeg))
+    : null;
+
+  return {
+    accepted,
+    supportingFovCount: supportingCandidates.length,
+    requiredFovCount: minimumFovCount,
+    supportingFovs: supportingCandidates.map(item => item.horizontalFovDeg),
+    rotationSpreadDeg,
+    maximumRotationSpreadDeg,
+    inlierRatio,
+    minimumInlierRatio,
+    minimumInliers,
+    spatialCellsA,
+    spatialCellsB,
+    spatialCoverage,
+    minimumSpatialCoverage: minimumCoverage,
+    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null,
+    maximumRmseDeg: maximumFovRmseDeg
+  };
+}
+
 export function assessFeatureAlignmentQuality(alignment, strategy = {}) {
   const thresholdDeg = Number.isFinite(strategy.thresholdDeg)
     ? strategy.thresholdDeg
@@ -325,11 +409,14 @@ export function assessFeatureAlignmentQuality(alignment, strategy = {}) {
   const spatialCoverage = Number(alignment?.spatialCoverage || 0);
   const rmseDeg = Number.isFinite(alignment?.rmseDeg) ? alignment.rmseDeg : NaN;
   const maximumRmseDeg = thresholdDeg * maximumRmseMultiplier;
+  const multiFovSparseConsensus = assessMultiFovSparseConsensus(alignment, strategy);
   let rejectionReason = null;
 
   if (!alignment?.rotation) rejectionReason = 'brak wiarygodnego obrotu';
   else if (inlierCount < minimumInliers) rejectionReason = 'za mało inlierów';
-  else if (inlierRatio < minimumInlierRatio) rejectionReason = 'zbyt niski udział poprawnych dopasowań';
+  else if (inlierRatio < minimumInlierRatio && !multiFovSparseConsensus.accepted) {
+    rejectionReason = 'zbyt niski udział poprawnych dopasowań';
+  }
   else if (spatialCellsA < minimumSpatialCellsPerFrame ||
       spatialCellsB < minimumSpatialCellsPerFrame ||
       spatialCoverage < minimumSpatialCoverage) {
@@ -351,7 +438,8 @@ export function assessFeatureAlignmentQuality(alignment, strategy = {}) {
     spatialCellsA,
     spatialCellsB,
     spatialCoverage,
-    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null
+    rmseDeg: Number.isFinite(rmseDeg) ? rmseDeg : null,
+    multiFovSparseConsensus
   };
 }
 
@@ -788,6 +876,7 @@ export function estimateRelativeRotationAcrossFov(matches, options = {}) {
     candidateDiagnostics: candidateResults.map(item => ({
       horizontalFovDeg: item.horizontalFovDeg,
       accepted: Boolean(item.estimate),
+      rotation: item.estimate?.rotation ?? null,
       inlierCount: item.estimate?.inlierCount || 0,
       rmseDeg: item.estimate?.rmseDeg ?? null,
       spatialCoverage: item.estimate?.spatialCoverage ?? null,
