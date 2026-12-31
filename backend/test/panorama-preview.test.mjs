@@ -145,7 +145,7 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
 
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
   const source = await readFile(moduleUrl, 'utf8');
-  assert.match(source, /async function saveFrame\(sessionId, index, blob, width, height, orientation = null\)/);
+  assert.match(source, /async function saveFrame\(\s*sessionId,\s*index,\s*blob,\s*width,\s*height,\s*orientation = null,\s*cameraInfo = null\s*\)/);
   assert.match(source, /orientation,/);
   assert.match(source, /const capturedOrientation = normalizeOrientation\(latestCaptureOrientation\)/);
   assert.match(source, /orientationMatrix/);
@@ -287,4 +287,36 @@ test('38-frame preview calibrates one measured FOV before building all pose-grap
   assert.match(source, /isSphericalPreviewReady\(graph, result\.coveredPercent, 98, alignment\.fovCalibration\)/);
   assert.doesNotMatch(source, /filterCompatibleHorizontalFovCandidates/,
     'narrow measured FOV hypotheses must not be silently filtered or replaced');
+});
+
+
+test('camera capture checks and applies 1x zoom when the browser exposes a zoom range', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /async function prepareOneXCameraTrack\(track\)/);
+  assert.match(source, /track\.applyConstraints\(\{ advanced: \[\{ zoom: 1 \}\] \}\)/);
+  assert.match(source, /zoomOneXVerified/);
+  assert.match(source, /currentCameraInfo = await prepareOneXCameraTrack\(cameraTrack\)/);
+  assert.match(source, /videoWidth: video\.videoWidth/);
+  assert.match(source, /videoHeight: video\.videoHeight/);
+});
+
+test('review screen can inspect rear-camera zoom without taking or saving a photo', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /Sprawdź aparat bez robienia zdjęć/);
+  assert.match(source, /async function runCameraDiagnostics\(\)/);
+  assert.match(source, /Test zakończony\. Nie wykonano ani nie zapisano żadnego zdjęcia\./);
+});
+
+test('camera capture blocks a track that remains digitally zoomed above 1x', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /currentCameraInfo\.zoom > 1\.02/);
+  assert.match(source, /Zoom aparatu nadal wynosi/);
+  assert.match(source, /do tej serii potrzebny jest aparat ustawiony na 1×/);
+});
+
+test('legacy frames without recorded camera settings cannot be mixed with a new camera capture', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /existingFrames\.some\(item => !item\.cameraInfo\)/);
+  assert.match(source, /nowe zdjęcie mogłoby mieć inne pole widzenia/);
+  assert.match(source, /cameraInfo,\n      byteSize: blob\.size/);
 });
