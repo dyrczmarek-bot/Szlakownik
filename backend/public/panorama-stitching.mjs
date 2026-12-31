@@ -395,21 +395,49 @@ function angularErrorRadians(rotation, rayA, rayB) {
   return Math.acos(Math.max(-1, Math.min(1, dot3(predicted, rayB))));
 }
 
-function scoreRotation(rotation, raysA, raysB, thresholdRadians) {
+function scoreRotation(
+  rotation,
+  raysA,
+  raysB,
+  thresholdRadians,
+  matches = [],
+  width = 320,
+  height = 240
+) {
   const inliers = [];
   let squaredError = 0;
+  const cellsA = new Set();
+  const cellsB = new Set();
+  const cellFor = point => {
+    const column = Math.max(0, Math.min(3, Math.floor(point.x / width * 4)));
+    const row = Math.max(0, Math.min(2, Math.floor(point.y / height * 3)));
+    return row * 4 + column;
+  };
   for (let index = 0; index < raysA.length; index += 1) {
     const error = angularErrorRadians(rotation, raysA[index], raysB[index]);
     if (error <= thresholdRadians) {
       inliers.push(index);
       squaredError += error * error;
+      const match = matches[index];
+      if (match?.a && match?.b) {
+        cellsA.add(cellFor(match.a));
+        cellsB.add(cellFor(match.b));
+      }
     }
   }
+  // With hand-held capture, translation/parallax can create a dense local
+  // cluster that fits a false rotation. Prefer consensus spread across both frames.
+  const spatialCoverage = (cellsA.size + cellsB.size) / 24;
+  const supportScore = inliers.length * (0.55 + 0.45 * spatialCoverage);
   return {
     inliers,
     rmseDeg: inliers.length
       ? Math.sqrt(squaredError / inliers.length) * 180 / Math.PI
-      : Infinity
+      : Infinity,
+    spatialCellsA: cellsA.size,
+    spatialCellsB: cellsB.size,
+    spatialCoverage,
+    supportScore
   };
 }
 
@@ -453,7 +481,7 @@ export function estimateRelativeRotation(matches, options = {}) {
     return (seed >>> 0) % max;
   };
   let bestRotation = null;
-  let bestScore = { inliers: [], rmseDeg: Infinity };
+  let bestScore = { inliers: [], rmseDeg: Infinity, supportScore: 0 };
 
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     const first = randomIndex(raysA.length);
@@ -464,9 +492,12 @@ export function estimateRelativeRotation(matches, options = {}) {
     }
     const rotation = rotationFromTwoMatches(first, second, raysA, raysB);
     if (!rotation) continue;
-    const score = scoreRotation(rotation, raysA, raysB, thresholdRadians);
-    if (score.inliers.length > bestScore.inliers.length ||
-        (score.inliers.length === bestScore.inliers.length && score.rmseDeg < bestScore.rmseDeg)) {
+    const score = scoreRotation(rotation, raysA, raysB, thresholdRadians, matches, width, height);
+    if (score.supportScore > bestScore.supportScore + 1e-9 ||
+        (Math.abs(score.supportScore - bestScore.supportScore) <= 1e-9 &&
+          (score.inliers.length > bestScore.inliers.length ||
+            (score.inliers.length === bestScore.inliers.length &&
+              score.rmseDeg < bestScore.rmseDeg)))) {
       bestRotation = rotation;
       bestScore = score;
     }
@@ -497,7 +528,7 @@ export function estimateRelativeRotation(matches, options = {}) {
       ? correction.map(value => value * (1.5 * Math.PI / 180 / magnitude))
       : correction;
     rotation = multiply3(axisAngleMatrix(capped), rotation);
-    score = scoreRotation(rotation, raysA, raysB, thresholdRadians);
+    score = scoreRotation(rotation, raysA, raysB, thresholdRadians, matches, width, height);
   }
 
   if (score.inliers.length < minimumInliers) return null;
@@ -506,6 +537,10 @@ export function estimateRelativeRotation(matches, options = {}) {
     matchCount: matches.length,
     inlierCount: score.inliers.length,
     rmseDeg: score.rmseDeg,
+    spatialCellsA: score.spatialCellsA,
+    spatialCellsB: score.spatialCellsB,
+    spatialCoverage: score.spatialCoverage,
+    supportScore: score.supportScore,
     confidence: Math.min(1, score.inliers.length / Math.max(minimumInliers, matches.length * 0.45))
   };
 }

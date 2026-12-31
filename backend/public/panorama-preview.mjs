@@ -1669,10 +1669,38 @@ function buildFeatureAlignment(firstIndex, secondIndex, featureSets, regions, ki
     inlierCount: estimate?.inlierCount || 0,
     rmseDeg: estimate?.rmseDeg ?? null,
     confidence: estimate?.confidence || 0,
+    spatialCellsA: estimate?.spatialCellsA || 0,
+    spatialCellsB: estimate?.spatialCellsB || 0,
+    spatialCoverage: estimate?.spatialCoverage || 0,
     rotation: estimate?.rotation || null,
     horizontalFovDeg: estimate?.horizontalFovDeg ?? null,
     testedFovDegs: estimate?.testedFovDegs || horizontalFovCandidates
   };
+}
+
+function attachSensorRotationDiagnostic(alignment, firstIndex, secondIndex, byIndex) {
+  const firstOrientation = byIndex.get(firstIndex)?.orientation;
+  const secondOrientation = byIndex.get(secondIndex)?.orientation;
+  if (!firstOrientation || !secondOrientation) {
+    alignment.sensorRotationErrorDeg = null;
+    return alignment;
+  }
+  try {
+    const firstPose = poseToMatrix(poseFromStoredOrientation(firstOrientation));
+    const secondPose = poseToMatrix(poseFromStoredOrientation(secondOrientation));
+    // For camera-to-world poses C_A and C_B, the expected A-to-B ray
+    // rotation is transpose(C_B) * C_A.
+    const sensorRelativeRotation = multiplyMatrix3(
+      transposeMatrix3(secondPose),
+      firstPose
+    );
+    alignment.sensorRotationErrorDeg = alignment.rotation
+      ? rotationAngularDifferenceDeg(sensorRelativeRotation, alignment.rotation)
+      : null;
+  } catch {
+    alignment.sensorRotationErrorDeg = null;
+  }
+  return alignment;
 }
 
 function summarizeFeatureAlignments(alignments, graph, options = {}) {
@@ -1694,6 +1722,32 @@ function summarizeFeatureAlignments(alignments, graph, options = {}) {
     averageRmseDeg: rmseValues.length
       ? rmseValues.reduce((sum, value) => sum + value, 0) / rmseValues.length
       : null,
+    spatialCoverage: {
+      average: used.length
+        ? used.reduce((sum, item) => sum + (Number.isFinite(item.spatialCoverage) ? item.spatialCoverage : 0), 0) / used.length
+        : null,
+      concentratedPairs: used.filter(item => Number.isFinite(item.spatialCoverage) &&
+        item.spatialCoverage < 0.24).map(item => ({
+          kind: item.kind,
+          inlierCount: item.inlierCount,
+          cellsA: item.spatialCellsA,
+          cellsB: item.spatialCellsB,
+          coverage: item.spatialCoverage
+        }))
+    },
+    sensorConsistency: (() => {
+      const deltas = used.map(item => item.sensorRotationErrorDeg)
+        .filter(Number.isFinite).sort((a, b) => a - b);
+      return {
+        availablePairs: alignments.filter(item => Number.isFinite(item.sensorRotationErrorDeg)).length,
+        medianVisualSensorDeltaDeg: deltas.length
+          ? deltas[Math.floor(deltas.length / 2)]
+          : null,
+        withinFiveDegrees: deltas.filter(value => value <= 5).length,
+        withinTenDegrees: deltas.filter(value => value <= 10).length,
+        maximumDeltaDeg: deltas.length ? deltas[deltas.length - 1] : null
+      };
+    })(),
     failures: alignments
       .filter(item => !item.rotation && !used.some(success =>
         success.fromIndex === item.fromIndex && success.toIndex === item.toIndex
@@ -1843,12 +1897,17 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     const spec = pairSpecs[index];
     stitchStatus.textContent = 'Kalibracja wspólnego pola widzenia: ' +
       (index + 1) + '/' + pairSpecs.length + ' par…';
-    calibrationAlignments.push(buildFeatureAlignment(
+    calibrationAlignments.push(attachSensorRotationDiagnostic(
+      buildFeatureAlignment(
+        spec.fromIndex,
+        spec.toIndex,
+        featureSets,
+        spec.regions,
+        spec.kind
+      ),
       spec.fromIndex,
       spec.toIndex,
-      featureSets,
-      spec.regions,
-      spec.kind
+      byIndex
     ));
     await new Promise(resolve => setTimeout(resolve, 0));
   }
@@ -1863,16 +1922,21 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   const addAlignment = async spec => {
     stitchStatus.textContent = 'Dopasowywanie połączeń globalnych: ' +
       (alignments.length + 1) + '/' + totalPairs + ' par…';
-    const alignment = buildFeatureAlignment(
+    const alignment = attachSensorRotationDiagnostic(
+      buildFeatureAlignment(
+        spec.fromIndex,
+        spec.toIndex,
+        featureSets,
+        spec.regions,
+        spec.kind,
+        {
+          preferredHorizontalFovDeg: sharedHorizontalFovDeg,
+          horizontalFovCandidates: [sharedHorizontalFovDeg]
+        }
+      ),
       spec.fromIndex,
       spec.toIndex,
-      featureSets,
-      spec.regions,
-      spec.kind,
-      {
-        preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-        horizontalFovCandidates: [sharedHorizontalFovDeg]
-      }
+      byIndex
     );
     alignments.push(alignment);
 
@@ -1937,21 +2001,26 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       (additionalAttempts + 1) + '/' + maxAdditionalAttempts +
       ' · ' + beforeComponents + ' grup · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
 
-    const alignment = buildFeatureAlignment(
+    const alignment = attachSensorRotationDiagnostic(
+      buildFeatureAlignment(
+        candidate.fromIndex,
+        candidate.toIndex,
+        featureSets,
+        fullFrameRegions,
+        bridgeKind,
+        {
+          ratio: 0.9,
+          maxDistance: 104,
+          thresholdDeg: 2.5,
+          minimumInliers: 7,
+          iterations: 500,
+          preferredHorizontalFovDeg: sharedHorizontalFovDeg,
+          horizontalFovCandidates: [sharedHorizontalFovDeg]
+        }
+      ),
       candidate.fromIndex,
       candidate.toIndex,
-      featureSets,
-      fullFrameRegions,
-      bridgeKind,
-      {
-        ratio: 0.9,
-        maxDistance: 104,
-        thresholdDeg: 2.5,
-        minimumInliers: 7,
-        iterations: 500,
-        preferredHorizontalFovDeg: sharedHorizontalFovDeg,
-        horizontalFovCandidates: [sharedHorizontalFovDeg]
-      }
+      byIndex
     );
     alignments.push(alignment);
     if (alignment.rotation) {
@@ -2271,6 +2340,18 @@ async function buildLocalSphericalPreview() {
       alignment.featureHeight + ' px (oryginał ' +
       alignment.sourceAspectRatio.toFixed(3).replace('.', ',') +
       ':1, bez rozciągania). Użyte poziome FOV (stopnie × pary): ' + fovUsageText +
+      '. Rozkład przestrzenny dopasowań: średnio ' +
+      (Number.isFinite(alignment.spatialCoverage.average)
+        ? (alignment.spatialCoverage.average * 100).toFixed(0) + '%'
+        : 'brak danych') + '; skupione pary: ' +
+      alignment.spatialCoverage.concentratedPairs.length +
+      '. Zgodność czujniki ↔ obraz: ' +
+      alignment.sensorConsistency.availablePairs + ' par z odczytem; mediana różnicy ' +
+      (Number.isFinite(alignment.sensorConsistency.medianVisualSensorDeltaDeg)
+        ? alignment.sensorConsistency.medianVisualSensorDeltaDeg.toFixed(1) + '°'
+        : 'brak danych') + '; poniżej 5°: ' +
+      alignment.sensorConsistency.withinFiveDegrees + '; poniżej 10°: ' +
+      alignment.sensorConsistency.withinTenDegrees +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +

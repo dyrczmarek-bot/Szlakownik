@@ -45,6 +45,18 @@ test('preview optimizes all camera rows in one pose graph and reports measured r
   assert.doesNotMatch(source, /distributeLoopClosureCorrection/);
 });
 
+test('preview reports spatial distribution and visual-versus-sensor rotation consistency', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /spatialCellsA/);
+  assert.match(source, /spatialCellsB/);
+  assert.match(source, /concentratedPairs/);
+  assert.match(source, /attachSensorRotationDiagnostic/);
+  assert.match(source, /medianVisualSensorDeltaDeg/);
+  assert.match(source, /camera-to-world poses C_A and C_B/);
+  assert.match(source, /Rozkład przestrzenny dopasowań/);
+  assert.match(source, /Zgodność czujniki ↔ obraz/);
+});
+
 test('preview exposes per-pair feature counts, failed pairs and low-confidence estimates', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /firstFeatureCount/);
