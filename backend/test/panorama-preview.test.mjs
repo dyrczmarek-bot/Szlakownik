@@ -363,6 +363,21 @@ test('38-frame preview reports per-FOV calibration evidence and why bridge attem
   assert.match(source, /Pierwsze próby mostów/);
 });
 
+test('38-frame preview uses visual-only pose solving without complete stored orientations and excludes disconnected frames from blending', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /hasCompleteStoredOrientations/);
+  assert.match(source, /const graphPriorWeight = hasCompleteStoredOrientations \? 0\.035 : 0/);
+  assert.match(source, /optimizeRotationPoseGraph\(candidatePoses, graphEdges/);
+  assert.match(source, /optimizeRotationPoseGraph\(candidatePoses, graphPruning\.edges/);
+  const renderLoop = source.indexOf('for (const item of PLAN)', source.indexOf('async function createLocalSphericalPreview'));
+  const exclusion = source.indexOf('if (!largestConnectedComponent.has(item.index))', renderLoop);
+  const imageDecode = source.indexOf('createImageBitmap(record.blob)', renderLoop);
+  assert.ok(renderLoop >= 0 && exclusion > renderLoop && imageDecode > exclusion,
+    'disconnected frames must be skipped before decoding and blending their images');
+  assert.match(source, /excludedFrameNumbers/);
+  assert.match(source, /alignment\.graphPriorMode/);
+});
+
 test('38-frame preview keeps one shared FOV across every pose-graph edge', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   const calibration = source.indexOf('const calibrationAlignments = []');

@@ -1843,6 +1843,21 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     initialPoses.set(item.index, poseToMatrix(nominalPose(item.index)));
   }
 
+  // The capture-plan poses are only approximate initial guesses. They must not
+  // pull the visual solution toward nominal bearings when the capture did not
+  // persist a complete set of sensor orientations. In that case the visual
+  // edges alone define the relative camera poses (with node 0 as the gauge).
+  const hasCompleteStoredOrientations = records.length === PLAN.length &&
+    PLAN.every(item => {
+      const orientation = byIndex.get(item.index)?.orientation;
+      return orientation &&
+        ['alpha', 'beta', 'gamma'].every(key => Number.isFinite(orientation[key]));
+    });
+  const graphPriorWeight = hasCompleteStoredOrientations ? 0.035 : 0;
+  const graphPriorMode = hasCompleteStoredOrientations
+    ? 'orientacje zapisane przy wszystkich zdjęciach'
+    : 'dopasowanie wizualne — brak kompletnych danych orientacji';
+
   const referenceFrame = records.find(frame =>
     Number.isFinite(frame.width) && frame.width > 0 &&
     Number.isFinite(frame.height) && frame.height > 0
@@ -2166,7 +2181,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
           [...graphEdges, proposedEdge],
           {
             fixedNodeIds: [0],
-            priorWeight: 0.035,
+            priorWeight: graphPriorWeight,
             huberDeltaDeg: 2.5,
             iterations: 48,
             damping: 0.72,
@@ -2482,9 +2497,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       // remains compatible with the globally optimized capture-plan geometry.
       // A locally convincing false match must not become the only bridge between
       // groups and then prevent the search from trying better image pairs.
-      const provisionalGraph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
+      const provisionalGraph = optimizeRotationPoseGraph(candidatePoses, graphEdges, {
         fixedNodeIds: [0],
-        priorWeight: 0.035,
+        priorWeight: graphPriorWeight,
         huberDeltaDeg: 2.5,
         iterations: 48,
         damping: 0.72,
@@ -2559,9 +2574,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     { minimumVisualMatchCount: 4, limit: 12 }
   );
 
-  const initialGraph = optimizeRotationPoseGraph(initialPoses, graphEdges, {
+  const initialGraph = optimizeRotationPoseGraph(candidatePoses, graphEdges, {
     fixedNodeIds: [0],
-    priorWeight: 0.035,
+    priorWeight: graphPriorWeight,
     huberDeltaDeg: 2.5,
     iterations: 48,
     damping: 0.72,
@@ -2586,9 +2601,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     }
   }
   const graph = graphPruning.removedEdges.length
-    ? optimizeRotationPoseGraph(initialPoses, graphPruning.edges, {
+    ? optimizeRotationPoseGraph(candidatePoses, graphPruning.edges, {
         fixedNodeIds: [0],
-        priorWeight: 0.035,
+        priorWeight: graphPriorWeight,
         huberDeltaDeg: 2.5,
         iterations: 48,
         damping: 0.72,
@@ -2619,6 +2634,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   summary.qualityRejectedPairs = alignments.filter(item =>
     item.alignmentQuality && !item.alignmentQuality.accepted
   ).length;
+  summary.graphPriorWeight = graphPriorWeight;
+  summary.graphPriorMode = graphPriorMode;
   return {
     poses,
     summary: {
@@ -2726,6 +2743,16 @@ async function createLocalSphericalPreview(records, session) {
   const sampledColor = [0, 0, 0];
   let loaded = 0;
   for (const item of PLAN) {
+    // A disconnected component has no reliable transform into the panorama.
+    // Exclude it from colour blending instead of projecting its nominal pose
+    // and creating ghost images. It remains saved and visible in diagnostics.
+    if (!largestConnectedComponent.has(item.index)) {
+      loaded += 1;
+      stitchStatus.textContent = 'Składanie największej spójnej grupy: ' +
+        loaded + '/' + TOTAL_FRAMES + ' zdjęć…';
+      await new Promise(resolve => setTimeout(resolve, 0));
+      continue;
+    }
     const record = byIndex.get(item.index);
     let bitmap;
     try {
@@ -2833,6 +2860,9 @@ async function createLocalSphericalPreview(records, session) {
     coveredPercent: coveredPixels / pixelCount * 100,
     largestComponentCoveredPercent: largestComponentCoveredPixels / pixelCount * 100,
     largestComponentFrameCount: largestConnectedComponent.size,
+    excludedFrameNumbers: PLAN
+      .filter(item => !largestConnectedComponent.has(item.index))
+      .map(item => item.index + 1),
     width: outputWidth,
     height: outputHeight,
     alignmentSummary: alignment.summary
@@ -3072,6 +3102,12 @@ async function buildLocalSphericalPreview() {
       alignment.sensorConsistency.withinFiveDegrees + '; poniżej 10°: ' +
       alignment.sensorConsistency.withinTenDegrees +
       '. Domknięcie rzędów (rzeczywista reszta po optymalizacji): ' + closureText +
+      '. Pozycje kamer: ' + alignment.graphPriorMode +
+      '; waga priorytetu ' + alignment.graphPriorWeight +
+      '. Do podglądu użyto największej spójnej grupy ' +
+      result.largestComponentFrameCount + '/' + TOTAL_FRAMES +
+      ' zdjęć; pominięte rozłączne kadry: ' +
+      ((result.excludedFrameNumbers || []).join(', ') || 'brak') +
       '. Graf globalny: ' + graph.nodeCount + ' kadrów, ' + graph.edgeCount +
       ' wiarygodnych połączeń, ' + graph.connectedComponents + ' składowe (' +
       graph.componentSizes.join('/') + ' kadrów), ' + graph.cycleRank +
