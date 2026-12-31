@@ -1423,15 +1423,27 @@ test('pose graph pruning leaves moderately inconsistent strong loop edges for re
 });
 
 
-test('new pose-graph bridge candidates must pass the global residual gate', () => {
-  const falseBridge = assessPoseGraphCandidateConsistency(100.94);
-  assert.equal(falseBridge.accepted, false);
-  assert.equal(falseBridge.maximumResidualDeg, 20);
-  assert.equal(falseBridge.rejectionReason, 'zbyt duża reszta po optymalizacji grafu');
+test('cross-component bridges are not rejected by a residual without an independent loop', () => {
+  const bridge = assessPoseGraphCandidateConsistency(100.94, {
+    maximumResidualDeg: 20,
+    crossesComponents: true
+  });
+  assert.equal(bridge.accepted, true,
+    'a disconnected component has no independent path, so this residual cannot validate a bridge');
+  assert.equal(bridge.checked, false);
+  assert.equal(bridge.residualDeg, null);
+  assert.equal(bridge.rejectionReason, null);
 
-  const plausibleBridge = assessPoseGraphCandidateConsistency(17.72);
-  assert.equal(plausibleBridge.accepted, true);
-  assert.equal(plausibleBridge.rejectionReason, null);
+  const falseLoop = assessPoseGraphCandidateConsistency(100.94);
+  assert.equal(falseLoop.accepted, false);
+  assert.equal(falseLoop.checked, true);
+  assert.equal(falseLoop.maximumResidualDeg, 20);
+  assert.equal(falseLoop.rejectionReason, 'zbyt duża reszta po optymalizacji grafu');
+
+  const plausibleLoop = assessPoseGraphCandidateConsistency(17.72);
+  assert.equal(plausibleLoop.accepted, true);
+  assert.equal(plausibleLoop.checked, true);
+  assert.equal(plausibleLoop.rejectionReason, null);
 });
 
 test('pose-graph candidate consistency rejects missing global residuals conservatively', () => {
