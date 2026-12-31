@@ -292,6 +292,116 @@ export function matchBriefFeatures(firstFeatures, secondFeatures, options = {}) 
   return matches;
 }
 
+
+/**
+ * Ranks candidate frame pairs by cheap, spatially balanced descriptor evidence.
+ * Sensor poses are useful hints, but handheld capture can make their relative
+ * angles inaccurate. This prefilter searches the image content before the
+ * expensive geometric RANSAC validation is attempted.
+ */
+export function rankVisualOverlapCandidates(candidates, featureSets, options = {}) {
+  const width = Number.isFinite(options.width) ? options.width : 320;
+  const height = Number.isFinite(options.height) ? options.height : 240;
+  const maximumPerCell = Number.isFinite(options.maximumPerCell)
+    ? Math.max(2, Math.min(20, Math.floor(options.maximumPerCell)))
+    : 10;
+  const ratio = Number.isFinite(options.ratio) ? options.ratio : 0.9;
+  const maxDistance = Number.isFinite(options.maxDistance)
+    ? Math.max(1, Math.min(256, Math.floor(options.maxDistance)))
+    : 96;
+  const scoreByPair = options.scoreByPair instanceof Map ? options.scoreByPair : null;
+
+  const pairKey = (first, second) => first < second
+    ? first + ':' + second
+    : second + ':' + first;
+  const sampleSpatially = features => {
+    const cells = Array.from({ length: 12 }, () => []);
+    for (const feature of features || []) {
+      const column = Math.max(0, Math.min(3, Math.floor(feature.x / width * 4)));
+      const row = Math.max(0, Math.min(2, Math.floor(feature.y / height * 3)));
+      const cell = cells[row * 4 + column];
+      if (cell.length < maximumPerCell) cell.push(feature);
+    }
+    return cells.flat();
+  };
+  const subsetCache = new Map();
+  const subsetFor = index => {
+    if (!subsetCache.has(index)) {
+      subsetCache.set(index, sampleSpatially(featureSets.get(index)?.features || []));
+    }
+    return subsetCache.get(index);
+  };
+  const cellFor = point => {
+    const column = Math.max(0, Math.min(3, Math.floor(point.x / width * 4)));
+    const row = Math.max(0, Math.min(2, Math.floor(point.y / height * 3)));
+    return row * 4 + column;
+  };
+
+  const enriched = (Array.isArray(candidates) ? candidates : []).map(candidate => {
+    const key = pairKey(candidate.fromIndex, candidate.toIndex);
+    let evidence = scoreByPair?.get(key);
+    if (!evidence) {
+      const matches = matchBriefFeatures(
+        subsetFor(candidate.fromIndex),
+        subsetFor(candidate.toIndex),
+        {
+          width,
+          height,
+          firstRegion: { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 },
+          secondRegion: { minXRatio: 0, maxXRatio: 1, minYRatio: 0, maxYRatio: 1 },
+          ratio,
+          maxDistance
+        }
+      );
+      const cellsA = new Set(matches.map(match => cellFor(match.a)));
+      const cellsB = new Set(matches.map(match => cellFor(match.b)));
+      const spatialCoverage = (cellsA.size + cellsB.size) / 24;
+      evidence = {
+        visualMatchCount: matches.length,
+        visualSpatialCoverage: spatialCoverage,
+        visualScore: matches.length * (0.55 + 0.45 * spatialCoverage)
+      };
+    }
+    return { ...candidate, ...evidence };
+  });
+
+  // Sort within each disconnected-component pair, then interleave groups so
+  // one visually repetitive pair cannot consume the entire bridge-search budget.
+  const bridgeGroups = new Map();
+  const loopCandidates = [];
+  for (const candidate of enriched) {
+    if (!candidate.crossesComponents) {
+      loopCandidates.push(candidate);
+      continue;
+    }
+    const group = bridgeGroups.get(candidate.componentPairKey) || [];
+    group.push(candidate);
+    bridgeGroups.set(candidate.componentPairKey, group);
+  }
+  const compareVisual = (left, right) =>
+    right.visualScore - left.visualScore ||
+    right.visualMatchCount - left.visualMatchCount ||
+    left.angleDeg - right.angleDeg ||
+    left.fromIndex - right.fromIndex ||
+    left.toIndex - right.toIndex;
+  for (const group of bridgeGroups.values()) group.sort(compareVisual);
+  loopCandidates.sort(compareVisual);
+
+  const orderedBridgeGroups = Array.from(bridgeGroups.values())
+    .sort((left, right) => compareVisual(left[0], right[0]));
+  const diversifiedBridges = [];
+  let hasMore = true;
+  while (hasMore) {
+    hasMore = false;
+    for (const group of orderedBridgeGroups) {
+      if (!group.length) continue;
+      diversifiedBridges.push(group.shift());
+      hasMore = true;
+    }
+  }
+  return [...diversifiedBridges, ...loopCandidates];
+}
+
 function normalize3(vector) {
   const length = Math.hypot(vector[0], vector[1], vector[2]);
   if (!Number.isFinite(length) || length < 1e-10) return null;

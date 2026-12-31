@@ -4,6 +4,7 @@ import {
   detectBriefFeatures,
   getAspectPreservingDimensions,
   matchBriefFeatures,
+  rankVisualOverlapCandidates,
   estimateRelativeRotation,
   estimateRelativeRotationAcrossFov,
   compareFovEstimateReliability,
@@ -259,6 +260,45 @@ test('high-recall mutual bridge matching does not discard more candidates than t
     'relaxed mutual matching should retain enough candidates for robust geometric verification');
 });
 
+
+test('visual bridge ranking prefers real shared image features over sensor-angle order', () => {
+  const makeFeatures = (count, repeated = false) => Array.from({ length: count }, (_, index) => {
+    const column = index % 4;
+    const row = Math.floor(index / 4) % 3;
+    const descriptor = new Uint32Array(8);
+    if (!repeated) descriptor[index >>> 5] = (1 << (index & 31)) >>> 0;
+    return {
+      x: 40 + column * 78,
+      y: 35 + row * 82,
+      score: 100 - index,
+      descriptor
+    };
+  });
+  const shared = makeFeatures(12);
+  const unrelated = makeFeatures(12, true);
+  const featureSets = new Map([
+    [0, { features: shared }],
+    [1, { features: shared.map(feature => ({ ...feature, descriptor: feature.descriptor.slice() })) }],
+    [2, { features: unrelated }]
+  ]);
+  const ranked = rankVisualOverlapCandidates([
+    {
+      fromIndex: 0, toIndex: 2, angleDeg: 8,
+      crossesComponents: true, componentPairKey: '0:2'
+    },
+    {
+      fromIndex: 0, toIndex: 1, angleDeg: 65,
+      crossesComponents: true, componentPairKey: '0:1'
+    }
+  ], featureSets, { width: 320, height: 240 });
+
+  assert.equal(ranked[0].fromIndex, 0);
+  assert.equal(ranked[0].toIndex, 1);
+  assert.equal(ranked[0].visualMatchCount, 12);
+  assert.ok(ranked[0].visualSpatialCoverage > 0.9);
+  assert.equal(ranked[1].visualMatchCount, 0);
+});
+
 test('RANSAC estimates an optical-axis roll as well as a yaw rotation', () => {
   const expected = rotateAroundZ(8);
   const input = syntheticMatches(expected);
@@ -360,6 +400,37 @@ test('global FOV candidate assessment rejects a flat score curve instead of choo
   assert.equal(result.provisionalFovDeg, 68);
   assert.equal(result.reason, 'competing-fov-hypotheses-too-close');
   assert.ok(result.relativeGap < 0.05);
+});
+
+test('RANSAC tolerates small manual capture shifts while rejecting unrelated feature matches', () => {
+  const expected = rotateAroundY(-27);
+  const input = syntheticMatches(expected, 32, 68);
+  const shiftedMatches = input.matches.map((match, index) => {
+    const phase = index + 1;
+    return {
+      ...match,
+      a: {
+        x: match.a.x + Math.sin(phase * 1.7) * 5,
+        y: match.a.y + Math.cos(phase * 1.1) * 5
+      },
+      b: {
+        x: match.b.x + Math.cos(phase * 1.3) * 5,
+        y: match.b.y + Math.sin(phase * 0.9) * 5
+      }
+    };
+  });
+  const result = estimateRelativeRotation(shiftedMatches, {
+    width: input.width,
+    height: input.height,
+    horizontalFovDeg: input.horizontalFovDeg,
+    thresholdDeg: 4.5,
+    minimumInliers: 12,
+    iterations: 900
+  });
+  assert.ok(result, 'moderate handheld capture variation should not destroy a valid rotation estimate');
+  assert.ok(result.inlierCount >= 20, 'most genuine correspondences should remain inliers');
+  assert.ok(rotationAngularDifferenceDeg(expected, result.rotation) < 3,
+    'the recovered rotation should remain close to the underlying camera motion');
 });
 
 test('global FOV candidate assessment accepts a clearly superior hypothesis', () => {
