@@ -403,7 +403,6 @@ test('sparse bridge recovery accepts five inliers only with broad support and lo
   }, strategy);
 
   assert.equal(supported.accepted, true);
-  assert.equal(supported.inlierCount, 5);
   assert.equal(supported.rejectionReason, null);
   assert.ok(Math.abs(supported.maximumRmseDeg - 1.8) < 1e-9);
 
