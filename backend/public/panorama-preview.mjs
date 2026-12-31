@@ -321,6 +321,7 @@ function readCameraTrackInfo(track) {
     aspectRatio: Number.isFinite(settings.aspectRatio) ? settings.aspectRatio : null,
     frameRate: Number.isFinite(settings.frameRate) ? settings.frameRate : null,
     zoom: Number.isFinite(settings.zoom) ? settings.zoom : null,
+    deviceId: typeof settings.deviceId === 'string' ? settings.deviceId : null,
     zoomRange
   };
 }
@@ -370,6 +371,12 @@ function formatCameraTrackInfo(info) {
   const aspect = Number.isFinite(info.aspectRatio)
     ? info.aspectRatio.toFixed(3).replace('.', ',')
     : 'brak danych';
+  const videoDimensions = Number.isFinite(info.videoWidth) && Number.isFinite(info.videoHeight)
+    ? info.videoWidth + '×' + info.videoHeight + ' px'
+    : 'brak danych';
+  const videoAspect = Number.isFinite(info.videoAspectRatio)
+    ? info.videoAspectRatio.toFixed(3).replace('.', ',')
+    : 'brak danych';
   const zoomBefore = Number.isFinite(info.zoomBefore)
     ? info.zoomBefore.toFixed(2).replace('.', ',') + '×'
     : 'nieudostępniony';
@@ -379,10 +386,16 @@ function formatCameraTrackInfo(info) {
   const range = info.zoomRange
     ? info.zoomRange.min + '–' + info.zoomRange.max + '×'
     : 'brak sterowania zoomem';
+  const newline = String.fromCharCode(10);
   return [
+    'Wybrany aparat: ' + (info.deviceLabel || 'nazwa nieudostępniona przez Chrome'),
     'Tryb kamery: ' + (info.facingMode || 'nieudostępniony'),
-    'Rozdzielczość strumienia: ' + dimensions,
-    'Proporcje strumienia: ' + aspect,
+    'Dostępne kamery wideo: ' +
+      (Number.isFinite(info.videoInputCount) ? info.videoInputCount : 'brak danych'),
+    'Rozdzielczość ścieżki kamery: ' + dimensions,
+    'Proporcje ścieżki kamery: ' + aspect,
+    'Wymiary obrazu przekazanego do video: ' + videoDimensions,
+    'Proporcje obrazu video: ' + videoAspect,
     'Zoom przed / po sprawdzeniu: ' + zoomBefore + ' / ' + zoomAfter,
     'Zakres zoomu: ' + range,
     'Próba ustawienia 1×: ' + info.zoomAction,
@@ -390,14 +403,14 @@ function formatCameraTrackInfo(info) {
       ? 'Weryfikacja 1×: potwierdzona'
       : 'Weryfikacja 1×: niepotwierdzona — przeglądarka nie udostępniła wystarczających danych.',
     info.zoomError ? 'Błąd ustawienia zoomu: ' + info.zoomError : ''
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join(newline);
 }
-
 async function runCameraDiagnostics() {
   if (cameraDiagnosticButton.disabled) return;
   cameraDiagnosticButton.disabled = true;
   cameraDiagnosticOutput.textContent = 'Uruchamiam strumień aparatu bez wykonywania zdjęć…';
   let stream = null;
+  let diagnosticVideo = null;
   try {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       throw new Error('Diagnostyka aparatu wymaga HTTPS i obsługi kamery przez Chrome.');
@@ -413,11 +426,45 @@ async function runCameraDiagnostics() {
     const track = stream.getVideoTracks()[0];
     if (!track) throw new Error('Chrome nie zwrócił ścieżki tylnego aparatu.');
     const info = await prepareOneXCameraTrack(track);
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const selectedDevice = devices.find(device =>
+      device.kind === 'videoinput' && info.deviceId && device.deviceId === info.deviceId
+    );
+    diagnosticVideo = document.createElement('video');
+    diagnosticVideo.muted = true;
+    diagnosticVideo.playsInline = true;
+    diagnosticVideo.autoplay = true;
+    diagnosticVideo.style.position = 'fixed';
+    diagnosticVideo.style.width = '1px';
+    diagnosticVideo.style.height = '1px';
+    diagnosticVideo.style.opacity = '0';
+    diagnosticVideo.style.pointerEvents = 'none';
+    diagnosticVideo.srcObject = stream;
+    document.body.append(diagnosticVideo);
+    await diagnosticVideo.play();
+    if (!diagnosticVideo.videoWidth || !diagnosticVideo.videoHeight) {
+      await new Promise(resolve =>
+        diagnosticVideo.addEventListener('loadedmetadata', resolve, { once: true })
+      );
+    }
+    info.videoWidth = diagnosticVideo.videoWidth || null;
+    info.videoHeight = diagnosticVideo.videoHeight || null;
+    info.videoAspectRatio = info.videoWidth && info.videoHeight
+      ? info.videoWidth / info.videoHeight
+      : null;
+    info.deviceLabel = selectedDevice?.label || null;
+    info.videoInputCount = devices.filter(device => device.kind === 'videoinput').length;
     cameraDiagnosticOutput.textContent = formatCameraTrackInfo(info) +
-      '\\n\\nTest zakończony. Nie wykonano ani nie zapisano żadnego zdjęcia.';
+      String.fromCharCode(10, 10) +
+      'Test zakończony. Nie wykonano ani nie zapisano żadnego zdjęcia.';
   } catch (error) {
     cameraDiagnosticOutput.textContent = error?.message || 'Nie udało się sprawdzić parametrów aparatu.';
   } finally {
+    if (diagnosticVideo) {
+      diagnosticVideo.pause();
+      diagnosticVideo.srcObject = null;
+      diagnosticVideo.remove();
+    }
     for (const track of stream?.getTracks?.() || []) track.stop();
     cameraDiagnosticButton.disabled = false;
   }
