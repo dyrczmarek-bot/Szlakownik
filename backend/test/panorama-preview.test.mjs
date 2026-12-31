@@ -363,6 +363,12 @@ test('38-frame preview reports per-FOV calibration evidence and why bridge attem
   assert.match(source, /Pierwsze próby mostów/);
 });
 
+test('38-frame preview enables edge-seeded initialization for every visual-only pose-graph solve', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.equal((source.match(/initializeFromEdges: graphPriorWeight === 0/g) || []).length, 4,
+    'initial cycle checks, bridge checks and final optimization must use visual spanning-tree seeds');
+});
+
 test('38-frame preview uses visual-only pose solving without complete stored orientations and excludes disconnected frames from blending', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /hasCompleteStoredOrientations/);
