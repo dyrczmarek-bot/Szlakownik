@@ -84,11 +84,50 @@ cameraDiagnosticOutput.className = 'status';
 cameraDiagnosticOutput.setAttribute('role', 'status');
 cameraDiagnosticOutput.setAttribute('aria-live', 'polite');
 cameraDiagnosticOutput.textContent = 'Diagnostyka nie została jeszcze uruchomiona.';
+
+const cameraChoiceHeading = document.createElement('h3');
+cameraChoiceHeading.textContent = 'Porównanie dostępnych obiektywów';
+const cameraChoiceHelp = document.createElement('p');
+cameraChoiceHelp.className = 'note';
+cameraChoiceHelp.textContent = 'Telefon udostępnia kilka kamer. Poniżej możesz uruchomić podgląd każdej z nich osobno, bez robienia zdjęć. Porównaj ten sam nieruchomy widok. Nie zakładamy, że numer kamery oznacza konkretny obiektyw.';
+const cameraChoiceButton = document.createElement('button');
+cameraChoiceButton.type = 'button';
+cameraChoiceButton.textContent = 'Pokaż wszystkie dostępne kamery';
+const cameraChoiceList = document.createElement('div');
+cameraChoiceList.style.display = 'grid';
+cameraChoiceList.style.gridTemplateColumns = '1fr';
+cameraChoiceList.style.gap = '8px';
+const cameraChoiceOutput = document.createElement('pre');
+cameraChoiceOutput.className = 'status';
+cameraChoiceOutput.setAttribute('role', 'status');
+cameraChoiceOutput.setAttribute('aria-live', 'polite');
+cameraChoiceOutput.textContent = 'Lista kamer nie została jeszcze odczytana.';
+const cameraChoiceVideo = document.createElement('video');
+cameraChoiceVideo.hidden = true;
+cameraChoiceVideo.muted = true;
+cameraChoiceVideo.playsInline = true;
+cameraChoiceVideo.autoplay = true;
+cameraChoiceVideo.style.width = '100%';
+cameraChoiceVideo.style.maxHeight = '48dvh';
+cameraChoiceVideo.style.objectFit = 'contain';
+cameraChoiceVideo.style.borderRadius = '12px';
+cameraChoiceVideo.style.background = '#07170f';
+const cameraChoiceStopButton = document.createElement('button');
+cameraChoiceStopButton.type = 'button';
+cameraChoiceStopButton.textContent = 'Zatrzymaj podgląd kamery';
+cameraChoiceStopButton.hidden = true;
 cameraDiagnosticPanel.append(
   cameraDiagnosticHeading,
   cameraDiagnosticHelp,
   cameraDiagnosticButton,
-  cameraDiagnosticOutput
+  cameraDiagnosticOutput,
+  cameraChoiceHeading,
+  cameraChoiceHelp,
+  cameraChoiceButton,
+  cameraChoiceList,
+  cameraChoiceOutput,
+  cameraChoiceVideo,
+  cameraChoiceStopButton
 );
 reviewSummary.after(cameraDiagnosticPanel);
 
@@ -278,6 +317,8 @@ orientationCalibrateButton.addEventListener('click', () => {
 orientationStopButton.addEventListener('click', stopOrientationDiagnostics);
 
 let cameraStream = null;
+let cameraChoiceStream = null;
+let lastDiagnosticDeviceId = null;
 let currentCameraInfo = null;
 let currentSession = null;
 let currentIndex = 0;
@@ -426,6 +467,7 @@ async function runCameraDiagnostics() {
     const track = stream.getVideoTracks()[0];
     if (!track) throw new Error('Chrome nie zwrócił ścieżki tylnego aparatu.');
     const info = await prepareOneXCameraTrack(track);
+    lastDiagnosticDeviceId = info.deviceId;
     const devices = await navigator.mediaDevices.enumerateDevices();
     const selectedDevice = devices.find(device =>
       device.kind === 'videoinput' && info.deviceId && device.deviceId === info.deviceId
@@ -470,6 +512,120 @@ async function runCameraDiagnostics() {
   }
 }
 cameraDiagnosticButton.addEventListener('click', runCameraDiagnostics);
+
+function stopCameraChoicePreview() {
+  if (cameraChoiceStream) {
+    for (const track of cameraChoiceStream.getTracks()) track.stop();
+    cameraChoiceStream = null;
+  }
+  cameraChoiceVideo.pause();
+  cameraChoiceVideo.srcObject = null;
+  cameraChoiceVideo.hidden = true;
+  cameraChoiceStopButton.hidden = true;
+}
+
+async function previewSpecificCamera(device) {
+  stopCameraChoicePreview();
+  cameraChoiceOutput.textContent = 'Uruchamiam podgląd: ' +
+    (device.label || 'kamera bez nazwy') + '…';
+  cameraChoiceList.querySelectorAll('button').forEach(button => {
+    button.disabled = true;
+  });
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        deviceId: { exact: device.deviceId },
+        width: { ideal: 1600 },
+        height: { ideal: 2133 }
+      }
+    });
+    const track = stream.getVideoTracks()[0];
+    if (!track) throw new Error('Wybrana kamera nie udostępniła obrazu.');
+    const info = await prepareOneXCameraTrack(track);
+    cameraChoiceStream = stream;
+    cameraChoiceVideo.srcObject = stream;
+    cameraChoiceVideo.hidden = false;
+    await cameraChoiceVideo.play();
+    if (!cameraChoiceVideo.videoWidth || !cameraChoiceVideo.videoHeight) {
+      await new Promise(resolve =>
+        cameraChoiceVideo.addEventListener('loadedmetadata', resolve, { once: true })
+      );
+    }
+    info.videoWidth = cameraChoiceVideo.videoWidth || null;
+    info.videoHeight = cameraChoiceVideo.videoHeight || null;
+    info.videoAspectRatio = info.videoWidth && info.videoHeight
+      ? info.videoWidth / info.videoHeight
+      : null;
+    info.deviceLabel = device.label || 'nazwa nieudostępniona przez Chrome';
+    info.videoInputCount = cameraChoiceList.dataset.deviceCount
+      ? Number(cameraChoiceList.dataset.deviceCount)
+      : null;
+    cameraChoiceOutput.textContent = formatCameraTrackInfo(info) +
+      String.fromCharCode(10, 10) +
+      'Podgląd na żywo. Nie wykonano ani nie zapisano żadnego zdjęcia.';
+    cameraChoiceStopButton.hidden = false;
+  } catch (error) {
+    if (stream) {
+      for (const track of stream.getTracks()) track.stop();
+    }
+    cameraChoiceOutput.textContent = error?.message ||
+      'Nie udało się uruchomić podglądu wybranej kamery.';
+    cameraChoiceVideo.hidden = true;
+  } finally {
+    cameraChoiceList.querySelectorAll('button').forEach(button => {
+      button.disabled = false;
+    });
+  }
+}
+
+async function showAvailableCameras() {
+  if (cameraChoiceButton.disabled) return;
+  cameraChoiceButton.disabled = true;
+  stopCameraChoicePreview();
+  cameraChoiceList.replaceChildren();
+  cameraChoiceOutput.textContent = 'Odczytuję listę urządzeń wideo…';
+  try {
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      throw new Error('Chrome nie udostępnia listy dostępnych kamer.');
+    }
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cameras = devices.filter(device => device.kind === 'videoinput');
+    cameraChoiceList.dataset.deviceCount = String(cameras.length);
+    if (!cameras.length) {
+      cameraChoiceOutput.textContent = 'Chrome nie zwrócił żadnej kamery wideo.';
+      return;
+    }
+    cameras.forEach((device, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const label = device.label || 'Kamera ' + (index + 1) + ' — nazwa niedostępna';
+      button.textContent = (device.deviceId === lastDiagnosticDeviceId
+        ? 'Domyślnie wybrana · '
+        : 'Podgląd · ') + label;
+      button.style.width = '100%';
+      button.addEventListener('click', () => previewSpecificCamera(device));
+      cameraChoiceList.append(button);
+    });
+    cameraChoiceOutput.textContent = [
+      'Liczba dostępnych kamer: ' + cameras.length,
+      'Domyślnie wybrana przez facingMode: ' +
+        (cameras.find(device => device.deviceId === lastDiagnosticDeviceId)?.label ||
+          'nieustalona'),
+      'Wybierz po kolei każdą kamerę i porównaj ten sam nieruchomy widok.'
+    ].join(String.fromCharCode(10));
+  } catch (error) {
+    cameraChoiceOutput.textContent = error?.message ||
+      'Nie udało się odczytać dostępnych kamer.';
+  } finally {
+    cameraChoiceButton.disabled = false;
+  }
+}
+
+cameraChoiceButton.addEventListener('click', showAvailableCameras);
+cameraChoiceStopButton.addEventListener('click', stopCameraChoicePreview);
+window.addEventListener('pagehide', stopCameraChoicePreview);
 
 // The capture screen reuses the same absolute-orientation geometry as the
 // guided-point prototype. The 38-frame plan itself remains unchanged.
