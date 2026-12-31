@@ -309,6 +309,13 @@ test('38-frame bridge search retries failed pairs with high-recall mutual matchi
   assert.match(source, /thresholdDeg: 6/);
   assert.match(source, /key: 'handheld-6\.0',[\s\S]{0,400}maximumRmseMultiplier: 0\.85/);
   assert.match(source, /key: 'handheld-1\.00-136',[\s\S]{0,400}maximumRmseMultiplier: 0\.85/);
+  assert.match(source, /key: 'sparse-bridge-3\.0-136',[\s\S]{0,500}minimumInliers: 5/);
+  assert.match(source, /minimumInlierRatio: 0\.25/);
+  assert.match(source, /minimumSpatialCellsPerFrame: 2/);
+  assert.match(source, /minimumSpatialCoverage: 0\.17/);
+  assert.match(source, /maximumRmseMultiplier: 0\.60/);
+  assert.match(source, /fovCandidateSummary/);
+
   assert.match(source, /maximumRmseDeg: quality\.maximumRmseDeg/);
   assert.match(source, /pass\.maximumRmseDeg/);
   assert.match(source, /minimumInliers: strategy\.minimumInliers/);
