@@ -14,6 +14,7 @@ import {
   rotationAngularDifferenceDeg,
   optimizeRotationPoseGraph,
   selectPoseGraphCandidatePairs,
+  rankVisualOverlapCandidates,
   getAspectPreservingDimensions
 } from './panorama-stitching.mjs';
 
@@ -2174,6 +2175,37 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   };
   const maxAdditionalAttempts = 64;
   let candidatePoses = initialPoses;
+  // Build visual overlap evidence once for all still-unattempted image pairs.
+  // Subsequent bridge passes reuse these scores while component membership
+  // is recalculated from the evolving visual pose graph.
+  const seedBridgeCandidates = selectPoseGraphCandidatePairs(
+    initialPoses,
+    graphEdges,
+    alignments,
+    { maxCenterAngleDeg: 180, limit: 2000 }
+  );
+  const visualBridgeEvidence = new Map(
+    rankVisualOverlapCandidates(seedBridgeCandidates.candidates, featureSets, {
+      width: STITCH_FEATURE_WIDTH,
+      height: STITCH_FEATURE_HEIGHT,
+      maximumPerCell: 10,
+      ratio: 1,
+      maxDistance: 128
+    }).map(item => [
+      item.fromIndex < item.toIndex
+        ? item.fromIndex + ':' + item.toIndex
+        : item.toIndex + ':' + item.fromIndex,
+      {
+        visualMatchCount: item.visualMatchCount,
+        visualSpatialCoverage: item.visualSpatialCoverage,
+        visualScore: item.visualScore
+      }
+    ])
+  );
+  const visualBridgeCandidateCount = Array.from(visualBridgeEvidence.values())
+    .filter(item => item.visualMatchCount >= 4).length;
+  const visualBridgeMaximumMatches = Array.from(visualBridgeEvidence.values())
+    .reduce((maximum, item) => Math.max(maximum, item.visualMatchCount), 0);
   let additionalAttempts = 0;
   let additionalConnections = 0;
   let additionalLoopEdges = 0;
@@ -2188,33 +2220,44 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       candidatePoses,
       graphEdges,
       alignments,
-      { maxCenterAngleDeg: 88, limit: 240 }
+      { maxCenterAngleDeg: 180, limit: 2000 }
     );
-    let candidate = candidateSet.candidates.find(item => item.crossesComponents);
-    if (!candidate && candidateSet.componentCount > 1) {
-      const expanded = selectPoseGraphCandidatePairs(
-        candidatePoses,
-        graphEdges,
-        alignments,
-        { maxCenterAngleDeg: 108, limit: 240 }
-      );
-      candidate = expanded.candidates.find(item => item.crossesComponents);
-    }
+    const rankedCandidates = rankVisualOverlapCandidates(
+      candidateSet.candidates,
+      featureSets,
+      {
+        width: STITCH_FEATURE_WIDTH,
+        height: STITCH_FEATURE_HEIGHT,
+        scoreByPair: visualBridgeEvidence
+      }
+    );
+    // A sensor angle no longer decides whether two frames are worth testing.
+    // First require modest image-content evidence, then let the strict geometric
+    // validator decide whether the pair is safe to add to the graph.
+    let candidate = rankedCandidates.find(item =>
+      item.crossesComponents && item.visualMatchCount >= 4
+    );
     if (!candidate && candidateSet.componentCount === 1 && candidateSet.cycleRank < 8) {
-      candidate = candidateSet.candidates[0] || null;
+      candidate = rankedCandidates.find(item =>
+        !item.crossesComponents && item.visualMatchCount >= 4
+      );
     }
     if (!candidate) break;
 
     const beforeComponents = candidateSet.componentCount;
     const crossesComponents = Boolean(candidate.crossesComponents);
-    const crossCandidateCount = candidateSet.candidates.filter(item => item.crossesComponents).length;
+    const crossCandidateCount = rankedCandidates.filter(item =>
+      item.crossesComponents && item.visualMatchCount >= 4
+    ).length;
     additionalCandidatePoolMax = Math.max(additionalCandidatePoolMax, crossCandidateCount);
     if (crossesComponents) additionalCrossComponentAttempts += 1;
     const bridgeKind = 'graf dodatkowy · ' + (candidate.fromIndex + 1) +
       '↔' + (candidate.toIndex + 1) + ' · ' + candidate.angleDeg.toFixed(1) + '°';
     stitchStatus.textContent = 'Wyszukiwanie dodatkowych połączeń: ' +
       (additionalAttempts + 1) + '/' + maxAdditionalAttempts +
-      ' · ' + beforeComponents + ' grup · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
+      ' · ' + beforeComponents + ' grup · ' + crossCandidateCount +
+      ' kandydatów z cechami obrazu · ' + candidate.visualMatchCount +
+      ' w tej parze · ' + candidateSet.cycleRank + ' cykli kontrolnych…';
 
     const bridgeStrategies = [
       {
@@ -2315,6 +2358,9 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       fromIndex: candidate.fromIndex,
       toIndex: candidate.toIndex,
       centerAngleDeg: candidate.angleDeg,
+      visualMatchCount: candidate.visualMatchCount,
+      visualSpatialCoverage: candidate.visualSpatialCoverage,
+      visualScore: candidate.visualScore,
       crossesComponents,
       componentPairKey: candidate.componentPairKey || null,
       componentsBefore: beforeComponents,
@@ -2405,6 +2451,8 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       additionalAcceptedEdges,
       additionalCandidatePoolMax,
       additionalMatcherPasses,
+      visualBridgeCandidateCount,
+      visualBridgeMaximumMatches,
       additionalCandidateDiagnostics
     }
   };
