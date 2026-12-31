@@ -2770,11 +2770,17 @@ async function buildLocalSphericalPreview() {
         (item.fromIndex + 1) + '↔' + (item.toIndex + 1) + ' ' +
         item.centerAngleDeg.toFixed(1) + '°' +
         (item.crossesComponents ? ' między grupami' : ' kontrolne') +
-        (item.accepted
-          ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
-            item.componentsBefore + '→' + item.componentsAfter
-          : ' · ' + (item.matcherPasses || []).map(pass =>
-            pass.label + ' (' + pass.thresholdDeg.toFixed(1).replace('.', ',') + '°): ' +
+        (item.graphRejectionReason
+          ? ' · ODRZUCONO GLOBALNIE (reszta ' +
+            (Number.isFinite(item.graphResidualAfterOptimization)
+              ? item.graphResidualAfterOptimization.toFixed(2).replace('.', ',') + '°'
+              : 'brak') + ' / limit ' +
+            item.graphMaximumAllowedResidualDeg.toFixed(1).replace('.', ',') + '°)'
+          : item.accepted
+            ? ' · ' + item.inlierCount + ' inlierów · grupy ' +
+              item.componentsBefore + '→' + item.componentsAfter
+            : ' · ' + (item.matcherPasses || []).map(pass =>
+              pass.label + ' (' + pass.thresholdDeg.toFixed(1).replace('.', ',') + '°): ' +
             pass.matchCount + ' dopasowań, ' +
             pass.inlierCount + ' inlierów, pola ' + pass.spatialCellsA + '/' +
             pass.spatialCellsB + ', rozkład ' +
@@ -2786,11 +2792,11 @@ async function buildLocalSphericalPreview() {
               : 'brak') + '/' + (Number.isFinite(pass.maximumRmseDeg)
               ? pass.maximumRmseDeg.toFixed(2).replace('.', ',') + '°'
               : 'brak') +
-            (pass.accepted
-              ? ' · PRZYJĘTO'
-              : ' · ODRZUCONO (' +
-                (pass.rejectionReason || 'brak wiarygodnej geometrii') + ')')
-          ).join(', '))
+              (pass.accepted
+                ? ' · PRZYJĘTO LOKALNIE'
+                : ' · ODRZUCONO (' +
+                  (pass.rejectionReason || 'brak wiarygodnej geometrii') + ')')
+            ).join(', '))
       )
       .join('; ') || 'brak dodatkowych prób';
     const componentMembersText = (alignment.componentFrameNumbers || [])
@@ -2799,8 +2805,9 @@ async function buildLocalSphericalPreview() {
     const graphRejectedText = (alignment.graphRejectedEdges || []).length
       ? alignment.graphRejectedEdges.map(item =>
           item.fromFrame + '↔' + item.toFrame + ' (' +
-          item.residualDeg.toFixed(2).replace('.', ',') + '°; ' +
-          item.reason + ')'
+          (Number.isFinite(item.residualDeg)
+            ? item.residualDeg.toFixed(2).replace('.', ',') + '°'
+            : 'brak reszty') + '; ' + item.reason + ')'
         ).join(' · ')
       : 'brak';
     const edgeResidualText = alignment.edgeResidualDiagnostics?.worstEdges?.length
@@ -2924,7 +2931,8 @@ async function buildLocalSphericalPreview() {
       ' cykli kontrolnych; dodatkowe próby ' + alignment.additionalAttempts +
       ', nowe mosty ' + alignment.additionalConnections + ', próby między grupami ' +
       alignment.additionalCrossComponentAttempts + ', dodatkowe dopasowania odrzucone ' +
-      alignment.additionalFailedAlignments + ', zaakceptowane dodatkowe krawędzie ' +
+      alignment.additionalFailedAlignments + ', odrzucone przez globalną kontrolę spójności ' +
+      alignment.additionalGlobalConsistencyRejections + ', zaakceptowane dodatkowe krawędzie ' +
       alignment.additionalAcceptedEdges + ', przebiegi matcherów ' +
       alignment.additionalMatcherPasses + ', pary z sygnałem wizualnym ≥4: ' +
       alignment.visualBridgeCandidateCount + ', maks. wspólne cechy w parze: ' +
