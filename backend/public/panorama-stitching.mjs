@@ -1782,6 +1782,48 @@ export function optimizeRotationPoseGraph(initialPoses, edges, options = {}) {
     if (!nodeSet.has(id)) throw new TypeError('Nieznany stały węzeł grafu panoramy: ' + id + '.');
   }
 
+  // With incomplete sensor metadata, nominal capture-plan poses are only
+  // placeholders. Seed each connected component from its strongest visual
+  // spanning tree so every tree edge is satisfied before loop optimization.
+  // This avoids relying on dozens of small coordinate updates to rotate a
+  // long chain of handheld frames away from arbitrary nominal bearings.
+  const initializeFromEdges = options.initializeFromEdges === true;
+  if (initializeFromEdges) {
+    const connectivity = inspectRotationPoseGraph(nodes, validEdges);
+    const sortedAdjacency = new Map(nodes.map(id => [
+      id,
+      [...adjacency.get(id)].sort((left, right) =>
+        right.weight - left.weight ||
+        left.fromIndex - right.fromIndex ||
+        left.toIndex - right.toIndex
+      )
+    ]));
+
+    for (const component of connectivity.components) {
+      const componentSet = new Set(component);
+      const root = nodes.find(id => fixedNodes.has(id) && componentSet.has(id)) ?? component[0];
+      const visited = new Set([root]);
+      const queue = [root];
+
+      while (queue.length) {
+        const current = queue.shift();
+        const currentPose = poses.get(current);
+        for (const edge of sortedAdjacency.get(current)) {
+          const neighbor = edge.fromIndex === current ? edge.toIndex : edge.fromIndex;
+          if (!componentSet.has(neighbor) || visited.has(neighbor) || fixedNodes.has(neighbor)) {
+            continue;
+          }
+          const propagatedPose = edge.fromIndex === current
+            ? multiply3(currentPose, transpose3(edge.rotation))
+            : multiply3(currentPose, edge.rotation);
+          poses.set(neighbor, propagatedPose);
+          visited.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+  }
+
   const iterations = Number.isFinite(options.iterations)
     ? Math.max(1, Math.min(120, Math.floor(options.iterations)))
     : 48;
@@ -1912,6 +1954,7 @@ export function optimizeRotationPoseGraph(initialPoses, edges, options = {}) {
       components: connectivity.components.map(component => [...component]),
       iterations: completedIterations,
       converged,
+      initializedFromEdges: initializeFromEdges,
       averageResidualBeforeDeg: before.averageDeg,
       averageResidualAfterDeg: after.averageDeg,
       weightedResidualBeforeDeg: before.weightedAverageDeg,

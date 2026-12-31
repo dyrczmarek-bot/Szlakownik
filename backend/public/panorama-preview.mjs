@@ -2182,6 +2182,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
           {
             fixedNodeIds: [0],
             priorWeight: graphPriorWeight,
+        initializeFromEdges: graphPriorWeight === 0,
             huberDeltaDeg: 2.5,
             iterations: 48,
             damping: 0.72,
@@ -2500,6 +2501,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
       const provisionalGraph = optimizeRotationPoseGraph(candidatePoses, graphEdges, {
         fixedNodeIds: [0],
         priorWeight: graphPriorWeight,
+        initializeFromEdges: graphPriorWeight === 0,
         huberDeltaDeg: 2.5,
         iterations: 48,
         damping: 0.72,
@@ -2577,6 +2579,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
   const initialGraph = optimizeRotationPoseGraph(candidatePoses, graphEdges, {
     fixedNodeIds: [0],
     priorWeight: graphPriorWeight,
+        initializeFromEdges: graphPriorWeight === 0,
     huberDeltaDeg: 2.5,
     iterations: 48,
     damping: 0.72,
@@ -2604,6 +2607,7 @@ async function refineCameraPoses(records, byIndex, referenceOrientation, baseRig
     ? optimizeRotationPoseGraph(candidatePoses, graphPruning.edges, {
         fixedNodeIds: [0],
         priorWeight: graphPriorWeight,
+        initializeFromEdges: graphPriorWeight === 0,
         huberDeltaDeg: 2.5,
         iterations: 48,
         damping: 0.72,
