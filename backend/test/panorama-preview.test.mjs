@@ -286,6 +286,18 @@ test('pose graph refinement returns bridge-search counters with its alignment su
 });
 
 
+test('38-frame preview reports per-FOV calibration evidence and why bridge attempts fail', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /candidateDiagnostics: estimate\?\.candidateDiagnostics/);
+  assert.match(source, /fovCandidateStats/);
+  assert.match(source, /Kandydaci kalibracji FOV/);
+  assert.match(source, /additionalCrossComponentAttempts/);
+  assert.match(source, /additionalFailedAlignments/);
+  assert.match(source, /additionalAcceptedEdges/);
+  assert.match(source, /componentsBefore/);
+  assert.match(source, /componentsAfter/);
+});
+
 test('38-frame preview calibrates one measured FOV before building all pose-graph edges', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   const calibration = source.indexOf('const calibrationAlignments = []');
