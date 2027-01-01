@@ -510,3 +510,15 @@ test('off-screen capture targets show an edge arrow and row-transition instructi
   assert.match(source, /Szukaj go w kierunku żółtej strzałki/);
   assert.match(source, /Nowy pas:/);
 });
+
+
+test('nadir capture returns through the initial calibrated heading before targeting straight down', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /function captureTargetForCurrentPhase/);
+  assert.match(source, /nadirApproachPhase === 'return-to-start'/);
+  assert.match(source, /createNadirApproachVector\(referenceOrientation\)/);
+  assert.match(source, /nadirApproachPhase = 'point-down'/);
+  assert.match(source, /Kierunek początkowy odnaleziony/);
+  assert.match(source, /opuść telefon pionowo w dół do nadiru/);
+  assert.match(source, /bez obracania się za plecy/);
+});
