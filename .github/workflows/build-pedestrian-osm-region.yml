@@ -1,4 +1,4 @@
-name: Build BBBike Dolnośląskie pedestrian OSM snapshot
+name: Build BBBike pedestrian OSM snapshot — Świdnica pilot
 
 on:
   push:
@@ -12,12 +12,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: pedestrian-osm-dolnoslaskie-snapshot
+  group: pedestrian-osm-swidnica-pilot-snapshot
   cancel-in-progress: false
 
 jobs:
   build-regional-snapshot:
-    name: Download, verify and build pedestrian OSM snapshot
+    name: Verify source, sanitize metadata and build Świdnica pedestrian snapshot
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
