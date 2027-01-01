@@ -1,12 +1,12 @@
 import { findOsmTrailPath } from './trails-preview-pathfinder.mjs';
 
-const DOLNOSLASKIE_CENTER = [50.84, 16.49];
-const DOLNOSLASKIE_ZOOM = 11;
+const SWIDNICA_CENTER = [50.84, 16.49];
+const SWIDNICA_ZOOM = 11;
 
 const map = L.map('map', {
   zoomControl: true,
   preferCanvas: true
-}).setView(DOLNOSLASKIE_CENTER, DOLNOSLASKIE_ZOOM);
+}).setView(SWIDNICA_CENTER, SWIDNICA_ZOOM);
 
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   minZoom: 1,
@@ -405,7 +405,7 @@ async function loadOsmTrailsForCurrentView() {
 
   osmRequestInProgress = true;
   loadOsmButton.disabled = true;
-  setOsmStatus('Wczytuję pieskie relacje z lokalnego pakietu OSM dla Dolnego Śląska…');
+  setOsmStatus('Wczytuję pieskie relacje z lokalnego pakietu OSM dla Świdnicy i okolic…');
   try {
     const query = new URLSearchParams({
       west: west.toFixed(6),
@@ -500,6 +500,6 @@ clearTrailPathButton.addEventListener('click', clearSelectedTrailPath);
 map.on('click', handleTrailMapClick);
 
 resetButton.addEventListener('click', () => {
-  map.setView(DOLNOSLASKIE_CENTER, DOLNOSLASKIE_ZOOM);
+  map.setView(SWIDNICA_CENTER, SWIDNICA_ZOOM);
 });
 
