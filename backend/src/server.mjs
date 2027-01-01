@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { gunzipSync } from 'node:zlib';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
 import { filterPedestrianTrailSnapshot, SWIDNICA_PILOT_BOUNDS } from './osm-trail-region.mjs';
+import { loadPedestrianTrailSnapshot } from './osm-trail-snapshot.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
@@ -54,16 +54,12 @@ const osmTrailQueryTimestamps = new Map();
 const REGIONAL_TRAIL_SNAPSHOT_FILE = new URL('../data/pedestrian-trails-swidnica.json.gz', import.meta.url);
 let regionalPedestrianTrailSnapshot = null;
 try {
-  const compressedSnapshot = await readFile(REGIONAL_TRAIL_SNAPSHOT_FILE);
-  regionalPedestrianTrailSnapshot = JSON.parse(gunzipSync(compressedSnapshot).toString('utf8'));
-  if (regionalPedestrianTrailSnapshot?.schemaVersion !== 1 ||
-      regionalPedestrianTrailSnapshot?.license !== 'ODbL 1.0' ||
-      !Array.isArray(regionalPedestrianTrailSnapshot?.features)) {
-    throw new Error('Regional pedestrian OSM snapshot has an unsupported schema or missing ODbL metadata.');
-  }
+  regionalPedestrianTrailSnapshot = await loadPedestrianTrailSnapshot(REGIONAL_TRAIL_SNAPSHOT_FILE);
 } catch (error) {
-  if (error?.code !== 'ENOENT') throw error;
-  console.error('[trails-osm] regional pedestrian snapshot is missing; local trail preview will return 503.');
+  // Trail data is optional: a missing, corrupt or oversized snapshot must never
+  // prevent the existing private photo gallery API from starting.
+  console.error('[trails-osm] local trail preview disabled because the snapshot is unavailable:', error?.message || error?.name || 'Error');
+  regionalPedestrianTrailSnapshot = null;
 }
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
