@@ -1,3 +1,5 @@
+import { findOsmTrailPath } from './trails-preview-pathfinder.mjs';
+
 const POLAND_CENTER = [52.05, 19.25];
 const POLAND_ZOOM = 6;
 
@@ -27,6 +29,13 @@ const osmColourFilter = document.getElementById('osmColourFilter');
 const osmRouteList = document.getElementById('osmRouteList');
 const osmNetworkStatus = document.getElementById('osmNetworkStatus');
 const osmSwitchPointsLayer = L.layerGroup().addTo(map);
+const pickTrailStartButton = document.getElementById('pickTrailStart');
+const pickTrailEndButton = document.getElementById('pickTrailEnd');
+const calculateTrailPathButton = document.getElementById('calculateTrailPath');
+const clearTrailPathButton = document.getElementById('clearTrailPath');
+const trailSnapRadius = document.getElementById('trailSnapRadius');
+const trailPathStatus = document.getElementById('trailPathStatus');
+const trailPathLayer = L.layerGroup().addTo(map);
 const osmTrailsLayer = L.geoJSON(null, {
   style: feature => ({
     color: getOsmColourCss(feature?.properties?.colour),
@@ -37,6 +46,11 @@ const osmTrailsLayer = L.geoJSON(null, {
 let osmRouteFeatures = [];
 let osmSwitchPoints = [];
 let osmHighlightedRouteId = '';
+let osmGraphNodes = [];
+const selectedOsmRouteIds = new Set();
+let trailPickMode = '';
+let trailStartNode = null;
+let trailEndNode = null;
 let bdlRequestInProgress = false;
 let osmRequestInProgress = false;
 
@@ -172,6 +186,169 @@ function renderOsmSwitchPoints(visibleFeatures = osmRouteFeatures) {
   });
 }
 
+function setTrailPathStatus(message, state = 'info') {
+  trailPathStatus.textContent = message;
+  trailPathStatus.dataset.state = state;
+}
+
+function selectedTrailNodeIds() {
+  const ids = new Set();
+  for (const feature of osmRouteFeatures) {
+    const relationId = String(feature.properties?.osmId || '');
+    if (!selectedOsmRouteIds.has(relationId)) continue;
+    for (const memberWay of feature.properties?.memberWays || []) {
+      for (const id of memberWay.nodeIds || []) {
+        if (id !== null && id !== undefined) ids.add(String(id));
+      }
+    }
+  }
+  return ids;
+}
+
+function haversineDistanceMeters(lat1, lon1, lat2, lon2) {
+  const radians = value => value * Math.PI / 180;
+  const dLat = radians(lat2 - lat1);
+  const dLon = radians(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function nearestSelectedTrailNode(lat, lon) {
+  const allowedNodeIds = selectedTrailNodeIds();
+  let nearest = null;
+  for (const node of osmGraphNodes) {
+    const nodeId = String(node.id || '');
+    if (!allowedNodeIds.has(nodeId)) continue;
+    const distanceMeters = haversineDistanceMeters(lat, lon, Number(node.lat), Number(node.lon));
+    if (!Number.isFinite(distanceMeters)) continue;
+    if (!nearest || distanceMeters < nearest.distanceMeters) {
+      nearest = { nodeId, lat: Number(node.lat), lon: Number(node.lon), distanceMeters };
+    }
+  }
+  return nearest;
+}
+
+function renderTrailPathMarkers() {
+  trailPathLayer.clearLayers();
+  if (trailStartNode) {
+    L.circleMarker([trailStartNode.lat, trailStartNode.lon], {
+      radius: 8, color: '#ffffff', weight: 2, fillColor: '#16834a', fillOpacity: 1
+    }).bindTooltip('Początek — węzeł OSM ' + escapeHtml(trailStartNode.nodeId)).addTo(trailPathLayer);
+  }
+  if (trailEndNode) {
+    L.circleMarker([trailEndNode.lat, trailEndNode.lon], {
+      radius: 8, color: '#ffffff', weight: 2, fillColor: '#c83b32', fillOpacity: 1
+    }).bindTooltip('Koniec — węzeł OSM ' + escapeHtml(trailEndNode.nodeId)).addTo(trailPathLayer);
+  }
+}
+
+function setTrailPickMode(mode) {
+  if (selectedOsmRouteIds.size === 0) {
+    setTrailPathStatus('Najpierw zaznacz co najmniej jeden szlak na liście powyżej.', 'error');
+    return;
+  }
+  trailPickMode = trailPickMode === mode ? '' : mode;
+  pickTrailStartButton.setAttribute('aria-pressed', String(trailPickMode === 'start'));
+  pickTrailEndButton.setAttribute('aria-pressed', String(trailPickMode === 'end'));
+  if (!trailPickMode) {
+    setTrailPathStatus('Wybór punktu anulowany.');
+    return;
+  }
+  setTrailPathStatus(trailPickMode === 'start'
+    ? 'Kliknij na mapie blisko miejsca, w którym ma rozpocząć się przebieg.'
+    : 'Kliknij na mapie blisko miejsca, w którym ma zakończyć się przebieg.');
+}
+
+function handleTrailMapClick(event) {
+  if (!trailPickMode) return;
+  const nearest = nearestSelectedTrailNode(event.latlng.lat, event.latlng.lng);
+  const maxDistance = Number(trailSnapRadius.value) || 50;
+  if (!nearest) {
+    setTrailPathStatus('Nie znaleziono węzłów OSM w zaznaczonych relacjach. Sprawdź, czy dane mają identyfikatory węzłów.', 'error');
+    return;
+  }
+  if (nearest.distanceMeters > maxDistance) {
+    setTrailPathStatus('Najbliższy węzeł wybranego szlaku jest ' +
+      Math.round(nearest.distanceMeters) + ' m od kliknięcia. Wybrany limit przypięcia to ' +
+      maxDistance + ' m. Kliknij bliżej linii albo zwiększ limit.', 'error');
+    return;
+  }
+
+  const selectedNode = { ...nearest, snapDistanceMeters: Math.round(nearest.distanceMeters) };
+  if (trailPickMode === 'start') {
+    trailStartNode = selectedNode;
+  } else {
+    trailEndNode = selectedNode;
+  }
+  trailPickMode = '';
+  pickTrailStartButton.setAttribute('aria-pressed', 'false');
+  pickTrailEndButton.setAttribute('aria-pressed', 'false');
+  renderTrailPathMarkers();
+  setTrailPathStatus((trailStartNode ? 'Początek: węzeł ' + trailStartNode.nodeId +
+    ' (przypięcie ' + trailStartNode.snapDistanceMeters + ' m). ' : 'Początek nieustawiony. ') +
+    (trailEndNode ? 'Koniec: węzeł ' + trailEndNode.nodeId +
+      ' (przypięcie ' + trailEndNode.snapDistanceMeters + ' m).' : 'Koniec nieustawiony.') +
+    ' Wskaż drugi punkt, a następnie oblicz przebieg.', 'success');
+}
+
+function calculateSelectedTrailPath() {
+  if (!trailStartNode || !trailEndNode) {
+    setTrailPathStatus('Wskaż na mapie zarówno początek, jak i koniec.', 'error');
+    return;
+  }
+  const routeRelationIds = [...selectedOsmRouteIds];
+  if (!routeRelationIds.length) {
+    setTrailPathStatus('Zaznacz co najmniej jeden szlak.', 'error');
+    return;
+  }
+
+  const result = findOsmTrailPath({
+    features: osmRouteFeatures,
+    network: { nodes: osmGraphNodes }
+  }, {
+    startNodeId: trailStartNode.nodeId,
+    endNodeId: trailEndNode.nodeId,
+    routeRelationIds
+  });
+
+  if (result.status !== 'ok') {
+    trailPathLayer.clearLayers();
+    setTrailPathStatus(result.reason || 'Nie udało się wyznaczyć przebiegu.', 'error');
+    return;
+  }
+
+  trailPathLayer.clearLayers();
+  const line = L.polyline(result.coordinates.map(([lon, lat]) => [lat, lon]), {
+    color: '#182b24', weight: 8, opacity: 0.9,
+    lineCap: 'round', lineJoin: 'round'
+  }).addTo(trailPathLayer);
+  const distanceLabel = result.totalDistanceMeters >= 1000
+    ? (result.totalDistanceMeters / 1000).toFixed(2) + ' km'
+    : Math.round(result.totalDistanceMeters) + ' m';
+  const names = result.routeRelationIds.map(id => {
+    const feature = osmRouteFeatures.find(item => String(item.properties?.osmId) === id);
+    return feature?.properties?.name || 'relacja ' + id;
+  });
+  const bounds = line.getBounds();
+  if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
+  setTrailPathStatus('Wyznaczono przebieg: ' + distanceLabel + ', ' +
+    result.nodeIds.length + ' węzłów. Wykorzystane relacje: ' + names.join(', ') +
+    '. Wynik opiera się na geometrii OSM i nie potwierdza drożności ani bezpieczeństwa w terenie; to jeszcze nie jest prowadzenie nawigacyjne.', 'success');
+}
+
+function clearSelectedTrailPath() {
+  trailPickMode = '';
+  trailStartNode = null;
+  trailEndNode = null;
+  selectedOsmRouteIds.clear();
+  trailPathLayer.clearLayers();
+  pickTrailStartButton.setAttribute('aria-pressed', 'false');
+  pickTrailEndButton.setAttribute('aria-pressed', 'false');
+  renderOsmRouteList(osmRouteFeatures);
+  setTrailPathStatus('Wyczyszczono wybór punktów i szlaków. Dane nadal są wyłącznie w bieżącej sesji.');
+}
+
 function renderOsmRouteList(features) {
   if (!features.length) {
     osmRouteList.innerHTML = '<p class="note">Brak szlaków pasujących do wybranego filtra.</p>';
@@ -195,6 +372,8 @@ function renderOsmRouteList(features) {
       '<p>' + colourLabel + ' · ' + network + operator + '</p>' +
       '<p>' + Number(p.memberWayCount || 0) + ' odcinków OSM · ' + connected + ' wspólnych węzłów</p>' +
       '<button type="button" data-focus-osm-route="' + escapeHtml(id) + '">Pokaż przebieg</button>' +
+      '<label class="osm-route-select"><input type="checkbox" data-select-osm-route="' + escapeHtml(id) + '"' +
+      (selectedOsmRouteIds.has(id) ? ' checked' : '') + '> Uwzględnij przy wyznaczaniu</label>' +
       '</article>';
   }).join('');
 }
@@ -268,6 +447,8 @@ async function loadOsmTrailsForCurrentView() {
     }
     osmRouteFeatures = payload.features;
     osmSwitchPoints = Array.isArray(payload.network?.switchPoints) ? payload.network.switchPoints : [];
+    osmGraphNodes = Array.isArray(payload.network?.nodes) ? payload.network.nodes : [];
+    clearSelectedTrailPath();
     osmHighlightedRouteId = '';
     renderOsmRoutePreview();
     osmNetworkStatus.textContent = 'Wykryto ' + Number(payload.switchPointCount || osmSwitchPoints.length) +
@@ -307,6 +488,8 @@ clearOsmButton.addEventListener('click', () => {
   osmSwitchPointsLayer.clearLayers();
   osmRouteFeatures = [];
   osmSwitchPoints = [];
+  osmGraphNodes = [];
+  clearSelectedTrailPath();
   osmHighlightedRouteId = '';
   osmRouteSearch.value = '';
   osmColourFilter.value = '';
@@ -321,6 +504,23 @@ osmRouteList.addEventListener('click', event => {
   const button = event.target.closest('[data-focus-osm-route]');
   if (button) focusOsmRoute(button.dataset.focusOsmRoute);
 });
+osmRouteList.addEventListener('change', event => {
+  const checkbox = event.target.closest('[data-select-osm-route]');
+  if (!checkbox) return;
+  const routeId = String(checkbox.dataset.selectOsmRoute || '');
+  if (checkbox.checked) selectedOsmRouteIds.add(routeId);
+  else selectedOsmRouteIds.delete(routeId);
+  trailPathLayer.clearLayers();
+  trailStartNode = null;
+  trailEndNode = null;
+  renderTrailPathMarkers();
+  setTrailPathStatus(selectedOsmRouteIds.size + ' szlaków zaznaczono. Wskaż początek i koniec na mapie.');
+});
+pickTrailStartButton.addEventListener('click', () => setTrailPickMode('start'));
+pickTrailEndButton.addEventListener('click', () => setTrailPickMode('end'));
+calculateTrailPathButton.addEventListener('click', calculateSelectedTrailPath);
+clearTrailPathButton.addEventListener('click', clearSelectedTrailPath);
+map.on('click', handleTrailMapClick);
 
 async function loadBdlTrailsForCurrentView() {
   if (bdlRequestInProgress) return;
