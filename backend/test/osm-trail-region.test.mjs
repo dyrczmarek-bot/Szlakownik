@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildOsmTrailNetwork } from '../src/osm-trail-network.mjs';
+import { filterPedestrianTrailSnapshot, DOLNOSLASKIE_BOUNDS } from '../src/osm-trail-region.mjs';
+
+const point = (lon, lat) => ({ lon, lat });
+
+function makeSnapshot() {
+  const elements = [
+    {
+      type: 'relation', id: 100,
+      members: [{ type: 'way', ref: 10, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Szlak czerwony', colour: 'red' }
+    },
+    {
+      type: 'relation', id: 200,
+      members: [{ type: 'way', ref: 20, role: '' }],
+      tags: { type: 'route', route: 'foot', name: 'Szlak niebieski', colour: 'blue' }
+    },
+    {
+      type: 'relation', id: 300,
+      members: [{ type: 'way', ref: 30, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Odległy szlak' }
+    },
+    { type: 'way', id: 10, nodes: [1, 2, 3], geometry: [point(16.48, 50.84), point(16.49, 50.84), point(16.5, 50.84)] },
+    { type: 'way', id: 20, nodes: [3, 4], geometry: [point(16.5, 50.84), point(16.51, 50.84)] },
+    { type: 'way', id: 30, nodes: [8, 9], geometry: [point(16.9, 51.4), point(16.91, 51.4)] }
+  ];
+  const network = buildOsmTrailNetwork(elements, '2027-01-01T22:00:00.000Z');
+  return {
+    schemaVersion: 1,
+    region: 'Województwo dolnośląskie',
+    license: 'ODbL 1.0',
+    ...network
+  };
+}
+
+test('returns only route relations whose member geometry overlaps the visible area', () => {
+  const snapshot = makeSnapshot();
+  const result = filterPedestrianTrailSnapshot(snapshot, {
+    west: 16.485, south: 50.83, east: 16.505, north: 50.85
+  });
+  assert.equal(result.featureCount, 2);
+  assert.deepEqual(result.features.map(feature => feature.properties.osmId), ['100', '200']);
+  assert.deepEqual(result.network.nodes.map(node => node.id), ['1', '2', '3', '4']);
+  assert.equal(result.switchPointCount, 1);
+  assert.equal(result.network.switchPoints[0].nodeId, '3');
+});
+
+test('detects a segment crossing the viewport even when both endpoints are outside', () => {
+  const snapshot = {
+    schemaVersion: 1,
+    features: [{
+      type: 'Feature',
+      geometry: { type: 'MultiLineString', coordinates: [[[16.4, 50.8], [16.6, 51.0]]] },
+      properties: { osmId: '900', memberWays: [{ wayId: '90', nodeIds: ['91', '92'] }] }
+    }],
+    network: {
+      nodes: [{ id: '91', lon: 16.4, lat: 50.8 }, { id: '92', lon: 16.6, lat: 51.0 }],
+      switchPoints: []
+    }
+  };
+  const result = filterPedestrianTrailSnapshot(snapshot, {
+    west: 16.49, south: 50.89, east: 16.51, north: 50.91
+  });
+  assert.equal(result.featureCount, 1);
+});
+
+test('rejects malformed snapshot and invalid bounds', () => {
+  assert.throws(() => filterPedestrianTrailSnapshot(null, {
+    west: 16, south: 50, east: 16.1, north: 50.1
+  }), /Invalid regional pedestrian trail snapshot/);
+  assert.throws(() => filterPedestrianTrailSnapshot(makeSnapshot(), {
+    west: 16.1, south: 50, east: 16, north: 50.1
+  }), /Invalid map bounds/);
+});
+
+test('Dolnośląskie coverage includes Świdnica but excludes remote Poland areas', () => {
+  assert.ok(16.49 >= DOLNOSLASKIE_BOUNDS.west && 16.49 <= DOLNOSLASKIE_BOUNDS.east);
+  assert.ok(50.84 >= DOLNOSLASKIE_BOUNDS.south && 50.84 <= DOLNOSLASKIE_BOUNDS.north);
+  assert.ok(19.0 > DOLNOSLASKIE_BOUNDS.east);
+});
