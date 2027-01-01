@@ -101,7 +101,8 @@ test('pedestrian preview explains that OSM data is community-maintained and is n
 test('pedestrian OSM endpoint is operator-protected and serves a bounded local regional snapshot', () => {
   assert.match(server, /path === '\/trails-preview-osm-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
   assert.match(server, /REGIONAL_TRAIL_SNAPSHOT_FILE/);
-  assert.match(server, /gunzipSync\(compressedSnapshot\)/);
+  assert.match(server, /loadPedestrianTrailSnapshot\(REGIONAL_TRAIL_SNAPSHOT_FILE\)/);
+  assert.match(server, /catch \(error\) \{[\s\S]*?regionalPedestrianTrailSnapshot = null;/);
   assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
   assert.match(server, /SWIDNICA_PILOT_BOUNDS/);
   assert.match(server, /width > 0\.4 \|\| height > 0\.4/);
