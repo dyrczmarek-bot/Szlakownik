@@ -346,6 +346,7 @@ let alignmentTimer = 0;
 let guidanceAnimationFrame = 0;
 let captureInProgress = false;
 let orientationListenersActive = false;
+let manualCameraConfirmation = false;
 
 function setStatus(node, message, state = 'info') {
   node.textContent = message;
@@ -656,7 +657,16 @@ captureGuidanceStatus.textContent = 'Uruchom aparat i czujniki, a następnie ust
 const captureGuidanceHelp = document.createElement('p');
 captureGuidanceHelp.className = 'note';
 captureGuidanceHelp.textContent = 'Znacznik prowadzi do kolejnego ujęcia. Zdjęcie wykona się automatycznie po ustabilizowaniu celu przez chwilę. Pole widzenia jest szacowane.';
-captureGuidancePanel.append(captureCalibrationButton, captureGuidanceStatus, captureGuidanceHelp);
+const cameraPreflightButton = document.createElement('button');
+cameraPreflightButton.type = 'button';
+cameraPreflightButton.textContent = 'Potwierdzam: tylny aparat i zoom 1×';
+cameraPreflightButton.style.width = '100%';
+cameraPreflightButton.style.marginTop = '8px';
+cameraPreflightButton.hidden = true;
+const cameraPreflightStatus = document.createElement('p');
+cameraPreflightStatus.className = 'note';
+cameraPreflightStatus.textContent = 'Jeśli Chrome nie udostępnia odczytu zoomu, przed fotografowaniem trzeba ręcznie potwierdzić tylny aparat 1×.';
+captureGuidancePanel.append(captureCalibrationButton, cameraPreflightButton, cameraPreflightStatus, captureGuidanceStatus, captureGuidanceHelp);
 capturePanel.insertBefore(captureGuidancePanel, captureActionsAfterStatus());
 
 function captureActionsAfterStatus() {
@@ -716,6 +726,23 @@ captureTargetLabel.textContent = 'NAKIERUJ DO ŚRODKA';
 cameraStage.append(centreReticle, captureTargetMarker, captureTargetLabel);
 startCameraButton.textContent = 'Uruchom tylny aparat i czujniki';
 captureButton.hidden = true;
+cameraPreflightButton.addEventListener('click', () => {
+  if (!cameraStream || !currentCameraInfo) {
+    setStatus(cameraPreflightStatus, 'Najpierw uruchom aparat.', 'error');
+    return;
+  }
+  manualCameraConfirmation = true;
+  currentCameraInfo = {
+    ...currentCameraInfo,
+    manualOneXConfirmed: true,
+    zoomConfirmationMethod: 'manual-user-confirmation'
+  };
+  cameraPreflightButton.disabled = true;
+  cameraPreflightButton.textContent = 'Aparat 1× potwierdzony ręcznie';
+  cameraPreflightStatus.textContent = 'Potwierdzono ręcznie: tylny aparat, zoom 1×. Każde zdjęcie zapisze tę informację.';
+  setStatus(captureStatus, 'Kontrola aparatu zaliczona. Możesz wykonać całą sekwencję 38 ujęć.', 'success');
+  scheduleCaptureGuidance();
+});
 captureCalibrationButton.addEventListener('click', calibrateCaptureDirection);
 
 function makeId() {
@@ -1181,6 +1208,10 @@ async function startCamera() {
     const cameraTrack = cameraStream.getVideoTracks()[0];
     if (!cameraTrack) throw new Error('Chrome nie zwrócił ścieżki tylnego aparatu.');
     currentCameraInfo = await prepareOneXCameraTrack(cameraTrack);
+    manualCameraConfirmation = false;
+    if (currentCameraInfo.facingMode && currentCameraInfo.facingMode !== 'environment') {
+      throw new Error('Wybrany strumień nie potwierdza tylnego aparatu. Wybierz tylną kamerę i uruchom ponownie.');
+    }
     video.srcObject = cameraStream;
     video.muted = true;
     video.playsInline = true;
@@ -1207,13 +1238,18 @@ async function startCamera() {
     orientationListenersActive = true;
     captureCalibrationButton.disabled = true;
     captureCalibrationButton.textContent = referenceOrientation ? 'Ustaw kierunek ponownie' : 'Ustaw kierunek początkowy';
+    cameraPreflightButton.hidden = Boolean(currentCameraInfo.zoomOneXVerified);
+    cameraPreflightButton.disabled = Boolean(currentCameraInfo.zoomOneXVerified);
+    cameraPreflightStatus.textContent = currentCameraInfo.zoomOneXVerified
+      ? 'Zoom 1× potwierdzony przez Chrome.'
+      : 'Chrome nie udostępnił pewnego odczytu zoomu. Ustaw fizycznie 1× w aparacie i potwierdź przyciskiem poniżej. Bez tego zdjęcia nie będą wykonywane.';
     setStatus(
       captureStatus,
       'Aparat działa. ' + (currentCameraInfo.zoomOneXVerified
         ? 'Zoom 1× potwierdzony. '
-        : 'Nie udało się potwierdzić zoomu 1×. ') +
+        : 'Wymagane ręczne potwierdzenie tylnego aparatu 1×. ') +
         'Strumień ' + (currentCameraInfo.videoWidth || '?') + '×' +
-        (currentCameraInfo.videoHeight || '?') + ' px. Obracaj się wokół własnej osi.'
+        (currentCameraInfo.videoHeight || '?') + ' px. Sekwencja obejmuje wszystkie 38 ujęć.'
     );
     if (referenceOrientation) {
       setStatus(captureGuidanceStatus, 'Wczytano zapisaną kalibrację. Poczekaj na absolutny odczyt kompasu.');
@@ -3245,6 +3281,12 @@ async function captureFrame() {
     if (!currentCameraInfo) {
       throw new Error('Brakuje odczytu parametrów aparatu. Uruchom aparat ponownie przed wykonaniem zdjęcia.');
     }
+    if (!currentCameraInfo.zoomOneXVerified && !manualCameraConfirmation) {
+      throw new Error('Brak potwierdzenia zoomu 1×. Ustaw tylny aparat na 1× i użyj przycisku potwierdzenia.');
+    }
+    if (currentCameraInfo.facingMode && currentCameraInfo.facingMode !== 'environment') {
+      throw new Error('Nie potwierdzono tylnego aparatu. Zatrzymuję zapis, aby nie mieszać obiektywów.');
+    }
     if (Number.isFinite(currentCameraInfo.zoom) && currentCameraInfo.zoom > 1.02) {
       throw new Error(
         'Zoom aparatu nadal wynosi ' + currentCameraInfo.zoom.toFixed(2).replace('.', ',') +
@@ -3254,7 +3296,12 @@ async function captureFrame() {
     setStatus(captureStatus, 'Zapisuję klatkę wyłącznie na tym telefonie…');
     const index = retakeIndex === null ? currentIndex : retakeIndex;
     const frame = await captureJpeg();
-    const capturedOrientation = normalizeOrientation(latestCaptureOrientation);
+    const capturedOrientation = {
+      ...normalizeOrientation(latestCaptureOrientation),
+      source: captureOrientationSource,
+      absolute: true,
+      capturedAt: Date.now()
+    };
     await saveFrame(
       currentSession.id,
       index,
@@ -3262,7 +3309,12 @@ async function captureFrame() {
       frame.width,
       frame.height,
       capturedOrientation,
-      currentCameraInfo
+      {
+        ...currentCameraInfo,
+        manualOneXConfirmed: manualCameraConfirmation,
+        captureWidth: frame.width,
+        captureHeight: frame.height
+      }
     );
     const records = await listFrames(currentSession.id);
     currentSession.frameCount = records.length;
