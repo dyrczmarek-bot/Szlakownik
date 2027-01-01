@@ -63,9 +63,9 @@ function formatBdlPopup(feature) {
   const content = rows.map(([label, value]) =>
     '<div><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(value) + '</div>'
   ).join('');
-  return '<div><strong>Rekord BDL — źródło uzupełniające</strong></div>' +
+  return '<div><strong>Rekord BDL — ścieżka konna (źródło uzupełniające)</strong></div>' +
     (content || '<div>Brak dodatkowych pól opisowych.</div>') +
-    '<p style="margin:7px 0 0;font-size:12px">To nie jest potwierdzenie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>';
+    '<p style="margin:7px 0 0;font-size:12px">To nie jest pieszy szlak PTTK ani potwierdzenie aktualnego oznakowania w terenie.</p>';
 }
 
 async function loadBdlTrailsForCurrentView() {
@@ -86,7 +86,7 @@ async function loadBdlTrailsForCurrentView() {
 
   bdlRequestInProgress = true;
   loadBdlButton.disabled = true;
-  setBdlStatus('Pobieram wektorowe geometrie BDL dla widocznego obszaru…');
+  setBdlStatus('Pobieram linie ścieżek konnych BDL dla widocznego obszaru…');
   try {
     const query = new URLSearchParams({
       west: west.toFixed(6),
@@ -121,7 +121,7 @@ async function loadBdlTrailsForCurrentView() {
       ? ' Limit źródła został osiągnięty — przybliż mapę i pobierz mniejszy obszar.'
       : '';
     setBdlStatus(
-      'Pobrano ' + payload.featureCount + ' obiektów liniowych z BDL. Pozyskano: ' + acquired +
+      'Pobrano ' + payload.featureCount + ' obiektów liniowych BDL (źródło ścieżek konnych). Pozyskano: ' + acquired +
       '. Geometrie są wyświetlane tylko w tej sesji przeglądarki; nie zostały zapisane ani zmienione.' + truncated,
       payload.exceededTransferLimit ? 'error' : 'success'
     );
