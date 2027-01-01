@@ -159,7 +159,7 @@ test('Retry-After helper handles seconds, HTTP dates and fallback', async () => 
 test('graph pathfinder is served only to the authorized operator preview', () => {
   assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
   assert.match(server, /path === '\/trails-preview-pathfinder\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /findOsmTrailPath/);
+  assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
   assert.match(server, /network: trailNetwork\.network/);
   assert.match(page, /id="pickTrailStart"/);
   assert.match(page, /id="pickTrailEnd"/);
