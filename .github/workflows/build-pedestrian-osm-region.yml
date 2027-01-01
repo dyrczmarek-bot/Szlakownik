@@ -50,7 +50,7 @@ jobs:
       - name: Download public Lower Silesia OSM extract
         id: download
         env:
-          PBF_URL: https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf
+          PBF_URL: https://download-ext2.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf
         run: |
           set -euo pipefail
           mkdir -p /tmp/szlakownik-osm
