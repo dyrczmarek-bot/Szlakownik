@@ -68,7 +68,7 @@ test('BDL vector query route is operator-protected, spatially bounded, and non-p
 
 test('BDL vector pilot is manual, limited to current map extent, and does not persist returned geometries', () => {
   assert.match(page, /loadBdlTrails/);
-  assert.match(page, /Pobierz geometrie BDL z widocznego obszaru/);
+  assert.match(page, /Pobierz ścieżki konne BDL z widocznego obszaru/);
   assert.match(page, /Wyczyść linie BDL/);
   assert.match(moduleSource, /map\.getBounds\(\)/);
   assert.match(moduleSource, /map\.getZoom\(\) < 9/);
@@ -81,7 +81,15 @@ test('BDL vector pilot is manual, limited to current map extent, and does not pe
 test('BDL layer attribution and source caveats remain visible to the user', () => {
   assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, warstwa „Szlaki turystyczne” \(ID 61\)/);
   assert.match(page, /Metadane warstwy BDL/);
-  assert.match(page, /nie są automatycznie szlakami PTTK/);
-  assert.match(moduleSource, /Rekord BDL — źródło uzupełniające/);
+  assert.match(page, /Nie wolno traktować jej rekordów jako pieszych szlaków PTTK/);
+  assert.match(moduleSource, /Rekord BDL — ścieżka konna/);
   assert.match(moduleSource, /nie jest potwierdzenie zarządzania przez PTTK/);
+});
+
+
+test('BDL trail preview explicitly identifies the exposed WMS route group as equestrian, not pedestrian', () => {
+  assert.match(page, /„ścieżka konna”/);
+  assert.match(page, /Nie jest to ogólnopolska baza szlaków pieszych/);
+  assert.match(dataSources, /wyłącznie przez podwarstwę „ścieżka konna”/);
+  assert.match(dataSources, /nie jest ono źródłem ogólnopolskiej sieci szlaków pieszych/);
 });
