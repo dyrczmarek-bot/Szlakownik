@@ -22,7 +22,7 @@ test('private trail preview is served only after operator preview authorization'
 });
 
 test('preview page presents the OSM hiking layer as optional and explains its limits', () => {
-  assert.match(page, /Szlakownik — test mapy szlaków Polski/);
+  assert.match(page, /Szlakownik — test pieszych szlaków OSM/);
   assert.match(page, /meta name="referrer" content="strict-origin-when-cross-origin"/);
   assert.doesNotMatch(page, /meta name="referrer" content="no-referrer"/);
   assert.match(page, /Pokaż całą Polskę/);
@@ -38,7 +38,7 @@ test('preview map uses OSM base tiles with clear attribution and no restricted W
   assert.doesNotMatch(moduleSource, /tile\.waymarkedtrails\.org/);
   assert.doesNotMatch(moduleSource, /hikingRoutesLayer|toggleHikingOverlay/);
   assert.match(moduleSource, /setView\(POLAND_CENTER, POLAND_ZOOM\)/);
-  assert.match(moduleSource, /fetch\('\/trails-preview-data\?/);
+  assert.match(moduleSource, /fetch\('\/trails-preview-osm-data\?/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
@@ -70,32 +70,23 @@ test('BDL vector query route is operator-protected, spatially bounded, and non-p
   assert.match(server, /acquiredAt: new Date\(\)\.toISOString\(\)/);
 });
 
-test('BDL vector pilot is manual, limited to current map extent, and does not persist returned geometries', () => {
-  assert.match(page, /loadBdlTrails/);
-  assert.match(page, /Pobierz ścieżki konne BDL z widocznego obszaru/);
-  assert.match(page, /Wyczyść linie BDL/);
-  assert.match(moduleSource, /map\.getBounds\(\)/);
-  assert.match(moduleSource, /map\.getZoom\(\) < 9/);
-  assert.match(moduleSource, /fetch\('\/trails-preview-data\?/);
-  assert.match(moduleSource, /bdlTrailsLayer\.addData/);
-  assert.match(moduleSource, /clearBdlTrails/);
+test('private trail preview is focused exclusively on pedestrian OSM data', () => {
+  assert.match(page, /test pieszych szlaków OSM/);
+  assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
+  assert.match(page, /Pobierz piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /OpenStreetMap contributors/);
+  assert.doesNotMatch(page, /BDL|konne|ścieżka konna|loadBdlTrails|clearBdlTrails/i);
+  assert.doesNotMatch(moduleSource, /BDL|bdl|trails-preview-data|loadBdlTrails|clearBdlTrails/i);
+  assert.match(moduleSource, /fetch\('\/trails-preview-osm-data\?/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
-test('BDL layer attribution and source caveats remain visible to the user', () => {
-  assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, usługa „Szlaki turystyczne”/);
-  assert.match(page, /Metadane warstwy BDL/);
-  assert.match(page, /Nie wolno traktować jej rekordów jako pieszych szlaków PTTK/);
-  assert.match(moduleSource, /Rekord BDL — ścieżka konna/);
-  assert.match(moduleSource, /To nie jest pieszy szlak PTTK ani potwierdzenie aktualnego oznakowania w terenie/);
-});
 
-
-test('BDL trail preview explicitly identifies the exposed WMS route group as equestrian, not pedestrian', () => {
-  assert.match(page, /„ścieżka konna”/);
-  assert.match(page, /Nie jest to ogólnopolska baza szlaków pieszych/);
-  assert.match(dataSources, /wyłącznie przez podwarstwę „ścieżka konna”/);
-  assert.match(dataSources, /Nie jest ono źródłem ogólnopolskiej sieci szlaków pieszych/);
+test('pedestrian preview explains that OSM data is community-maintained and is not an official PTTK registry', () => {
+  assert.match(page, /nie kompletny ani urzędowy rejestr szlaków PTTK/);
+  assert.match(page, /Linia na mapie nie potwierdza sama w sobie aktualnego oznakowania w terenie/);
+  assert.match(page, /ODbL 1\.0/);
+  assert.doesNotMatch(page, /Bank Danych o Lasach|ścieżka konna|trasy konne|BDL/i);
 });
 
 
