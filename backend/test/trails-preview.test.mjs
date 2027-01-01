@@ -111,6 +111,7 @@ test('pedestrian OSM endpoint is operator-protected and serves a bounded local r
 test('regional OSM builder records BBBike provenance and ODbL share-alike metadata', () => {
   assert.match(regionalBuilderSource, /dolnoslaskie\.osm\.pbf/);
   assert.match(regionalBuilderSource, /sourceSha256/);
+  assert.match(regionalBuilderSource, /SWIDNICA_PILOT_BOUNDS/);
   assert.match(regionalBuilderSource, /ODbL 1\.0/);
   assert.match(regionalBuilderSource, /BBBike/);
   assert.match(regionalBuilderSource, /© OpenStreetMap contributors/);
