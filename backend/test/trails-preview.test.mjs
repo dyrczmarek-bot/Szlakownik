@@ -206,5 +206,6 @@ test('browser pathfinder source is identical to the tested backend module and pa
   assert.equal(pathfinderBrowserSource, pathfinderBackendSource);
   assert.match(pathfinderBrowserSource, /export function findOsmTrailPath/);
   assert.doesNotThrow(() => new vm.Script(pathfinderBrowserSource.replaceAll('export function ', 'function '), { filename: 'trails-preview-pathfinder.mjs' }));
-  assert.match(pathfinderBrowserSource, /RESTRICTED_FOOT_ACCESS_VALUES/);
+  assert.match(pathfinderBrowserSource, /ALLOWED_FOOT_ACCESS_VALUES/);
+  assert.match(pathfinderBrowserSource, /ALLOWED_GENERAL_ACCESS_VALUES/);
 });
