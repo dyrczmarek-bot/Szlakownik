@@ -108,5 +108,5 @@ W kolejnym etapie pilotażu dodano niezależny moduł budowania przebiegu po rze
 Ograniczenia etapu:
 - wyznaczanie przebiegu przyjmuje na wejściu identyfikatory węzłów początkowego i końcowego; automatyczne przyciąganie punktu GPS/mapy do bezpiecznego odcinka, planowanie od dowolnych współrzędnych, prowadzenie nawigacyjne i obsługa powrotu do szlaku nie są jeszcze podłączone;
 - graf jest budowany wyłącznie z relacji wybranych przez wywołującego i dostępnych w pobranym bbox; wynik nie dowodzi aktualności znakowania, prawa przejścia, bezpieczeństwa terenowego ani statusu zarządcy;
-- wynik jest funkcją testową/pilotażową w kodzie backendu. Nie jest jeszcze udostępniony jako endpoint ani zintegrowany z PWA;
+- wynik jest funkcją testową/pilotażową dostępną wyłącznie w prywatnym podglądzie operatora; interfejs oblicza trasę w bieżącej sesji przeglądarki. Nie jest podłączony do głównej PWA ani normalnej nawigacji użytkownika;
 - długość liczona jest z odległości geodezyjnej pomiędzy kolejnymi współrzędnymi OSM, a nie z pomiaru terenowego. Nie uwzględnia przewyższeń, nawierzchni, trudności ani zamknięć szlaku.
