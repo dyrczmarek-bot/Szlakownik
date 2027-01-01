@@ -1,7 +1,7 @@
 import { findOsmTrailPath } from './trails-preview-pathfinder.mjs';
 
 const SWIDNICA_CENTER = [50.84, 16.49];
-const SWIDNICA_ZOOM = 11;
+const SWIDNICA_ZOOM = 12;
 
 const map = L.map('map', {
   zoomControl: true,
