@@ -132,6 +132,8 @@ test('regional OSM builder records BBBike provenance and ODbL share-alike metada
   assert.match(trailNetworkSource, /ROUTE_TAG_ALLOWLIST/);
   assert.match(trailNetworkSource, /selectRouteTags\(tags\)/);
   assert.doesNotMatch(regionalParserSource, /tags_for\(element\)/);
+  assert.doesNotMatch(regionalParserSource, /relation\["version"\]/);
+  assert.doesNotMatch(regionalParserSource, /relation\["timestamp"\]/);
   assert.match(regionalParserSource, /this pipeline accepts only public extracts without contributor personal data/);
   assert.match(server, /filterPedestrianTrailSnapshot/);
   assert.match(regionalParserSource, /Contributor usernames, user IDs and changeset IDs were not copied/);
