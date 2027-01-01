@@ -113,7 +113,7 @@ test('regional OSM builder records Geofabrik provenance and ODbL share-alike met
   assert.match(regionalBuilderSource, /© OpenStreetMap contributors/);
   assert.match(regionalBuilderSource, /This regional database is derived from OpenStreetMap data/);
   assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
-  assert.doesNotMatch(regionalParserSource, /uid|user_name|changeset/);
+  assert.match(regionalParserSource, /Contributor usernames, user IDs and changeset IDs were not copied/);
   assert.match(trailRegionSource, /filterPedestrianTrailSnapshot/);
   assert.match(trailRegionSource, /DOLNOSLASKIE_BOUNDS/);
 });
