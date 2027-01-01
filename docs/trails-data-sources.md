@@ -26,19 +26,19 @@ Stan audytu: 2027-01-01. Ten dokument rozdziela źródła oficjalne, społeczno�
 - Jest to warstwa rastrowa do przeglądania, a nie źródło danych wektorowych do własnego routingu; kliknięcie kafelka nie daje identyfikatora/nazwy pojedynczej trasy.
 - W tej gałęzi dodano prywatny podgląd warstwy na mapie Polski. Nie jest to jeszcze zintegrowana funkcja głównej PWA ani potwierdzona baza wszystkich oficjalnych szlaków.
 
-## 4. Bank Danych o Lasach — wektorowe źródło uzupełniające
+## 4. Bank Danych o Lasach — wektorowe źródło ścieżek konnych
 
 - Katalog usług OGC: https://bdl.lasy.gov.pl/portal/uslugi-ogc
 - Katalog wymienia warstwę WMS „Mapa turystyczna”, w tym „Szlaki turystyczne”. Publiczny katalog WFS danych turystycznych wymienia infrastrukturę, ścieżki dydaktyczne i „Zanocuj w lesie”, ale nie wymienia linii szlaków.
-- Niezależnie od listy WFS, publiczny ArcGIS REST MapServer `WFS_BDL_mapa_turystyczna` udostępnia warstwę Feature Layer ID 61 „Szlaki turystyczne”: `esriGeometryPolyline`, formaty JSON/GeoJSON/PBF, układ źródłowy EPSG:2180, limit maksymalny 2000 rekordów.
+- Publiczny ArcGIS REST MapServer `WFS_BDL_mapa_turystyczna` udostępnia Feature Layer ID 61 o nazwie „Szlaki turystyczne”: `esriGeometryPolyline`, formaty JSON/GeoJSON/PBF, układ źródłowy EPSG:2180, limit maksymalny 2000 rekordów. Jednak oficjalna usługa WMS BDL klasyfikuje grupę „Szlaki turystyczne” wyłącznie przez podwarstwę „ścieżka konna” (ID 19). Do czasu uzyskania słownika potwierdzającego szerszy zakres należy traktować tę geometrię jako dane tras konnych, a nie pieszych.
 - Endpoint metadanych: https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61
 - Endpoint zapytań: https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61/query
 - Istotne pola do zachowania bez automatycznej interpretacji: `objectid`, `tur_line_id`, `inv_nr`, `tur_line_cd`, `tur_obj_desc`, `nzw_ob`, `agreement`, `loop`, `tur_line_management_cd`, `tur_line_course_cd`, `active_fl`, `dlugosc`.
 - Dane można odpytwać przestrzennie przez bbox, żądając `returnGeometry=true`, `outSR=4326` i `f=geojson`. Warstwa ma ograniczenie 2000 rekordów na odpowiedź; prototyp ustawia niższy limit 1500 i wymaga małego obszaru, aby uniknąć obcinania wyników.
-- To źródło uzupełniające dotyczące zagospodarowania turystycznego/lasów. Rekordy nie są automatycznie szlakami PTTK, a kody `active_fl`, `tur_line_management_cd`, `tur_line_course_cd` i `dlugosc` wymagają słownika BDL. Nie należy interpretować kodów, jednostek ani stanu szlaku na podstawie samej nazwy pola.
+- To źródło uzupełniające dotyczące ścieżek konnych w zagospodarowaniu turystycznym/lasów. Nie jest ono źródłem ogólnopolskiej sieci szlaków pieszych i rekordy nie są automatycznie szlakami PTTK, a kody `active_fl`, `tur_line_management_cd`, `tur_line_course_cd` i `dlugosc` wymagają słownika BDL. Nie należy interpretować kodów, jednostek ani stanu szlaku na podstawie samej nazwy pola.
 - Regulamin BDL: https://bdl.lasy.gov.pl/portal/regulamin. Dostęp do usług jest publiczny i nieodpłatny, lecz mapy mają charakter poglądowy i nie są dokumentem oficjalnym. Przy ponownym wykorzystaniu należy wskazać źródło oraz czas wytworzenia i pozyskania informacji. Jeżeli informacje są wykorzystywane w postaci przetworzonej, BDL wymaga powiadomienia o przetworzeniu na adres `bdl@bdl.lasy.gov.pl`.
-- W pilotażowym podglądzie linie pobierane są wyłącznie na żądanie operatora, dla aktualnego niewielkiego wycinka mapy. Geometrie są wyświetlane w bieżącej sesji, bez zapisu do localStorage/IndexedDB, bez importu do bazy Szlakownika i bez modyfikowania danych źródłowych.
-- Wniosek: BDL pozwala technicznie pobrać rzeczywiste linie wektorowe, ale nie może zastąpić zweryfikowanej bazy szlaków PTTK. Przed trwałym importem lub przetwarzaniem geometrii należy uzgodnić słownik pól i obowiązki ponownego wykorzystania z BDL.
+- W pilotażowym podglądzie linie potencjalnych ścieżek konnych pobierane są wyłącznie na żądanie operatora, dla aktualnego niewielkiego wycinka mapy. Geometrie są wyświetlane w bieżącej sesji, bez zapisu do localStorage/IndexedDB, bez importu do bazy Szlakownika i bez modyfikowania danych źródłowych.
+- Wniosek: BDL pozwala technicznie pobrać rzeczywiste linie wektorowe ścieżek konnych, ale nie może zastąpić zweryfikowanej bazy szlaków pieszych PTTK. Przed trwałym importem lub przetwarzaniem geometrii należy uzgodnić słownik pól i obowiązki ponownego wykorzystania z BDL.
 
 ## 5. Docelowy model danych Szlakownika
 
