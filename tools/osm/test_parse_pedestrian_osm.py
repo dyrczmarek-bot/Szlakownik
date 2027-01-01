@@ -21,12 +21,16 @@ class PedestrianOsmParserTests(unittest.TestCase):
             <tag k="highway" v="path" />
             <tag k="foot" v="yes" />
             <tag k="access" v="private" />
+            <tag k="contact:email" v="personal@example.test" />
+            <tag k="description" v="Private way note" />
           </way>
           <relation id="100" version="4" timestamp="2026-12-31T12:00:00Z">
             <member type="way" ref="10" role="backward" />
             <tag k="type" v="route" />
             <tag k="route" v="hiking" />
             <tag k="name" v="Szlak czerwony" />
+            <tag k="operator" v="Jan Kowalski" />
+            <tag k="contact:email" v="personal@example.test" />
           </relation>
           <relation id="200">
             <member type="way" ref="10" role="" />
@@ -62,13 +66,17 @@ class PedestrianOsmParserTests(unittest.TestCase):
         ])
         self.assertEqual(way["tags"]["foot"], "yes")
         self.assertEqual(way["tags"]["access"], "private")
+        self.assertEqual(set(way["tags"]), {"access", "foot"})
         hiking = next(item for item in elements if item["type"] == "relation" and item["id"] == 100)
         self.assertEqual(hiking["members"], [{"type": "way", "ref": 10, "role": "backward"}])
         self.assertEqual(hiking["version"], 4)
-        self.assertEqual(hiking["timestamp"], "2026-12-31T12:00:00Z")
+        self.assertNotIn("timestamp", hiking)
+        self.assertEqual(set(hiking["tags"]), {"type", "route", "name"})
 
         serialized = repr(elements)
-        self.assertNotIn("private-name", serialized)
+        self.assertNotIn("personal@example.test", serialized)
+        self.assertNotIn("Jan Kowalski", serialized)
+        self.assertNotIn("Private way note", serialized)
         self.assertNotIn("'uid'", serialized)
         self.assertNotIn("'changeset'", serialized)
 
