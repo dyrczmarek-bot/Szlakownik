@@ -38,11 +38,12 @@ function makeSnapshot() {
 test('returns only route relations whose member geometry overlaps the visible area', () => {
   const snapshot = makeSnapshot();
   const result = filterPedestrianTrailSnapshot(snapshot, {
-    west: 16.485, south: 50.83, east: 16.505, north: 50.85
+    west: 16.485, south: 50.83, east: 16.515, north: 50.85
   });
   assert.equal(result.featureCount, 2);
   assert.deepEqual(result.features.map(feature => feature.properties.osmId), ['100', '200']);
-  assert.deepEqual(result.network.nodes.map(node => node.id), ['1', '2', '3', '4']);
+  assert.deepEqual(result.network.nodes.map(node => node.id), ['2', '3', '4']);
+  assert.deepEqual(result.features[0].properties.memberWays[0].nodeIds, [null, '2', '3']);
   assert.equal(result.switchPointCount, 1);
   assert.equal(result.network.switchPoints[0].nodeId, '3');
 });
