@@ -52,7 +52,18 @@ Te liczby opisują pierwszą wygenerowaną wersję pilota; po aktualizacji danyc
 
 ## Ograniczenia dostępu w wyznaczaniu przebiegu
 
-Podgląd i algorytm wyznaczania przebiegu używają najpierw wartości `foot`, jeżeli jest podana, a w przeciwnym razie ogólnej wartości `access`.
-Odcinki z efektywną wartością `no`, `private`, `destination`, `permit`, `customers`, `delivery`, `agricultural`, `forestry` lub `military` nie są używane do wyznaczania przebiegu dla ruchu pieszego. Jawny tag `foot=yes` lub inna dozwolona wartość specyficzna dla pieszych może nadpisać ogólne ograniczenie dostępu zgodnie z hierarchią tagów OSM. Zasada jest konserwatywnym filtrem technicznym, a nie prawną oceną każdego odcinka; dane OSM mogą być niepełne lub nieaktualne.
+Podgląd i algorytm wyznaczania przebiegu sprawdzają najpierw tag `foot`, a dopiero gdy go nie ma — ogólny `access`.
+
+- Dla `foot` dopuszczane są wyłącznie jawne wartości `yes`, `permissive`, `designated` i `official`.
+- Dla ogólnego `access`, bez osobnego tagu `foot`, dopuszczane są wyłącznie jawne wartości `yes` i `permissive`.
+- Brak obu tagów nie blokuje odcinka.
+- Każda inna jawna wartość, w tym `no`, `private`, `destination`, `permit`, `customers`, `delivery`, `agricultural`, `forestry`, `military`, `unknown` i nierozpoznane wartości, blokuje odcinek w tym pilotażu.
+- Jawne `foot=yes`, `foot=permissive`, `foot=designated` lub `foot=official` może nadpisać ogólne ograniczenie `access`, zgodnie z hierarchią tagów OSM.
+
+To konserwatywny filtr techniczny do testowego wyznaczania przebiegu, a nie prawna ocena każdego odcinka ani gwarancja przechodniości. Dane OSM mogą być niepełne lub nieaktualne.
 
 Opis wartości tagów i dziedziczenia ograniczeń: https://wiki.openstreetmap.org/wiki/Key:access
+
+## Ochrona istniejącego API galerii
+
+Plik szlaków jest opcjonalnym zasobem serwera. Jego ładowanie ma limity 12 MiB dla gzip i 35 MiB po rozpakowaniu. Jeśli plik jest nieobecny, uszkodzony, ma nieobsługiwany schemat lub przekracza limity, serwer wyłącza wyłącznie endpoint podglądu szlaków (odpowiedź 503). Nie może to przerwać uruchamiania istniejącego API prywatnej galerii zdjęć.
