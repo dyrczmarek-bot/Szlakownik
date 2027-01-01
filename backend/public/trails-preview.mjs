@@ -1,12 +1,12 @@
 import { findOsmTrailPath } from './trails-preview-pathfinder.mjs';
 
-const POLAND_CENTER = [52.05, 19.25];
-const POLAND_ZOOM = 6;
+const DOLNOSLASKIE_CENTER = [50.84, 16.49];
+const DOLNOSLASKIE_ZOOM = 11;
 
 const map = L.map('map', {
   zoomControl: true,
   preferCanvas: true
-}).setView(POLAND_CENTER, POLAND_ZOOM);
+}).setView(DOLNOSLASKIE_CENTER, DOLNOSLASKIE_ZOOM);
 
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   minZoom: 1,
@@ -405,7 +405,7 @@ async function loadOsmTrailsForCurrentView() {
 
   osmRequestInProgress = true;
   loadOsmButton.disabled = true;
-  setOsmStatus('Pobieram relacje pieszych szlaków OSM dla widocznego obszaru. To może chwilę potrwać…');
+  setOsmStatus('Wczytuję pieskie relacje z lokalnego pakietu OSM dla Dolnego Śląska…');
   try {
     const query = new URLSearchParams({
       west: west.toFixed(6),
@@ -438,17 +438,17 @@ async function loadOsmTrailsForCurrentView() {
       : 'czas nieudostępniony';
     if (payload.featureCount === 0) {
       setOsmStatus(
-        'Zapytanie zakończone. Nie znaleziono relacji route=hiking/foot/walking w tym wycinku. ' +
+        'W regionalnym pakiecie OSM nie znaleziono relacji route=hiking/foot/walking przecinających ten wycinek. ' +
         'To nie dowodzi braku szlaków w terenie — mapa OSM może nie mieć ich relacji lub mogą być opisane inaczej. ' +
         'Relacje bez geometrii: ' + (payload.relationsWithoutGeometry || 0) + '. Pozyskano: ' + acquired + '.',
         'error'
       );
     } else {
       setOsmStatus(
-        'Pobrano ' + payload.featureCount + ' relacji z geometrią (z ' + payload.routeRelationCount +
+        'Wczytano ' + payload.featureCount + ' relacji z regionalnego pakietu OSM. Liczba relacji w widocznym obszarze: ' + payload.routeRelationCount +
         ' relacji znalezionych). Brak geometrii: ' + payload.relationsWithoutGeometry +
-        '. Pozyskano: ' + acquired +
-        '. Linie są wyświetlane tylko w tej sesji — nie zostały zapisane ani przesłane do galerii.',
+        '. Data wyciągu źródłowego: ' + (payload.sourceLastModified || acquired) +
+        '. Wczytanie nie odpytuje zewnętrznego API. Linie są wyświetlane tylko w tej sesji — nie zostały zapisane ani przesłane do galerii.',
         'success'
       );
     }
@@ -501,6 +501,6 @@ clearTrailPathButton.addEventListener('click', clearSelectedTrailPath);
 map.on('click', handleTrailMapClick);
 
 resetButton.addEventListener('click', () => {
-  map.setView(POLAND_CENTER, POLAND_ZOOM);
+  map.setView(DOLNOSLASKIE_CENTER, DOLNOSLASKIE_ZOOM);
 });
 
