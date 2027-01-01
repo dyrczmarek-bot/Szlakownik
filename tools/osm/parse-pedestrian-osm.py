@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Convert a reference-complete, pedestrian-route-filtered OSM XML extract to builder input.
 
-The input must be produced from a public BBBike OSM PBF using:
-  osmium tags-filter input.osm.pbf -o pedestrian-routes.osm.pbf r/route=hiking,foot,walking
-  osmium cat pedestrian-routes.osm.pbf -o pedestrian-routes.osm
+The input must be produced from a BBBike OSM PBF after removing contributor metadata:
+  osmium cat -c version -c timestamp -c changeset -c uid -c user -f pbf,add_metadata=false input.osm.pbf -o sanitized.osm.pbf
+  osmium tags-filter sanitized.osm.pbf r/route=hiking,foot,walking -o pedestrian-routes.osm.pbf
+  osmium cat -f osm,add_metadata=false pedestrian-routes.osm.pbf -o pedestrian-routes.osm
 
 No contributor user names, user IDs, or changeset IDs are copied.
 """
