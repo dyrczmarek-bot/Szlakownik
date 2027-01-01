@@ -32,6 +32,11 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
 
     for _, element in ET.iterparse(input_path, events=("end",)):
         object_type = element.tag
+        if any(key in element.attrib for key in ("user", "uid", "changeset")):
+            raise RuntimeError(
+                "The source contains contributor metadata (user/uid/changeset); "
+                "this pipeline accepts only public extracts without contributor personal data."
+            )
 
         if object_type == "node":
             node_id = element.attrib.get("id")
