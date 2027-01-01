@@ -198,6 +198,10 @@ function selectedTrailNodeIds() {
     const relationId = String(feature.properties?.osmId || '');
     if (!selectedOsmRouteIds.has(relationId)) continue;
     for (const memberWay of feature.properties?.memberWays || []) {
+      const footAccess = String(memberWay.footTag || '').trim().toLowerCase();
+      const generalAccess = String(memberWay.accessTag || '').trim().toLowerCase();
+      const effectiveAccess = footAccess || generalAccess;
+      if (effectiveAccess === 'no' || effectiveAccess === 'private') continue;
       for (const id of memberWay.nodeIds || []) {
         if (id !== null && id !== undefined) ids.add(String(id));
       }
@@ -315,7 +319,10 @@ function calculateSelectedTrailPath() {
 
   if (result.status !== 'ok') {
     trailPathLineLayer.clearLayers();
-    setTrailPathStatus(result.reason || 'Nie udało się wyznaczyć przebiegu.', 'error');
+    const restrictionNote = result.excludedRestrictedWayCount > 0
+      ? ' Pominięto odcinki z jawnym zakazem ruchu pieszego: ' + result.excludedRestrictedWayCount + '.'
+      : '';
+    setTrailPathStatus((result.reason || 'Nie udało się wyznaczyć przebiegu.') + restrictionNote, 'error');
     return;
   }
 
@@ -336,6 +343,7 @@ function calculateSelectedTrailPath() {
   if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
   setTrailPathStatus('Wyznaczono przebieg: ' + distanceLabel + ', ' +
     result.nodeIds.length + ' węzłów. Wykorzystane relacje: ' + names.join(', ') +
+    '. Pominięte odcinki z jawnym zakazem ruchu pieszego: ' + result.excludedRestrictedWayCount +
     '. Wynik opiera się na geometrii OSM i nie potwierdza drożności ani bezpieczeństwa w terenie; to jeszcze nie jest prowadzenie nawigacyjne.', 'success');
 }
 
