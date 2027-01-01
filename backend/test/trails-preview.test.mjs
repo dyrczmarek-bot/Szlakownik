@@ -197,7 +197,7 @@ test('graph pathfinder is served only to the authorized operator preview', () =>
   assert.match(moduleSource, /map\.on\('click', handleTrailMapClick\)/);
   assert.match(moduleSource, /Wyznaczono przebieg/);
   assert.match(moduleSource, /isFootAccessRestricted\(memberWay\)/);
-  assert.match(moduleSource, /ograniczenie dostępu dla pieszych/);
+  assert.match(moduleSource, /ograniczeniami dostępu dla pieszych/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
