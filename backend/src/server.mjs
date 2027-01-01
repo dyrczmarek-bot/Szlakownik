@@ -47,6 +47,7 @@ const db = supabase.schema('photo_gallery');
 const MAX_BODY_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const photoProcessingJobs = new Map();
+const bdlTrailQueryTimestamps = new Map();
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
   'utf8'
@@ -1329,6 +1330,93 @@ async function handle(req, res) {
       'cross-origin-resource-policy': 'same-origin'
     });
     return res.end(body);
+  }
+  if (req.method === 'GET' && path === '/trails-preview-data') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+
+    const bounds = {
+      west: Number(url.searchParams.get('west')),
+      south: Number(url.searchParams.get('south')),
+      east: Number(url.searchParams.get('east')),
+      north: Number(url.searchParams.get('north'))
+    };
+    if (!Object.values(bounds).every(Number.isFinite) ||
+        bounds.west < 14 || bounds.east > 24.5 ||
+        bounds.south < 49 || bounds.north > 55 ||
+        bounds.west >= bounds.east || bounds.south >= bounds.north) {
+      return json(res, 400, { ok: false, error: 'Nieprawidłowy obszar. Wybierz widok w granicach Polski.' });
+    }
+    const width = bounds.east - bounds.west;
+    const height = bounds.north - bounds.south;
+    if (width > 1.2 || height > 1.2 || width * height > 0.8) {
+      return json(res, 413, {
+        ok: false,
+        error: 'Obszar jest zbyt duży do pilotażowego pobrania. Przybliż mapę do mniejszego regionu.'
+      });
+    }
+
+    const clientKey = req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const previousRequestAt = bdlTrailQueryTimestamps.get(clientKey) || 0;
+    if (now - previousRequestAt < 2500) {
+      return json(res, 429, { ok: false, error: 'Odczekaj chwilę przed kolejnym pobraniem geometrii.' });
+    }
+    bdlTrailQueryTimestamps.set(clientKey, now);
+    if (bdlTrailQueryTimestamps.size > 200) {
+      for (const [key, timestamp] of bdlTrailQueryTimestamps) {
+        if (now - timestamp > 60_000) bdlTrailQueryTimestamps.delete(key);
+      }
+    }
+
+    const query = new URLSearchParams({
+      where: '1=1',
+      geometry: [bounds.west, bounds.south, bounds.east, bounds.north].join(','),
+      geometryType: 'esriGeometryEnvelope',
+      inSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      outFields: 'objectid,tur_line_id,inv_nr,tur_line_cd,tur_obj_desc,nzw_ob,agreement,loop,tur_line_management_cd,tur_line_course_cd,active_fl,dlugosc',
+      returnGeometry: 'true',
+      outSR: '4326',
+      returnZ: 'false',
+      returnM: 'false',
+      resultRecordCount: '1500',
+      f: 'geojson'
+    });
+    const upstreamUrl = 'https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61/query?' + query.toString();
+
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        headers: { accept: 'application/geo+json, application/json' },
+        signal: AbortSignal.timeout(20_000)
+      });
+      if (!upstream.ok) {
+        console.error('[trails-bdl] upstream status', upstream.status);
+        return json(res, 502, { ok: false, error: 'Źródło BDL jest chwilowo niedostępne. Spróbuj ponownie później.' });
+      }
+      const payload = await upstream.json();
+      if (payload?.error || payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) {
+        console.error('[trails-bdl] invalid response', payload?.error?.code || 'unexpected payload');
+        return json(res, 502, { ok: false, error: 'Źródło BDL nie zwróciło prawidłowych geometrii.' });
+      }
+      return json(res, 200, {
+        ok: true,
+        source: 'Bank Danych o Lasach — warstwa „Szlaki turystyczne”, ID 61',
+        sourceUrl: 'https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61',
+        acquiredAt: new Date().toISOString(),
+        spatialReference: 'EPSG:4326',
+        featureCount: payload.features.length,
+        exceededTransferLimit: Boolean(payload.exceededTransferLimit),
+        features: payload.features
+      });
+    } catch (error) {
+      console.error('[trails-bdl] request failed', error?.name || 'Error');
+      return json(res, 502, {
+        ok: false,
+        error: error?.name === 'TimeoutError'
+          ? 'Źródło BDL nie odpowiedziało w wyznaczonym czasie.'
+          : 'Nie udało się pobrać geometrii z BDL.'
+      });
+    }
   }
   if (req.method === 'GET' && path === '/panorama-preview.mjs') {
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
