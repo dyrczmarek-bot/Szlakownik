@@ -1,0 +1,94 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("parse-pedestrian-osm.py")
+SPEC = importlib.util.spec_from_file_location("parse_pedestrian_osm", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class PedestrianOsmParserTests(unittest.TestCase):
+    def test_keeps_only_pedestrian_route_relations_and_referenced_way_geometry(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <osm version="0.6" generator="test">
+          <node id="1" lat="50.8400" lon="16.4800" user="private-name" uid="123" changeset="456" />
+          <node id="2" lat="50.8410" lon="16.4810" />
+          <node id="3" lat="50.8420" lon="16.4820" />
+          <way id="10" version="3" user="private-name" uid="123" changeset="456">
+            <nd ref="1" /><nd ref="2" /><nd ref="3" />
+            <tag k="highway" v="path" />
+            <tag k="foot" v="yes" />
+            <tag k="access" v="private" />
+          </way>
+          <relation id="100" version="4" timestamp="2026-12-31T12:00:00Z" user="private-name" uid="123" changeset="456">
+            <member type="way" ref="10" role="backward" />
+            <tag k="type" v="route" />
+            <tag k="route" v="hiking" />
+            <tag k="name" v="Szlak czerwony" />
+          </relation>
+          <relation id="200">
+            <member type="way" ref="10" role="" />
+            <tag k="type" v="route" />
+            <tag k="route" v="horse" />
+            <tag k="name" v="Trasa konna" />
+          </relation>
+          <relation id="300">
+            <member type="way" ref="10" role="" />
+            <tag k="type" v="superroute" />
+            <tag k="route" v="hiking" />
+            <tag k="name" v="Szlak nadrzędny" />
+          </relation>
+          <relation id="400">
+            <member type="way" ref="10" role="" />
+            <tag k="type" v="route" />
+            <tag k="route" v="foot" />
+            <tag k="name" v="Szlak pieszy" />
+          </relation>
+        </osm>"""
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "sample.osm"
+            input_path.write_text(xml, encoding="utf-8")
+            elements = MODULE.parse_osm_xml(input_path)
+
+        self.assertEqual([item["id"] for item in elements if item["type"] == "relation"], [100, 400])
+        way = next(item for item in elements if item["type"] == "way")
+        self.assertEqual(way["nodes"], [1, 2, 3])
+        self.assertEqual(way["geometry"], [
+            {"lon": 16.4800, "lat": 50.8400},
+            {"lon": 16.4810, "lat": 50.8410},
+            {"lon": 16.4820, "lat": 50.8420},
+        ])
+        self.assertEqual(way["tags"]["foot"], "yes")
+        self.assertEqual(way["tags"]["access"], "private")
+        hiking = next(item for item in elements if item["type"] == "relation" and item["id"] == 100)
+        self.assertEqual(hiking["members"], [{"type": "way", "ref": 10, "role": "backward"}])
+        self.assertEqual(hiking["version"], 4)
+        self.assertEqual(hiking["timestamp"], "2026-12-31T12:00:00Z")
+
+        serialized = repr(elements)
+        self.assertNotIn("private-name", serialized)
+        self.assertNotIn("'uid'", serialized)
+        self.assertNotIn("'changeset'", serialized)
+
+    def test_rejects_extract_without_pedestrian_relations(self):
+        xml = """<osm version="0.6">
+          <node id="1" lat="50.84" lon="16.48" />
+          <node id="2" lat="50.85" lon="16.49" />
+          <way id="10"><nd ref="1"/><nd ref="2"/></way>
+          <relation id="20">
+            <member type="way" ref="10" role="" />
+            <tag k="type" v="route" />
+            <tag k="route" v="horse" />
+          </relation>
+        </osm>"""
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "empty.osm"
+            input_path.write_text(xml, encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "no route=hiking/foot/walking"):
+                MODULE.parse_osm_xml(input_path)
+
+
+if __name__ == "__main__":
+    unittest.main()
