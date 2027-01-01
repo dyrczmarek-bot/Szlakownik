@@ -12,7 +12,9 @@ function safeTag(tags, key) {
 }
 
 function isValidCoordinate(coordinate) {
-  return Number.isFinite(coordinate[0]) &&
+  return coordinate.length === 2 &&
+    coordinate.every(value => value !== null && value !== undefined && value !== '') &&
+    Number.isFinite(coordinate[0]) &&
     Number.isFinite(coordinate[1]) &&
     Math.abs(coordinate[0]) <= 180 &&
     Math.abs(coordinate[1]) <= 90;
@@ -71,7 +73,11 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
 
       const hasNodeRefs = Array.isArray(way.nodes) && way.nodes.length === way.geometry.length;
       let points = way.geometry.map((point, index) => {
-        const coordinate = [Number(point?.lon), Number(point?.lat)];
+        const hasCoordinates = point?.lon !== null && point?.lon !== undefined && point?.lon !== '' &&
+          point?.lat !== null && point?.lat !== undefined && point?.lat !== '';
+        const coordinate = hasCoordinates
+          ? [Number(point.lon), Number(point.lat)]
+          : [Number.NaN, Number.NaN];
         return {
           coordinate,
           valid: isValidCoordinate(coordinate),
