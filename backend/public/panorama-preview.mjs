@@ -3,7 +3,8 @@ import {
   normalizeOrientation,
   orientationMatrix,
   projectTargetToViewport,
-  projectTargetDirectionToViewportEdge
+  projectTargetDirectionToViewportEdge,
+  createNadirApproachVector
 } from './panorama-orientation.mjs';
 import {
   detectBriefFeatures,
@@ -343,6 +344,7 @@ let latestCaptureOrientation = null;
 let captureOrientationSource = null;
 let referenceOrientation = null;
 let targetWorldVector = null;
+let nadirApproachPhase = null;
 let alignedSince = null;
 let alignmentTimer = 0;
 let guidanceAnimationFrame = 0;
@@ -999,6 +1001,7 @@ function stopCamera() {
   captureTargetMarker.style.display = 'none';
   captureTargetLabel.style.display = 'none';
   captureDirectionHint.style.display = 'none';
+  nadirApproachPhase = null;
   centreReticle.style.display = 'none';
   startCameraButton.hidden = false;
   captureCalibrationButton.disabled = true;
@@ -1030,6 +1033,13 @@ function captureTargetForFrame(item) {
   return createTargetWorldVector(referenceOrientation, item.bearing, elevation);
 }
 
+function captureTargetForCurrentPhase(item) {
+  if (item.ring === 'nadir' && nadirApproachPhase === 'return-to-start') {
+    return createNadirApproachVector(referenceOrientation);
+  }
+  return captureTargetForFrame(item);
+}
+
 function scheduleCaptureGuidance() {
   if (guidanceAnimationFrame || !cameraStream) return;
   guidanceAnimationFrame = requestAnimationFrame(() => {
@@ -1048,7 +1058,7 @@ function renderCaptureGuidance() {
   let projection;
   try {
     projection = projectTargetToViewport(
-      targetWorldVector || captureTargetForFrame(item),
+      targetWorldVector || captureTargetForCurrentPhase(item),
       latestCaptureOrientation,
       bounds.width,
       bounds.height,
@@ -1066,6 +1076,25 @@ function renderCaptureGuidance() {
   const edge = 26;
   const inBounds = projection.x >= edge && projection.x <= bounds.width - edge &&
     projection.y >= edge && projection.y <= bounds.height - edge;
+
+  // The nadir is antipodal to the zenith, so its azimuth is undefined there.
+  // First lead the user back to the calibrated starting heading (same meridian),
+  // then switch to the true vertical-down target.
+  if (item.ring === 'nadir' && nadirApproachPhase === 'return-to-start' &&
+      projection.inFront && inBounds && projection.angularErrorDeg <= 7) {
+    nadirApproachPhase = 'point-down';
+    targetWorldVector = [0, 0, -1];
+    resetCaptureAlignment();
+    setStatus(
+      captureGuidanceStatus,
+      'Kierunek początkowy odnaleziony. Teraz opuść telefon pionowo w dół do nadiru.',
+      'success'
+    );
+    captureGuidanceHelp.textContent =
+      'Wróciłeś do początkowego kierunku. Teraz skieruj aparat pionowo w dół — bez obracania się za plecy.';
+    scheduleCaptureGuidance();
+    return;
+  }
 
   // Never hide an off-screen target without showing where to look for it.
   // This is especially important when the capture plan switches to another row.
@@ -1170,7 +1199,8 @@ async function calibrateCaptureDirection() {
     currentSession.referenceOrientation = referenceOrientation;
     await updateSession(currentSession.id, { referenceOrientation, calibratedAt: Date.now() });
     const item = PLAN[retakeIndex === null ? currentIndex : retakeIndex];
-    targetWorldVector = item ? captureTargetForFrame(item) : null;
+    nadirApproachPhase = item?.ring === 'nadir' ? 'return-to-start' : null;
+    targetWorldVector = item ? captureTargetForCurrentPhase(item) : null;
     resetCaptureAlignment();
     captureCalibrationButton.textContent = 'Ustaw kierunek ponownie';
     setStatus(captureGuidanceStatus, 'Kierunek początkowy zapisany. Nakieruj znacznik na biały celownik. Zdjęcia będą wykonywane automatycznie po stabilizacji.', 'success');
@@ -1189,15 +1219,18 @@ function showCaptureStep(index) {
   captureRing.textContent = item.label + (item.bearing === null ? '' : ' • kierunek około ' + item.bearing + '°');
   captureInstruction.textContent = item.instruction + ' Nakieruj znacznik na biały celownik. Zdjęcie wykona się automatycznie po ustabilizowaniu.';
   const previousItem = PLAN[index - 1];
-  captureGuidanceHelp.textContent = previousItem && previousItem.ring !== item.ring
-    ? 'Nowy pas: ' + item.label.toLowerCase() + '. Cel może być poza ekranem — szukaj żółtej strzałki przy krawędzi podglądu.'
-    : 'Żółty znacznik prowadzi do kolejnego ujęcia. Jeśli punkt jest poza ekranem, strzałka przy krawędzi pokaże kierunek. Zdjęcie wykona się automatycznie po ustabilizowaniu celu.';
+  captureGuidanceHelp.textContent = item.ring === 'nadir'
+    ? 'Po zenicie podążaj za strzałką z powrotem do kierunku początkowego. Gdy go odnajdziesz, aplikacja poprowadzi telefon pionowo w dół do nadiru.'
+    : previousItem && previousItem.ring !== item.ring
+      ? 'Nowy pas: ' + item.label.toLowerCase() + '. Cel może być poza ekranem — szukaj żółtej strzałki przy krawędzi podglądu.'
+      : 'Żółty znacznik prowadzi do kolejnego ujęcia. Jeśli punkt jest poza ekranem, strzałka przy krawędzi pokaże kierunek. Zdjęcie wykona się automatycznie po ustabilizowaniu celu.';
   captureDirectionHint.style.display = 'none';
+  nadirApproachPhase = item.ring === 'nadir' ? 'return-to-start' : null;
   captureButton.textContent = retakeIndex === null ? 'Migawka automatyczna' : 'Powtórz wybrane ujęcie';
   captureButton.disabled = true;
   captureButton.hidden = true;
   resetCaptureAlignment();
-  targetWorldVector = referenceOrientation ? captureTargetForFrame(item) : null;
+  targetWorldVector = referenceOrientation ? captureTargetForCurrentPhase(item) : null;
   captureTargetMarker.style.display = 'none';
   captureTargetLabel.style.display = 'none';
   if (referenceOrientation) {
