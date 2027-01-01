@@ -26,6 +26,20 @@ button[aria-pressed="true"]{background:#245d3e;color:#fff;border-color:#245d3e}
 .status{padding:10px 12px;border-radius:9px;background:#eef3ed;font-size:.88rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .status[data-state="error"]{background:#fff0eb;color:#8a321e}
 .status[data-state="success"]{background:#e8f5e9;color:#245b36}
+
+.osm-route-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.45fr);gap:8px;margin:10px 0}
+.osm-route-filters label{display:grid;gap:4px;font-size:.78rem;color:#596b60;font-weight:700}
+.osm-route-filters input,.osm-route-filters select{width:100%;min-height:42px;border:1px solid #cbd6cc;border-radius:9px;padding:8px 10px;background:#fff;color:#1b3528;font:inherit}
+.osm-route-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:9px}
+.osm-route-card{border:1px solid #dce5dc;border-radius:10px;padding:10px;background:#fafcf9;min-width:0}
+.osm-route-card-head{display:flex;align-items:flex-start;gap:8px}
+.osm-route-swatch{flex:0 0 15px;height:15px;border:1px solid #637064;border-radius:50%;margin-top:3px}
+.osm-route-card strong{overflow-wrap:anywhere}
+.osm-route-card p{font-size:.78rem;color:#596b60;margin:5px 0}
+.osm-route-card button{min-height:38px;padding:7px 10px;font-size:.82rem}
+.osm-network-status{margin-top:9px}
+@media(max-width:520px){.osm-route-filters{grid-template-columns:1fr}}
+
 .source-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
 .source-links a{display:block;padding:10px;border:1px solid #dce5dc;border-radius:9px;color:#24553a;background:#fafcf9;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .warning{border-left:4px solid #c18b26;background:#fff9e9;padding:10px 12px;border-radius:7px;color:#5d4b28;font-size:.86rem}
@@ -54,6 +68,24 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <button id="clearOsmTrails" type="button">Wyczyść linie OSM</button>
 </div>
 <div id="osmStatus" class="status" role="status" aria-live="polite">Relacje pieszych szlaków OSM nie zostały jeszcze pobrane. Przybliż mapę do Świdnicy.</div>
+<div class="osm-route-filters">
+  <label for="osmRouteSearch">Szukaj szlaku
+    <input id="osmRouteSearch" type="search" placeholder="Nazwa lub numer szlaku" autocomplete="off">
+  </label>
+  <label for="osmColourFilter">Kolor oznaczenia
+    <select id="osmColourFilter">
+      <option value="">Wszystkie kolory</option>
+      <option value="red">Czerwony</option>
+      <option value="blue">Niebieski</option>
+      <option value="green">Zielony</option>
+      <option value="yellow">Żółty</option>
+      <option value="black">Czarny</option>
+      <option value="other">Inny / nieustalony</option>
+    </select>
+  </label>
+</div>
+<div id="osmNetworkStatus" class="status osm-network-status" role="status" aria-live="polite">Po pobraniu danych pojawią się tu wykryte wspólne węzły szlaków.</div>
+<div id="osmRouteList" class="osm-route-list" aria-live="polite"></div>
 <p class="note">Źródło geometrii relacji: OpenStreetMap contributors, licencja <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. Dane są społecznościowe; nie potwierdzają automatycznie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
 <div class="divider"></div>
 <h2>Ścieżki konne BDL — pilotaż</h2>
