@@ -101,8 +101,8 @@ test('OSM route query is operator-protected, spatially bounded, and manually rat
   assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
   assert.match(server, /width > 0\.4 \|\| height > 0\.4/);
   assert.match(server, /osmTrailQueryTimestamps/);
-  assert.match(server, /const clientWaitMs = 15_000 - \\(now - previousRequestAt\\)/);
-  assert.match(server, /if \\(clientWaitMs > 0\\)/);
+  assert.match(server, /const clientWaitMs = 15_000 - \(now - previousRequestAt\)/);
+  assert.match(server, /if \(clientWaitMs > 0\)/);
   assert.match(server, /osmTrailProviderCooldownUntil > now/);
   assert.match(server, /route.*hiking\|foot/);
   assert.match(server, /out body;>;out geom qt/);
