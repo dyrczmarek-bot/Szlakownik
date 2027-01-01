@@ -10,6 +10,9 @@ const pathfinderBackendSource = await readFile(new URL('../src/osm-trail-pathfin
 const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
 const retryAfterSource = await readFile(new URL('../src/retry-after.mjs', import.meta.url), 'utf8');
 const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs', import.meta.url), 'utf8');
+const trailRegionSource = await readFile(new URL('../src/osm-trail-region.mjs', import.meta.url), 'utf8');
+const regionalBuilderSource = await readFile(new URL('../scripts/build-pedestrian-trails-snapshot.mjs', import.meta.url), 'utf8');
+const regionalParserSource = await readFile(new URL('../../tools/osm/parse-pedestrian-osm.py', import.meta.url), 'utf8');
 
 test('private trail preview is served only after operator preview authorization', () => {
   assert.match(server, /const TRAILS_PREVIEW_HTML = await readFile/);
@@ -73,7 +76,8 @@ test('BDL vector query route is operator-protected, spatially bounded, and non-p
 test('private trail preview is focused exclusively on pedestrian OSM data', () => {
   assert.match(page, /test pieszych szlaków OSM/);
   assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
-  assert.match(page, /Pobierz piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /regionalny wyciąg Geofabrik — Dolny Śląsk/);
   assert.match(page, /OpenStreetMap contributors/);
   assert.doesNotMatch(page, /BDL|konne|ścieżka konna|loadBdlTrails|clearBdlTrails/i);
   assert.doesNotMatch(moduleSource, /BDL|bdl|trails-preview-data|loadBdlTrails|clearBdlTrails/i);
@@ -90,22 +94,28 @@ test('pedestrian preview explains that OSM data is community-maintained and is n
 });
 
 
-test('OSM route query is operator-protected, spatially bounded, and manually rate-limited', () => {
+test('pedestrian OSM endpoint is operator-protected and serves a bounded local regional snapshot', () => {
   assert.match(server, /path === '\/trails-preview-osm-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
+  assert.match(server, /REGIONAL_TRAIL_SNAPSHOT_FILE/);
+  assert.match(server, /gunzipSync\(compressedSnapshot\)/);
+  assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
+  assert.match(server, /DOLNOSLASKIE_BOUNDS/);
   assert.match(server, /width > 0\.4 \|\| height > 0\.4/);
-  assert.match(server, /osmTrailQueryTimestamps/);
-  assert.match(server, /const clientWaitMs = 15_000 - \(now - previousRequestAt\)/);
-  assert.match(server, /if \(clientWaitMs > 0\)/);
-  assert.match(server, /osmTrailProviderCooldownUntil > now/);
-  assert.match(server, /route.*hiking\|foot/);
-  assert.match(server, /out body;>;out body geom qt/);
-  assert.match(server, /https:\/\/overpass\.private\.coffee\/api\/interpreter/);
-  assert.match(server, /Buffer\.byteLength\(raw, 'utf8'\) > 12 \* 1024 \* 1024/);
-  assert.match(server, /license: 'ODbL 1\.0'/);
-  assert.match(server, /parseRetryAfterMs\(upstream\.headers\.get\('retry-after'\)\)/);
-  assert.match(server, /osmTrailProviderCooldownUntil/);
-  assert.match(server, /'retry-after': String\(retryAfterSeconds\)/);
+  assert.match(server, /const clientWaitMs = 3_000 - \(now - previousRequestAt\)/);
+  assert.match(server, /license: regionalPedestrianTrailSnapshot\.license/);
+  assert.doesNotMatch(server, /https:\/\/overpass\.private\.coffee\/api\/interpreter/);
+  assert.doesNotMatch(server, /parseRetryAfterMs\(upstream\.headers\.get\('retry-after'\)\)/);
+});
+
+test('regional OSM builder records Geofabrik provenance and ODbL share-alike metadata', () => {
+  assert.match(regionalBuilderSource, /dolnoslaskie-latest\.osm\.pbf/);
+  assert.match(regionalBuilderSource, /ODbL 1\.0/);
+  assert.match(regionalBuilderSource, /© OpenStreetMap contributors/);
+  assert.match(regionalBuilderSource, /This regional database is derived from OpenStreetMap data/);
+  assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
+  assert.doesNotMatch(regionalParserSource, /uid|user_name|changeset/);
+  assert.match(trailRegionSource, /filterPedestrianTrailSnapshot/);
+  assert.match(trailRegionSource, /DOLNOSLASKIE_BOUNDS/);
 });
 
 test('OSM route data is rendered as vector relations with source metadata and ODbL attribution', () => {
