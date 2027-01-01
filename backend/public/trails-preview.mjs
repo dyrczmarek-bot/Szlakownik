@@ -231,7 +231,7 @@ function nearestSelectedTrailNode(lat, lon) {
 }
 
 function renderTrailPathMarkers() {
-  trailPathLineLayer.clearLayers();
+  trailPathMarkersLayer.clearLayers();
   if (trailStartNode) {
     L.circleMarker([trailStartNode.lat, trailStartNode.lon], {
       radius: 8, color: '#ffffff', weight: 2, fillColor: '#16834a', fillOpacity: 1
@@ -345,6 +345,7 @@ function clearSelectedTrailPath() {
   trailEndNode = null;
   selectedOsmRouteIds.clear();
   trailPathLineLayer.clearLayers();
+  trailPathMarkersLayer.clearLayers();
   pickTrailStartButton.setAttribute('aria-pressed', 'false');
   pickTrailEndButton.setAttribute('aria-pressed', 'false');
   renderOsmRouteList(osmRouteFeatures);
