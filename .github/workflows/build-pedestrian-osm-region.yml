@@ -56,7 +56,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/szlakownik-osm
           curl --fail --silent --show-error --location --head --retry 2 --retry-delay 10 "$PBF_URL" -o /tmp/szlakownik-osm/pbf-headers.txt
-          expected_size="$(awk 'BEGIN{IGNORECASE=1} /^content-length:/ {gsub(/\r/, ""); print $2; exit}' /tmp/szlakownik-osm/pbf-headers.txt)"
+          expected_size="$(awk 'BEGIN{IGNORECASE=1} /^content-length:/ {gsub(/\r/, ""); size=$2} END{print size}' /tmp/szlakownik-osm/pbf-headers.txt)"
           curl --fail --location --retry 2 --retry-delay 10 --retry-all-errors \
             --user-agent "Szlakownik-Regional-OSM-Snapshot (https://github.com/dyrczmarek-bot/Szlakownik)" \
             "$PBF_URL" -o /tmp/szlakownik-osm/dolnoslaskie.osm.pbf
@@ -66,7 +66,10 @@ jobs:
           if [ -n "$expected_size" ]; then
             test "$actual_size" = "$expected_size"
           fi
-          source_last_modified="$(curl --fail --silent --show-error "$SOURCE_PAGE" | grep -oE 'Last update: [^<]+' | head -n 1 | sed 's/^Last update: //')"
+          source_last_modified="$(awk 'BEGIN{IGNORECASE=1} /^last-modified:/ {sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); value=$0} END{print value}' /tmp/szlakownik-osm/pbf-headers.txt)"
+          if [ -z "$source_last_modified" ]; then
+            source_last_modified="$(curl --fail --silent --show-error "$SOURCE_PAGE" | grep -oE 'Last update: [^<]+' | head -n 1 | sed 's/^Last update: //')"
+          fi
           test -n "$source_last_modified"
           source_sha256="$(sha256sum /tmp/szlakownik-osm/dolnoslaskie.osm.pbf | awk '{print $1}')"
           echo "source_last_modified=$source_last_modified" >> "$GITHUB_OUTPUT"
