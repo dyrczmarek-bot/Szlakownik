@@ -156,9 +156,11 @@ function formatOsmSwitchPointPopup(point) {
     '<p style="font-size:11px;margin-top:8px">Połączenie wykryto na podstawie wspólnego identyfikatora węzła OSM, a nie tylko bliskości linii.</p>';
 }
 
-function renderOsmSwitchPoints() {
+function renderOsmSwitchPoints(visibleFeatures = osmRouteFeatures) {
   osmSwitchPointsLayer.clearLayers();
+  const visibleRouteIds = new Set(visibleFeatures.map(feature => String(feature.properties?.osmId)));
   osmSwitchPoints.forEach(point => {
+    if (!(point.routes || []).some(route => visibleRouteIds.has(String(route.osmId)))) return;
     if (!Number.isFinite(Number(point.lat)) || !Number.isFinite(Number(point.lon))) return;
     L.circleMarker([Number(point.lat), Number(point.lon)], {
       radius: 7,
@@ -210,6 +212,7 @@ function renderOsmRoutePreview() {
   osmTrailsLayer.clearLayers();
   osmTrailsLayer.addData({ type: 'FeatureCollection', features: filtered });
   osmTrailsLayer.eachLayer(layer => layer.bindPopup(formatOsmPopup(layer.feature)));
+  renderOsmSwitchPoints(filtered);
   renderOsmRouteList(filtered);
 }
 
@@ -267,7 +270,6 @@ async function loadOsmTrailsForCurrentView() {
     osmSwitchPoints = Array.isArray(payload.network?.switchPoints) ? payload.network.switchPoints : [];
     osmHighlightedRouteId = '';
     renderOsmRoutePreview();
-    renderOsmSwitchPoints();
     osmNetworkStatus.textContent = 'Wykryto ' + Number(payload.switchPointCount || osmSwitchPoints.length) +
       ' wspólnych węzłów między relacjami pieszych tras. Żółte punkty pokazują miejsca, w których dane OSM wskazują rzeczywiste połączenie. ' +
       'Odcinki bez identyfikatorów węzłów: ' + Number(payload.memberWaysWithoutNodeRefs || 0) + '.';
