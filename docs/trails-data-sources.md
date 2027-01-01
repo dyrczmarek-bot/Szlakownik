@@ -92,3 +92,21 @@ Ograniczenia etapu:
 - superrelacje, łączenie tras w kompletną ścieżkę od A do B, wybór kierunku i prowadzenie nawigacyjne pozostają poza zakresem tego etapu.
 
 To jest fundament topologiczny do późniejszego grafu szlaków, a nie gotowa funkcja nawigacji po kolorach.
+
+
+### Graf przebiegu po wybranych relacjach — etap obliczeniowy
+
+W kolejnym etapie pilotażu dodano niezależny moduł budowania przebiegu po rzeczywistych sekwencjach węzłów OSM:
+- odpowiedź sieci zawiera współrzędne węzłów z identyfikatorami OSM, a relacje nadal przechowują uporządkowane listy identyfikatorów węzłów dla każdego członkowskiego odcinka;
+- wyszukiwanie korzysta wyłącznie z kolejnych par węzłów w obrębie tego samego odcinka OSM; przecięcie geometrii bez wspólnego identyfikatora nie tworzy krawędzi;
+- wywołujący musi jawnie przekazać identyfikatory dozwolonych relacji, więc algorytm nie przełącza po cichu na niewybraną trasę;
+- algorytm Dijkstry wyznacza najkrótszy przebieg według długości geodezyjnej odcinków i zwraca kolejność węzłów, współrzędne, identyfikatory dróg i relacje wykorzystane na przebiegu;
+- brak ciągłości, brak węzłów, nieprawidłowy wybór oraz przekroczenie limitu przeszukiwania mają osobne statusy wyniku;
+- wspólny fragment tej samej drogi OSM używany przez kilka wybranych relacji jest reprezentowany jako jedna krawędź z zachowaniem identyfikatorów wszystkich tych relacji;
+- brakująca lub nieprawidłowa współrzędna dzieli ciąg drogi; algorytm nie tworzy krawędzi przez lukę.
+
+Ograniczenia etapu:
+- wyznaczanie przebiegu przyjmuje na wejściu identyfikatory węzłów początkowego i końcowego; automatyczne przyciąganie punktu GPS/mapy do bezpiecznego odcinka, planowanie od dowolnych współrzędnych, prowadzenie nawigacyjne i obsługa powrotu do szlaku nie są jeszcze podłączone;
+- graf jest budowany wyłącznie z relacji wybranych przez wywołującego i dostępnych w pobranym bbox; wynik nie dowodzi aktualności znakowania, prawa przejścia, bezpieczeństwa terenowego ani statusu zarządcy;
+- wynik jest funkcją testową/pilotażową w kodzie backendu. Nie jest jeszcze udostępniony jako endpoint ani zintegrowany z PWA;
+- długość liczona jest z odległości geodezyjnej pomiędzy kolejnymi współrzędnymi OSM, a nie z pomiaru terenowego. Nie uwzględnia przewyższeń, nawierzchni, trudności ani zamknięć szlaku.
