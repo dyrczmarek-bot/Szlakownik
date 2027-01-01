@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
 import { parseRetryAfterMs } from './retry-after.mjs';
+import { buildOsmTrailNetwork } from './osm-trail-network.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
@@ -1482,7 +1483,7 @@ async function handle(req, res) {
     ].join(',');
     const overpassQuery =
       '[out:json][timeout:25];' +
-      'relation["type"="route"]["route"~"^(hiking|foot)$"](' + bbox + ');' +
+      'relation["type"="route"]["route"~"^(hiking|foot|walking)$"](' + bbox + ');' +
       'out body;>;out geom qt;';
 
     try {
@@ -1533,81 +1534,32 @@ async function handle(req, res) {
         return json(res, 502, { ok: false, error: 'Zapytanie OSM nie zakończyło się poprawnie. Spróbuj później lub wybierz mniejszy obszar.' });
       }
 
-      const elements = payload.elements;
-      const waysById = new Map(
-        elements
-          .filter(element => element.type === 'way' && Array.isArray(element.geometry))
-          .map(way => [way.id, way])
-      );
-      const relations = elements.filter(element =>
-        element.type === 'relation' &&
-        element.tags?.type === 'route' &&
-        ['hiking', 'foot'].includes(element.tags?.route)
-      );
-      let relationsWithoutGeometry = 0;
-      const features = [];
-
-      for (const relation of relations) {
-        const segments = [];
-        for (const member of relation.members || []) {
-          if (member.type !== 'way') continue;
-          const way = waysById.get(member.ref);
-          if (!Array.isArray(way?.geometry)) continue;
-          let coordinates = way.geometry
-            .filter(point => Number.isFinite(point.lon) && Number.isFinite(point.lat))
-            .map(point => [point.lon, point.lat]);
-          if (member.role === 'backward' || member.role === 'reverse') coordinates = coordinates.reverse();
-          if (coordinates.length >= 2) segments.push(coordinates);
-        }
-        if (!segments.length) {
-          relationsWithoutGeometry += 1;
-          continue;
-        }
-        const tags = relation.tags || {};
-        features.push({
-          type: 'Feature',
-          id: 'relation/' + relation.id,
-          geometry: { type: 'MultiLineString', coordinates: segments },
-          properties: {
-            osmId: relation.id,
-            osmType: 'relation',
-            name: tags.name || tags.ref || ('Relacja OSM ' + relation.id),
-            ref: tags.ref || '',
-            route: tags.route || '',
-            network: tags.network || '',
-            operator: tags.operator || '',
-            colour: tags.colour || '',
-            osmcSymbol: tags['osmc:symbol'] || '',
-            symbol: tags.symbol || '',
-            description: tags.description || '',
-            from: tags.from || '',
-            to: tags.to || '',
-            distance: tags.distance || '',
-            roundtrip: tags.roundtrip || '',
-            source: tags.source || '',
-            website: tags.website || '',
-            timestamp: relation.timestamp || '',
-            version: relation.version || null,
-            memberWayCount: segments.length,
-            tags
-          }
-        });
-      }
-
-      return json(res, 200, {
+      const acquiredAt = new Date().toISOString();
+      const trailNetwork = buildOsmTrailNetwork(payload.elements, acquiredAt);
+      const responsePayload = {
         ok: true,
-        source: 'OpenStreetMap — relacje type=route, route=hiking/foot',
+        source: 'OpenStreetMap — relacje type=route, route=hiking/foot/walking',
         sourceUrl: 'https://www.openstreetmap.org/copyright',
         queryService: 'https://overpass.private.coffee/',
-        acquiredAt: new Date().toISOString(),
+        acquiredAt: trailNetwork.acquiredAt,
         bbox,
         license: 'ODbL 1.0',
         attribution: '© OpenStreetMap contributors',
-        routeRelationCount: relations.length,
-        featureCount: features.length,
-        relationsWithoutGeometry,
-        features
-      });
+        routeRelationCount: trailNetwork.routeRelationCount,
+        featureCount: trailNetwork.featureCount,
+        relationsWithoutGeometry: trailNetwork.relationsWithoutGeometry,
+        memberWaysWithoutNodeRefs: trailNetwork.memberWaysWithoutNodeRefs,
+        switchPointCount: trailNetwork.switchPointCount,
+        features: trailNetwork.features,
+        network: trailNetwork.network
+      };
+      if (Buffer.byteLength(JSON.stringify(responsePayload), 'utf8') > 12 * 1024 * 1024) {
+        return json(res, 413, {
+          ok: false,
+          error: 'Wynik po przygotowaniu topologii jest zbyt duży do bezpiecznego podglądu. Przybliż mapę do mniejszego obszaru.'
+        });
+      }
+      return json(res, 200, responsePayload););
     } catch (error) {
       console.error('[trails-osm] request failed', error?.name || 'Error');
       return json(res, 502, {
