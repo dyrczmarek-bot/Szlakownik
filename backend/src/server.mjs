@@ -48,6 +48,7 @@ const MAX_BODY_BYTES = 50 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const photoProcessingJobs = new Map();
 const bdlTrailQueryTimestamps = new Map();
+const osmTrailQueryTimestamps = new Map();
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
   'utf8'
@@ -1415,6 +1416,178 @@ async function handle(req, res) {
         error: error?.name === 'TimeoutError'
           ? 'Źródło BDL nie odpowiedziało w wyznaczonym czasie.'
           : 'Nie udało się pobrać geometrii z BDL.'
+      });
+    }
+  }
+  if (req.method === 'GET' && path === '/trails-preview-osm-data') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+
+    const bounds = {
+      west: Number(url.searchParams.get('west')),
+      south: Number(url.searchParams.get('south')),
+      east: Number(url.searchParams.get('east')),
+      north: Number(url.searchParams.get('north'))
+    };
+    if (!Object.values(bounds).every(Number.isFinite) ||
+        bounds.west < 14 || bounds.east > 24.5 ||
+        bounds.south < 49 || bounds.north > 55 ||
+        bounds.west >= bounds.east || bounds.south >= bounds.north) {
+      return json(res, 400, { ok: false, error: 'Nieprawidłowy obszar. Wybierz widok w granicach Polski.' });
+    }
+    const width = bounds.east - bounds.west;
+    const height = bounds.north - bounds.south;
+    if (width > 0.4 || height > 0.4 || width * height > 0.12) {
+      return json(res, 413, {
+        ok: false,
+        error: 'Widok obejmuje za duży obszar. Przybliż mapę do okolic, które chcesz sprawdzić.'
+      });
+    }
+
+    const clientKey = req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const previousRequestAt = osmTrailQueryTimestamps.get(clientKey) || 0;
+    if (now - previousRequestAt < 15_000) {
+      return json(res, 429, { ok: false, error: 'Poczekaj 15 sekund przed kolejnym pobraniem danych OSM.' });
+    }
+    osmTrailQueryTimestamps.set(clientKey, now);
+    if (osmTrailQueryTimestamps.size > 200) {
+      for (const [key, timestamp] of osmTrailQueryTimestamps) {
+        if (now - timestamp > 60_000) osmTrailQueryTimestamps.delete(key);
+      }
+    }
+
+    const bbox = [
+      bounds.south.toFixed(6),
+      bounds.west.toFixed(6),
+      bounds.north.toFixed(6),
+      bounds.east.toFixed(6)
+    ].join(',');
+    const overpassQuery =
+      '[out:json][timeout:25];' +
+      'relation["type"="route"]["route"~"^(hiking|foot)$"](' + bbox + ');' +
+      'out body;>;out geom qt;';
+
+    try {
+      const upstream = await fetch('https://overpass.private.coffee/api/interpreter', {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'user-agent': 'Szlakownik-TrailSourceAudit/0.99 (https://github.com/dyrczmarek-bot/Szlakownik)'
+        },
+        body: new URLSearchParams({ data: overpassQuery }).toString(),
+        signal: AbortSignal.timeout(35_000)
+      });
+      if (!upstream.ok) {
+        console.error('[trails-osm] upstream status', upstream.status);
+        return json(res, 502, {
+          ok: false,
+          error: upstream.status === 429
+            ? 'Usługa źródłowa OSM prosi o przerwę. Spróbuj później.'
+            : 'Usługa źródłowa OSM jest chwilowo niedostępna. Spróbuj później.'
+        });
+      }
+      const raw = await upstream.text();
+      if (Buffer.byteLength(raw, 'utf8') > 12 * 1024 * 1024) {
+        return json(res, 413, {
+          ok: false,
+          error: 'Wynik jest zbyt duży do bezpiecznego podglądu. Przybliż mapę do mniejszego obszaru.'
+        });
+      }
+      let payload;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        console.error('[trails-osm] invalid JSON response');
+        return json(res, 502, { ok: false, error: 'Usługa OSM zwróciła nieprawidłową odpowiedź.' });
+      }
+      if (!Array.isArray(payload?.elements) || payload.remark) {
+        console.error('[trails-osm] query remark', String(payload?.remark || 'missing elements').slice(0, 180));
+        return json(res, 502, { ok: false, error: 'Zapytanie OSM nie zakończyło się poprawnie. Spróbuj później lub wybierz mniejszy obszar.' });
+      }
+
+      const elements = payload.elements;
+      const waysById = new Map(
+        elements
+          .filter(element => element.type === 'way' && Array.isArray(element.geometry))
+          .map(way => [way.id, way])
+      );
+      const relations = elements.filter(element =>
+        element.type === 'relation' &&
+        element.tags?.type === 'route' &&
+        ['hiking', 'foot'].includes(element.tags?.route)
+      );
+      let relationsWithoutGeometry = 0;
+      const features = [];
+
+      for (const relation of relations) {
+        const segments = [];
+        for (const member of relation.members || []) {
+          if (member.type !== 'way') continue;
+          const way = waysById.get(member.ref);
+          if (!Array.isArray(way?.geometry)) continue;
+          let coordinates = way.geometry
+            .filter(point => Number.isFinite(point.lon) && Number.isFinite(point.lat))
+            .map(point => [point.lon, point.lat]);
+          if (member.role === 'backward' || member.role === 'reverse') coordinates = coordinates.reverse();
+          if (coordinates.length >= 2) segments.push(coordinates);
+        }
+        if (!segments.length) {
+          relationsWithoutGeometry += 1;
+          continue;
+        }
+        const tags = relation.tags || {};
+        features.push({
+          type: 'Feature',
+          id: 'relation/' + relation.id,
+          geometry: { type: 'MultiLineString', coordinates: segments },
+          properties: {
+            osmId: relation.id,
+            osmType: 'relation',
+            name: tags.name || tags.ref || ('Relacja OSM ' + relation.id),
+            ref: tags.ref || '',
+            route: tags.route || '',
+            network: tags.network || '',
+            operator: tags.operator || '',
+            colour: tags.colour || '',
+            osmcSymbol: tags['osmc:symbol'] || '',
+            symbol: tags.symbol || '',
+            description: tags.description || '',
+            from: tags.from || '',
+            to: tags.to || '',
+            distance: tags.distance || '',
+            roundtrip: tags.roundtrip || '',
+            source: tags.source || '',
+            website: tags.website || '',
+            timestamp: relation.timestamp || '',
+            version: relation.version || null,
+            memberWayCount: segments.length,
+            tags
+          }
+        });
+      }
+
+      return json(res, 200, {
+        ok: true,
+        source: 'OpenStreetMap — relacje type=route, route=hiking/foot',
+        sourceUrl: 'https://www.openstreetmap.org/copyright',
+        queryService: 'https://overpass.private.coffee/',
+        acquiredAt: new Date().toISOString(),
+        bbox,
+        license: 'ODbL 1.0',
+        attribution: '© OpenStreetMap contributors',
+        routeRelationCount: relations.length,
+        featureCount: features.length,
+        relationsWithoutGeometry,
+        features
+      });
+    } catch (error) {
+      console.error('[trails-osm] request failed', error?.name || 'Error');
+      return json(res, 502, {
+        ok: false,
+        error: error?.name === 'TimeoutError'
+          ? 'Zapytanie do OSM przekroczyło limit czasu. Przybliż mapę i spróbuj ponownie później.'
+          : 'Nie udało się pobrać relacji pieszych z OSM.'
       });
     }
   }
