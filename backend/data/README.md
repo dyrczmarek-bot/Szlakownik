@@ -3,8 +3,8 @@
 Plik `pedestrian-trails-dolnoslaskie.json.gz` jest generowany automatycznie przez workflow
 `Build Dolnośląskie pedestrian OSM snapshot` z publicznego pliku PBF Geofabrik:
 
-- strona źródła: https://download.geofabrik.de/europe/poland/dolnoslaskie.html
-- plik źródłowy: https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf
+- strona źródła: https://download.geofabrik.de/europe/poland/dolnoslaskie/
+- plik źródłowy: https://download-ext2.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf
 - dane źródłowe: OpenStreetMap contributors
 - licencja danych i tej pochodnej bazy: Open Database License 1.0 (ODbL 1.0)
 - tekst licencji: https://opendatacommons.org/licenses/odbl/1-0/
