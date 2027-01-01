@@ -103,7 +103,9 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
         wayId,
         memberIndex,
         role: String(member.role || ''),
-        nodeIds
+        nodeIds,
+        accessTag: safeTag(way.tags, 'access').trim().toLowerCase(),
+        footTag: safeTag(way.tags, 'foot').trim().toLowerCase()
       });
 
       for (const point of points) {
