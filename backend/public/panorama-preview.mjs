@@ -140,7 +140,8 @@ cameraDiagnosticPanel.append(
   cameraChoiceVideo,
   cameraChoiceStopButton
 );
-reviewSummary.after(cameraDiagnosticPanel);
+// Camera preflight must be available before a new series is created.
+sessionPanel.append(cameraDiagnosticPanel);
 
 const qualityPanel = document.createElement('section');
 qualityPanel.className = 'panel';
