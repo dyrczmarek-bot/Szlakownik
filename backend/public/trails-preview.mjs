@@ -145,7 +145,7 @@ function formatOsmSwitchPointPopup(point) {
       escapeHtml(route.osmId) + '</small></li>';
   }).join('');
   const nodeId = String(point.nodeId || '');
-  const nodeLink = /^\\d+$/.test(nodeId)
+  const nodeLink = /^\d+$/.test(nodeId)
     ? '<a href="https://www.openstreetmap.org/node/' + encodeURIComponent(nodeId) +
       '" target="_blank" rel="noopener noreferrer">Otwórz węzeł OSM ↗</a>'
     : '';
