@@ -5,7 +5,8 @@ import {
   normalizeOrientation,
   orientationMatrix,
   projectTargetToViewport,
-  projectTargetDirectionToViewportEdge
+  projectTargetDirectionToViewportEdge,
+  createNadirApproachVector
 } from '../public/panorama-orientation.mjs';
 
 const zero = { alpha: 0, beta: 0, gamma: 0 };
@@ -124,4 +125,22 @@ test('off-screen target guidance points left and right when the target is behind
 test('off-screen target guidance validates its vector and viewport', () => {
   assert.throws(() => projectTargetDirectionToViewportEdge([0, 0], 400, 600), /Nieprawidłowy kierunek/);
   assert.throws(() => projectTargetDirectionToViewportEdge([0, 1, 0], 0, 600), /Nieprawidłowy rozmiar/);
+});
+
+
+test('nadir approach follows the calibrated starting meridian after the zenith', () => {
+  const reference = { alpha: 35, beta: 90, gamma: 0 };
+  const meridian = createNadirApproachVector(reference);
+  const initialHeading = createTargetWorldVector(reference, 0, 0);
+  assert.deepEqual(meridian, initialHeading);
+  assert.ok(Math.abs(meridian[2]) < 1e-10, 'the intermediate target must be on the horizon');
+  assert.ok(Math.abs(Math.hypot(meridian[0], meridian[1]) - 1) < 1e-10);
+});
+
+test('nadir approach meridian remains tied to the initial heading for tilted handheld calibration', () => {
+  const reference = { alpha: 221, beta: 78, gamma: 11 };
+  const meridian = createNadirApproachVector(reference);
+  const initialHeading = createTargetWorldVector(reference, 0, 0);
+  assert.deepEqual(meridian, initialHeading);
+  assert.ok(Math.abs(meridian[2]) < 1e-10);
 });
