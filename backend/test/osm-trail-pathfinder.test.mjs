@@ -100,6 +100,47 @@ test('handles identical start and end nodes without creating artificial distance
   assert.equal(result.totalDistanceMeters, 0);
 });
 
+test('excludes explicit foot and general private/no access unless foot explicitly allows passage', () => {
+  const network = buildOsmTrailNetwork([
+    {
+      type: 'relation', id: 920,
+      members: [{ type: 'way', ref: 92, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Odcinek z zakazem pieszym' }
+    },
+    {
+      type: 'relation', id: 921,
+      members: [{ type: 'way', ref: 93, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Odcinek prywatny' }
+    },
+    {
+      type: 'relation', id: 922,
+      members: [{ type: 'way', ref: 94, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Jawne dopuszczenie pieszych' }
+    },
+    { type: 'way', id: 92, nodes: [20, 21], geometry: [point(16.02, 50), point(16.021, 50)], tags: { foot: 'no' } },
+    { type: 'way', id: 93, nodes: [22, 23], geometry: [point(16.03, 50), point(16.031, 50)], tags: { access: 'private' } },
+    { type: 'way', id: 94, nodes: [24, 25], geometry: [point(16.04, 50), point(16.041, 50)], tags: { access: 'private', foot: 'yes' } }
+  ]);
+
+  const forbiddenFoot = findOsmTrailPath(network, {
+    startNodeId: '20', endNodeId: '21', routeRelationIds: ['920']
+  });
+  assert.equal(forbiddenFoot.status, 'unreachable');
+  assert.equal(forbiddenFoot.excludedRestrictedWayCount, 1);
+
+  const forbiddenGeneral = findOsmTrailPath(network, {
+    startNodeId: '22', endNodeId: '23', routeRelationIds: ['921']
+  });
+  assert.equal(forbiddenGeneral.status, 'unreachable');
+  assert.equal(forbiddenGeneral.excludedRestrictedWayCount, 1);
+
+  const explicitlyAllowedFoot = findOsmTrailPath(network, {
+    startNodeId: '24', endNodeId: '25', routeRelationIds: ['922']
+  });
+  assert.equal(explicitlyAllowedFoot.status, 'ok');
+  assert.equal(explicitlyAllowedFoot.excludedRestrictedWayCount, 0);
+});
+
 test('never bridges a missing geometry coordinate inside an OSM way', () => {
   const network = buildOsmTrailNetwork([
     {
