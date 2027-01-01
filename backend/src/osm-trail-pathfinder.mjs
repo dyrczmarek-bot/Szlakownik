@@ -60,6 +60,23 @@ class MinHeap {
   }
 }
 
+const RESTRICTED_FOOT_ACCESS_VALUES = new Set([
+  'no', 'private', 'destination', 'permit', 'customers',
+  'delivery', 'agricultural', 'forestry', 'military'
+]);
+
+/**
+ * A specific foot tag overrides the general access tag. Restrictive values
+ * are excluded because the pilot pathfinder must not route public through-traffic
+ * over ways tagged for destinations, permits, customers, delivery, forestry, etc.
+ */
+export function isFootAccessRestricted(memberWay) {
+  const footAccess = String(memberWay?.footTag || '').trim().toLowerCase();
+  const generalAccess = String(memberWay?.accessTag || '').trim().toLowerCase();
+  const effectiveAccess = footAccess || generalAccess;
+  return RESTRICTED_FOOT_ACCESS_VALUES.has(effectiveAccess);
+}
+
 /**
  * Finds a walkable path over OSM way-node sequences from a deliberately
  * selected set of pedestrian route relations.
@@ -113,10 +130,7 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
       if (!wayId || nodeIds.length < 2) continue;
 
       // A mode-specific foot tag overrides the generic access tag.
-      const footAccess = String(memberWay.footTag || '').trim().toLowerCase();
-      const generalAccess = String(memberWay.accessTag || '').trim().toLowerCase();
-      const effectiveAccess = footAccess || generalAccess;
-      if (effectiveAccess === 'no' || effectiveAccess === 'private') {
+      if (isFootAccessRestricted(memberWay)) {
         excludedRestrictedWayCount += 1;
         continue;
       }
