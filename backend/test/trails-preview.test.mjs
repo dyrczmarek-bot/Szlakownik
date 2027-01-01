@@ -7,6 +7,7 @@ const page = await readFile(new URL('../public/trails-preview.html', import.meta
 const moduleSource = await readFile(new URL('../public/trails-preview.mjs', import.meta.url), 'utf8');
 const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
 const retryAfterSource = await readFile(new URL('../src/retry-after.mjs', import.meta.url), 'utf8');
+const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs', import.meta.url), 'utf8');
 
 test('private trail preview is served only after operator preview authorization', () => {
   assert.match(server, /const TRAILS_PREVIEW_HTML = await readFile/);
@@ -120,6 +121,8 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(page, /OpenStreetMap contributors, licencja/);
   assert.match(page, /openstreetmap\.org\/copyright/);
   assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
+  assert.match(moduleSource, /renderOsmRoutePreview/);
+  assert.match(moduleSource, /renderOsmSwitchPoints/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
   assert.match(moduleSource, /Operator \(tag OSM\)/);
@@ -127,9 +130,17 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
-test('OSM relation route scope includes pedestrian hiking values only', () => {
-  assert.match(server, /\['hiking', 'foot'\]\.includes\(element\.tags\?\.route\)/);
-  assert.doesNotMatch(server, /route\"\]\[\"route\"~\"\^\(hiking\|foot\|horse\)/);
+test('OSM relation query includes hiking, foot and walking routes but not equestrian routes', () => {
+  assert.match(server, /route\"\]\[\"route\"~\"\^\(hiking\|foot\|walking\)\$\"/);
+  assert.match(server, /buildOsmTrailNetwork\(payload\.elements, acquiredAt\)/);
+  assert.match(server, /switchPointCount: trailNetwork\.switchPointCount/);
+  assert.match(server, /network: trailNetwork\.network/);
+  assert.match(trailNetworkSource, /PEDESTRIAN_ROUTE_TYPES = new Set\(\['hiking', 'foot', 'walking'\]\)/);
+  assert.match(trailNetworkSource, /nodeIds/);
+  assert.match(trailNetworkSource, /switchPoints/);
+  assert.match(page, /osmRouteSearch/);
+  assert.match(page, /osmColourFilter/);
+  assert.match(page, /osmNetworkStatus/);
 });
 
 
