@@ -6,9 +6,24 @@ function asId(value) {
   return /^\d+$/.test(id) ? id : null;
 }
 
+const ROUTE_TAG_ALLOWLIST = new Set([
+  'type', 'route', 'name', 'ref', 'network', 'colour', 'osmc:symbol', 'symbol',
+  'from', 'to', 'distance', 'roundtrip'
+]);
+
 function safeTag(tags, key) {
   const value = tags?.[key];
   return value === null || value === undefined ? '' : String(value);
+}
+
+function selectRouteTags(tags) {
+  const selected = {};
+  for (const key of ROUTE_TAG_ALLOWLIST) {
+    if (tags?.[key] !== undefined && tags?.[key] !== null) {
+      selected[key] = String(tags[key]);
+    }
+  }
+  return selected;
 }
 
 function isValidCoordinate(coordinate) {
@@ -54,7 +69,6 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
       ref: safeTag(tags, 'ref'),
       route: safeTag(tags, 'route'),
       network: safeTag(tags, 'network'),
-      operator: safeTag(tags, 'operator'),
       colour: safeTag(tags, 'colour'),
       osmcSymbol: safeTag(tags, 'osmc:symbol'),
       symbol: safeTag(tags, 'symbol')
@@ -150,18 +164,15 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
       properties: {
         ...route,
         osmType: 'relation',
-        description: safeTag(tags, 'description'),
         from: safeTag(tags, 'from'),
         to: safeTag(tags, 'to'),
         distance: safeTag(tags, 'distance'),
         roundtrip: safeTag(tags, 'roundtrip'),
-        source: safeTag(tags, 'source'),
-        website: safeTag(tags, 'website'),
         timestamp: safeTag(relation, 'timestamp'),
         version: relation.version ?? null,
         memberWayCount: memberWays.length,
         memberWays,
-        tags
+        tags: selectRouteTags(tags)
       }
     });
   }
@@ -175,7 +186,6 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
       ref: route.ref,
       route: route.route,
       network: route.network,
-      operator: route.operator,
       colour: route.colour,
       wayIds: [...route.wayIds].sort()
     })).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
