@@ -55,14 +55,65 @@ export function filterPedestrianTrailSnapshot(snapshot, bounds) {
     throw new TypeError('Invalid map bounds.');
   }
 
-  const features = snapshot.features.filter(feature => featureIntersectsBounds(feature, bounds));
+  const nodeById = new Map(
+    snapshot.network.nodes.map(node => [String(node.id), node])
+  );
   const neededNodeIds = new Set();
-  for (const feature of features) {
-    for (const way of feature.properties?.memberWays || []) {
-      for (const nodeId of way.nodeIds || []) {
-        if (nodeId !== null && nodeId !== undefined) neededNodeIds.add(String(nodeId));
+  const features = [];
+
+  for (const sourceFeature of snapshot.features) {
+    if (!featureIntersectsBounds(sourceFeature, bounds)) continue;
+
+    const memberWays = [];
+    const lineCoordinates = [];
+    for (const sourceWay of sourceFeature.properties?.memberWays || []) {
+      const sourceNodeIds = Array.isArray(sourceWay.nodeIds) ? sourceWay.nodeIds : [];
+      const clippedNodeIds = sourceNodeIds.map(() => null);
+
+      // Keep only edges with both OSM endpoints inside the pilot window.
+      // This prevents route planning from escaping into data outside the snapshot.
+      for (let index = 0; index < sourceNodeIds.length - 1; index += 1) {
+        const fromId = sourceNodeIds[index] === null ? null : String(sourceNodeIds[index]);
+        const toId = sourceNodeIds[index + 1] === null ? null : String(sourceNodeIds[index + 1]);
+        const from = fromId ? nodeById.get(fromId) : null;
+        const to = toId ? nodeById.get(toId) : null;
+        if (!from || !to ||
+            !pointInsideBounds(Number(from.lon), Number(from.lat), bounds) ||
+            !pointInsideBounds(Number(to.lon), Number(to.lat), bounds)) {
+          continue;
+        }
+        clippedNodeIds[index] = fromId;
+        clippedNodeIds[index + 1] = toId;
+        neededNodeIds.add(fromId);
+        neededNodeIds.add(toId);
       }
+
+      if (!clippedNodeIds.some(Boolean)) continue;
+      memberWays.push({ ...sourceWay, nodeIds: clippedNodeIds });
+
+      let currentLine = [];
+      for (const nodeId of clippedNodeIds) {
+        const node = nodeId ? nodeById.get(String(nodeId)) : null;
+        if (node) {
+          currentLine.push([Number(node.lon), Number(node.lat)]);
+        } else {
+          if (currentLine.length >= 2) lineCoordinates.push(currentLine);
+          currentLine = [];
+        }
+      }
+      if (currentLine.length >= 2) lineCoordinates.push(currentLine);
     }
+
+    if (!memberWays.length || !lineCoordinates.length) continue;
+    features.push({
+      ...sourceFeature,
+      geometry: { type: 'MultiLineString', coordinates: lineCoordinates },
+      properties: {
+        ...sourceFeature.properties,
+        memberWayCount: memberWays.length,
+        memberWays
+      }
+    });
   }
 
   const nodes = snapshot.network.nodes.filter(node => neededNodeIds.has(String(node.id)));
