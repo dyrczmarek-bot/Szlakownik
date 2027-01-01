@@ -49,3 +49,10 @@ W oknie testowym znalazło się:
 
 Wynik mieści się w limitach generatora: 35 MiB dla JSON i 12 MiB dla gzip.
 Te liczby opisują pierwszą wygenerowaną wersję pilota; po aktualizacji danych mogą się zmienić.
+
+## Ograniczenia dostępu w wyznaczaniu przebiegu
+
+Podgląd i algorytm wyznaczania przebiegu używają najpierw wartości `foot`, jeżeli jest podana, a w przeciwnym razie ogólnej wartości `access`.
+Odcinki z efektywną wartością `no`, `private`, `destination`, `permit`, `customers`, `delivery`, `agricultural`, `forestry` lub `military` nie są używane do wyznaczania przebiegu dla ruchu pieszego. Jawny tag `foot=yes` lub inna dozwolona wartość specyficzna dla pieszych może nadpisać ogólne ograniczenie dostępu zgodnie z hierarchią tagów OSM. Zasada jest konserwatywnym filtrem technicznym, a nie prawną oceną każdego odcinka; dane OSM mogą być niepełne lub nieaktualne.
+
+Opis wartości tagów i dziedziczenia ograniczeń: https://wiki.openstreetmap.org/wiki/Key:access
