@@ -63,7 +63,41 @@ test('detects a segment crossing the viewport even when both endpoints are outsi
   const result = filterPedestrianTrailSnapshot(snapshot, {
     west: 16.49, south: 50.89, east: 16.51, north: 50.91
   });
+  // A geometric crossing with no OSM vertices inside the view is displayed as no routable edge.
+  assert.equal(result.featureCount, 0);
+  assert.equal(result.network.nodes.length, 0);
+});
+
+test('clips OSM way sequences to edges whose two nodes are inside the pilot bounds', () => {
+  const snapshot = {
+    schemaVersion: 1,
+    features: [{
+      type: 'Feature',
+      geometry: { type: 'MultiLineString', coordinates: [[
+        [16.2, 50.8], [16.4, 50.8], [16.9, 50.8], [17.1, 50.8]
+      ]] },
+      properties: {
+        osmId: '901',
+        memberWays: [{ wayId: '91', nodeIds: ['101', '102', '103', '104'] }]
+      }
+    }],
+    network: {
+      nodes: [
+        { id: '101', lon: 16.2, lat: 50.8 },
+        { id: '102', lon: 16.4, lat: 50.8 },
+        { id: '103', lon: 16.9, lat: 50.8 },
+        { id: '104', lon: 17.1, lat: 50.8 }
+      ],
+      switchPoints: []
+    }
+  };
+  const result = filterPedestrianTrailSnapshot(snapshot, {
+    west: 16.15, south: 50.6, east: 16.85, north: 51.1
+  });
   assert.equal(result.featureCount, 1);
+  assert.deepEqual(result.network.nodes.map(node => node.id), ['101', '102']);
+  assert.deepEqual(result.features[0].properties.memberWays[0].nodeIds, ['101', '102', null, null]);
+  assert.deepEqual(result.features[0].geometry.coordinates, [[[16.2, 50.8], [16.4, 50.8]]]);
 });
 
 test('rejects malformed snapshot and invalid bounds', () => {
