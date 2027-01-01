@@ -100,3 +100,22 @@ test('does not include equestrian routes, route masters, or unrelated relations'
 test('rejects malformed Overpass payload shape', () => {
   assert.throws(() => buildOsmTrailNetwork(null), /must be an array/);
 });
+
+
+test('does not coerce missing OSM coordinates to zero or create a false graph node', () => {
+  const elements = [
+    {
+      type: 'relation', id: 700,
+      members: [{ type: 'way', ref: 70, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Brak współrzędnej' }
+    },
+    {
+      type: 'way', id: 70, nodes: [701, 702],
+      geometry: [{ lon: null, lat: null }, point(16.02, 50.02)]
+    }
+  ];
+  const result = buildOsmTrailNetwork(elements, 'acquired');
+  assert.equal(result.graphNodeCount, 1);
+  assert.deepEqual(result.network.nodes, [{ id: '702', lon: 16.02, lat: 50.02 }]);
+  assert.equal(result.features[0].properties.memberWays[0].nodeIds[0], null);
+});
