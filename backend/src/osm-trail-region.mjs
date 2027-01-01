@@ -94,3 +94,16 @@ export const DOLNOSLASKIE_BOUNDS = Object.freeze({
   east: 17.9,
   north: 51.95
 });
+
+
+/**
+ * Small pilot window around Świdnica. The source PBF covers the Lower Silesia
+ * region, but the committed runtime snapshot is intentionally cropped to this
+ * test area to keep the Render free instance within memory limits.
+ */
+export const SWIDNICA_PILOT_BOUNDS = Object.freeze({
+  west: 16.15,
+  south: 50.6,
+  east: 16.85,
+  north: 51.1
+});
