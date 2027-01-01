@@ -15,6 +15,7 @@ const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const PHOTO_GALLERY_OPERATOR_TOKEN = process.env.PHOTO_GALLERY_OPERATOR_TOKEN;
+const TRAILS_PREVIEW_ENABLED = process.env.TRAILS_PREVIEW_ENABLED === 'true';
 const PHOTO_GALLERY_OWNER_ID = process.env.PHOTO_GALLERY_OWNER_ID;
 const PHOTO_GALLERY_BUCKET = process.env.PHOTO_GALLERY_BUCKET || 'szlakownik-photo-gallery';
 const PUBLIC_API_BASE_URL = process.env.PUBLIC_API_BASE_URL;
@@ -53,13 +54,15 @@ const bdlTrailQueryTimestamps = new Map();
 const osmTrailQueryTimestamps = new Map();
 const REGIONAL_TRAIL_SNAPSHOT_FILE = new URL('../data/pedestrian-trails-swidnica.json.gz', import.meta.url);
 let regionalPedestrianTrailSnapshot = null;
-try {
-  regionalPedestrianTrailSnapshot = await loadPedestrianTrailSnapshot(REGIONAL_TRAIL_SNAPSHOT_FILE);
-} catch (error) {
-  // Trail data is optional: a missing, corrupt or oversized snapshot must never
-  // prevent the existing private photo gallery API from starting.
-  console.error('[trails-osm] local trail preview disabled because the snapshot is unavailable:', error?.message || error?.name || 'Error');
-  regionalPedestrianTrailSnapshot = null;
+if (TRAILS_PREVIEW_ENABLED) {
+  try {
+    regionalPedestrianTrailSnapshot = await loadPedestrianTrailSnapshot(REGIONAL_TRAIL_SNAPSHOT_FILE);
+  } catch (error) {
+    // Trail data is optional: a missing, corrupt or oversized snapshot must never
+    // prevent the existing private photo gallery API from starting.
+    console.error('[trails-osm] local trail preview disabled because the snapshot is unavailable:', error?.message || error?.name || 'Error');
+    regionalPedestrianTrailSnapshot = null;
+  }
 }
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
@@ -1332,10 +1335,12 @@ async function handle(req, res) {
     return html(res, 200, PANORAMA_PREVIEW_HTML);
   }
   if (req.method === 'GET' && path === '/trails-preview') {
+    if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     return trailsPreviewHtml(res, 200, TRAILS_PREVIEW_HTML);
   }
   if (req.method === 'GET' && path === '/trails-preview.mjs') {
+    if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     const body = Buffer.from(TRAILS_PREVIEW_SCRIPT);
     res.writeHead(200, {
@@ -1350,6 +1355,7 @@ async function handle(req, res) {
     return res.end(body);
   }
   if (req.method === 'GET' && path === '/trails-preview-pathfinder.mjs') {
+    if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     const body = Buffer.from(TRAILS_PREVIEW_PATHFINDER_SCRIPT);
     res.writeHead(200, {
@@ -1451,6 +1457,7 @@ async function handle(req, res) {
     }
   }
   if (req.method === 'GET' && path === '/trails-preview-osm-data') {
+    if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     if (!regionalPedestrianTrailSnapshot) {
       return json(res, 503, {
