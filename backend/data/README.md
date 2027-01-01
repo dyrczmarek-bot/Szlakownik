@@ -23,7 +23,7 @@ pola `user`, `uid` lub `changeset`.
 
 Surowy PBF jest plikiem tymczasowym w runnerze GitHub Actions: nie jest artefaktem, cache'em,
 commitem ani plikiem wdrażanym na Render. Do snapshotu może trafić wyłącznie oczyszczona
-geometria i atrybuty potrzebne do grafu pieszych relacji.
+geometria i biała lista atrybutów potrzebnych do grafu pieszych relacji. Z relacji zachowujemy wyłącznie `type`, `route`, `name`, `ref`, `network`, `colour`, `osmc:symbol`, `symbol`, `from`, `to`, `distance`, `roundtrip`; z odcinków wyłącznie `access` i `foot`. Pola `operator`, `description`, `website`, `contact:*`, e-mail, telefon i dowolne tagi nieobjęte listą są odrzucane.
 
 BBBike podaje, że regionalne wyciągi są aktualizowane tygodniowo; bezpłatny serwer jest przeznaczony do ogólnego użytku przez użytkowników końcowych i podlega zasadzie fair use. Zastosowania komercyjne wymagają planu Pro. Ten snapshot jest używany wyłącznie w prywatnym prototypie; przed publicznym lub komercyjnym udostępnieniem trzeba ponownie sprawdzić warunki BBBike i uzyskać plan/zgodę, jeżeli będzie wymagany.
 
