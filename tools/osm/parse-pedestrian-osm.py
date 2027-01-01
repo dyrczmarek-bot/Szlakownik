@@ -15,13 +15,18 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}
+RELATION_TAG_ALLOWLIST = {
+    "type", "route", "name", "ref", "network", "colour", "osmc:symbol", "symbol",
+    "from", "to", "distance", "roundtrip",
+}
+WAY_TAG_ALLOWLIST = {"access", "foot"}
 
 
-def tags_for(element: ET.Element) -> dict[str, str]:
+def selected_tags(element: ET.Element, allowed_keys: set[str]) -> dict[str, str]:
     return {
         child.attrib["k"]: child.attrib["v"]
         for child in element.findall("tag")
-        if "k" in child.attrib and "v" in child.attrib
+        if child.attrib.get("k") in allowed_keys and "v" in child.attrib
     }
 
 
@@ -64,11 +69,11 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
                     "id": int(way_id),
                     "nodes": [int(node_id) if node_id and node_id.isdigit() else node_id for node_id in node_ids],
                     "geometry": geometry,
-                    "tags": tags_for(element),
+                    "tags": selected_tags(element, WAY_TAG_ALLOWLIST),
                 }
 
         elif object_type == "relation":
-            relation_tags = tags_for(element)
+            relation_tags = selected_tags(element, RELATION_TAG_ALLOWLIST)
             if relation_tags.get("type") == "route" and relation_tags.get("route") in PEDESTRIAN_ROUTE_TYPES:
                 relation_id = element.attrib.get("id")
                 if relation_id:
