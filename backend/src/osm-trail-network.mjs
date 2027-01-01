@@ -3,7 +3,7 @@ const PEDESTRIAN_ROUTE_TYPES = new Set(['hiking', 'foot', 'walking']);
 function asId(value) {
   if (value === null || value === undefined || value === '') return null;
   const id = String(value);
-  return /^\d+$/.test(id) ? id : null;
+  return /^\\d+$/.test(id) ? id : null;
 }
 
 function safeTag(tags, key) {
@@ -39,6 +39,7 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
 
   const features = [];
   const nodeUses = new Map();
+  const graphNodes = new Map();
   let relationsWithoutGeometry = 0;
   let memberWaysWithoutNodeRefs = 0;
 
@@ -61,7 +62,6 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
 
     const coordinates = [];
     const memberWays = [];
-    const seenMemberWays = new Set();
 
     for (let memberIndex = 0; memberIndex < (relation.members || []).length; memberIndex += 1) {
       const member = relation.members[memberIndex];
@@ -102,9 +102,15 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
         nodeIds
       });
 
-      if (!seenMemberWays.has(wayId)) seenMemberWays.add(wayId);
       for (const point of points) {
         if (!point.nodeId) continue;
+        if (!graphNodes.has(point.nodeId)) {
+          graphNodes.set(point.nodeId, {
+            id: point.nodeId,
+            lon: point.coordinate[0],
+            lat: point.coordinate[1]
+          });
+        }
         let uses = nodeUses.get(point.nodeId);
         if (!uses) {
           uses = new Map();
@@ -178,15 +184,17 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
   }
 
   switchPoints.sort((a, b) => Number(a.nodeId) - Number(b.nodeId));
+  const nodes = [...graphNodes.values()].sort((a, b) => Number(a.id) - Number(b.id));
 
   return {
     acquiredAt,
     routeRelationCount: relations.length,
     featureCount: features.length,
+    graphNodeCount: nodes.length,
     relationsWithoutGeometry,
     memberWaysWithoutNodeRefs,
     switchPointCount: switchPoints.length,
     features,
-    network: { switchPoints }
+    network: { nodes, switchPoints }
   };
 }
