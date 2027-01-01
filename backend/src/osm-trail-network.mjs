@@ -18,17 +18,8 @@ function isValidCoordinate(coordinate) {
     Math.abs(coordinate[1]) <= 90;
 }
 
-/**
- * Converts a bounded Overpass response into route features and shared-node
- * switch points. A switch point is emitted only when the exact same OSM node
- * ID belongs to at least two distinct pedestrian route relations.
- *
- * The function is deliberately pure: it does not persist or cache OSM data.
- */
 export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOString()) {
-  if (!Array.isArray(elements)) {
-    throw new TypeError('Overpass elements must be an array.');
-  }
+  if (!Array.isArray(elements)) throw new TypeError('Overpass elements must be an array.');
 
   const waysById = new Map();
   for (const element of elements) {
@@ -88,13 +79,10 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
         };
       });
 
-      if (member.role === 'backward' || member.role === 'reverse') {
-        points = points.reverse();
-      }
+      if (member.role === 'backward' || member.role === 'reverse') points = points.reverse();
       if (points.length < 2) continue;
 
-      // Preserve breaks. Filtering bad coordinates would incorrectly connect
-      // the valid node before a gap to the valid node after that gap.
+      const coordinateSegmentsBefore = coordinates.length;
       let currentSegment = [];
       for (const point of points) {
         if (point.valid) {
@@ -105,16 +93,13 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
         }
       }
       if (currentSegment.length >= 2) coordinates.push(currentSegment);
-      if (!coordinates.length && points.every(point => !point.valid)) continue;
+      if (coordinates.length === coordinateSegmentsBefore) continue;
 
       const nodeIds = points.map(point => point.valid ? point.nodeId : null);
-      if (!hasNodeRefs || nodeIds.some(nodeId => !nodeId)) {
-        memberWaysWithoutNodeRefs += 1;
-      }
+      if (!hasNodeRefs || nodeIds.some(nodeId => !nodeId)) memberWaysWithoutNodeRefs += 1;
 
-      const segmentKey = relationId + ':' + wayId + ':' + memberIndex;
       memberWays.push({
-        id: segmentKey,
+        id: relationId + ':' + wayId + ':' + memberIndex,
         wayId,
         memberIndex,
         role: String(member.role || ''),
@@ -137,10 +122,7 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
         }
         let routeUse = uses.get(relationId);
         if (!routeUse) {
-          routeUse = {
-            ...route,
-            wayIds: new Set()
-          };
+          routeUse = { ...route, wayIds: new Set() };
           uses.set(relationId, routeUse);
         }
         routeUse.wayIds.add(wayId);
@@ -148,7 +130,7 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
       }
     }
 
-    if (!coordinates.length) {
+    if (!memberWays.length) {
       relationsWithoutGeometry += 1;
       continue;
     }
