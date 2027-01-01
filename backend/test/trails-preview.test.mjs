@@ -13,6 +13,7 @@ const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs'
 const trailRegionSource = await readFile(new URL('../src/osm-trail-region.mjs', import.meta.url), 'utf8');
 const regionalBuilderSource = await readFile(new URL('../scripts/build-pedestrian-trails-snapshot.mjs', import.meta.url), 'utf8');
 const regionalParserSource = await readFile(new URL('../../tools/osm/parse-pedestrian-osm.py', import.meta.url), 'utf8');
+const regionalWorkflowSource = await readFile(new URL('../../.github/workflows/build-pedestrian-osm-region.yml', import.meta.url), 'utf8');
 
 test('private trail preview is served only after operator preview authorization', () => {
   assert.match(server, /const TRAILS_PREVIEW_HTML = await readFile/);
@@ -116,8 +117,11 @@ test('regional OSM builder records Geofabrik provenance and ODbL share-alike met
   assert.match(regionalBuilderSource, /This regional database is derived from OpenStreetMap data/);
   assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
   assert.match(server, /regionalPedestrianTrailSnapshot/);
-  const workflow = regionalBuilderSource.includes('sourceSha256');
-  assert.equal(workflow, true);
+  assert.match(regionalWorkflowSource, /-c version -c timestamp -c changeset -c uid -c user/);
+  assert.match(regionalWorkflowSource, /pbf,add_metadata=false/);
+  assert.match(regionalWorkflowSource, /osm,add_metadata=false/);
+  assert.match(regionalWorkflowSource, /data\.bbbike\.org\/osm\/pbf\/region\/europe\/poland\/dolnoslaskie\.osm\.pbf/);
+  assert.doesNotMatch(regionalWorkflowSource, /overpass\.private\.coffee/);
   assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
   assert.match(regionalParserSource, /this pipeline accepts only public extracts without contributor personal data/);
   assert.match(server, /filterPedestrianTrailSnapshot/);
