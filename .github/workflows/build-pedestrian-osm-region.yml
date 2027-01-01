@@ -6,6 +6,17 @@ on:
       - feat/trails-regional-osm-snapshot-2027-01-01
     paths:
       - .github/workflows/build-pedestrian-osm-region.yml
+  pull_request:
+    branches:
+      - security/photo-gallery-private-test
+    paths:
+      - .github/workflows/build-pedestrian-osm-region.yml
+      - tools/osm/**
+      - backend/scripts/build-pedestrian-trails-snapshot.mjs
+      - backend/src/osm-trail-network.mjs
+      - backend/src/osm-trail-region.mjs
+      - backend/src/server.mjs
+      - backend/test/**
   workflow_dispatch:
 
 permissions:
@@ -24,7 +35,8 @@ jobs:
       - name: Check out the selected branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 1
 
       - name: Install Osmium command line tools
@@ -93,6 +105,8 @@ jobs:
           npm test
 
       - name: Commit only the generated regional snapshot
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -102,5 +116,5 @@ jobs:
             echo "Regional pedestrian snapshot is unchanged; no commit is needed."
           else
             git commit -m "data(osm): refresh Dolnoslaskie pedestrian trail snapshot"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git push origin "HEAD:${TARGET_BRANCH}"
           fi
