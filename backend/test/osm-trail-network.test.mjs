@@ -110,12 +110,15 @@ test('does not coerce missing OSM coordinates to zero or create a false graph no
       tags: { type: 'route', route: 'hiking', name: 'Brak współrzędnej' }
     },
     {
-      type: 'way', id: 70, nodes: [701, 702],
-      geometry: [{ lon: null, lat: null }, point(16.02, 50.02)]
+      type: 'way', id: 70, nodes: [701, 702, 703],
+      geometry: [{ lon: null, lat: null }, point(16.02, 50.02), point(16.021, 50.021)]
     }
   ];
   const result = buildOsmTrailNetwork(elements, 'acquired');
-  assert.equal(result.graphNodeCount, 1);
-  assert.deepEqual(result.network.nodes, [{ id: '702', lon: 16.02, lat: 50.02 }]);
+  assert.equal(result.graphNodeCount, 2);
+  assert.deepEqual(result.network.nodes, [
+    { id: '702', lon: 16.02, lat: 50.02 },
+    { id: '703', lon: 16.021, lat: 50.021 }
+  ]);
   assert.equal(result.features[0].properties.memberWays[0].nodeIds[0], null);
 });
