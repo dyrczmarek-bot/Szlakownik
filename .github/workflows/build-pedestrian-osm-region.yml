@@ -57,7 +57,7 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 10 --retry-all-errors \
             --user-agent "Szlakownik-Regional-OSM-Snapshot (https://github.com/dyrczmarek-bot/Szlakownik)" \
             "$PBF_URL.md5" -o /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf.md5
-          expected="$(awk '{print $1}' /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf.md5)"
+          expected="$(grep -Eo '[0-9a-fA-F]{32}' /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf.md5 | head -n 1)"
           actual="$(md5sum /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf | awk '{print $1}')"
           test -n "$expected"
           test "$expected" = "$actual"
