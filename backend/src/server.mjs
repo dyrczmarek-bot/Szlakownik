@@ -51,7 +51,7 @@ const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const photoProcessingJobs = new Map();
 const bdlTrailQueryTimestamps = new Map();
 const osmTrailQueryTimestamps = new Map();
-const REGIONAL_TRAIL_SNAPSHOT_FILE = new URL('../data/pedestrian-trails-dolnoslaskie.json.gz', import.meta.url);
+const REGIONAL_TRAIL_SNAPSHOT_FILE = new URL('../data/pedestrian-trails-swidnica.json.gz', import.meta.url);
 let regionalPedestrianTrailSnapshot = null;
 try {
   const compressedSnapshot = await readFile(REGIONAL_TRAIL_SNAPSHOT_FILE);
