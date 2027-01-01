@@ -40,8 +40,10 @@ test('builds switch points only from shared OSM node IDs across distinct pedestr
   const result = buildOsmTrailNetwork(elements, '2027-01-01T12:00:00.000Z');
   assert.equal(result.routeRelationCount, 4);
   assert.equal(result.featureCount, 4);
+  assert.equal(result.graphNodeCount, 7);
   assert.equal(result.switchPointCount, 2);
   assert.deepEqual(result.network.switchPoints.map(item => item.nodeId), ['3', '4']);
+  assert.equal(result.network.nodes.length, 7);
 
   const atNode3 = result.network.switchPoints.find(item => item.nodeId === '3');
   assert.deepEqual(atNode3.routes.map(route => route.osmId), ['100', '200']);
@@ -77,6 +79,7 @@ test('counts relations without geometry and members whose node references are un
   assert.equal(result.relationsWithoutGeometry, 1);
   assert.equal(result.memberWaysWithoutNodeRefs, 1);
   assert.equal(result.featureCount, 1);
+  assert.equal(result.graphNodeCount, 0);
   assert.equal(result.switchPointCount, 0);
 });
 
@@ -90,6 +93,7 @@ test('does not include equestrian routes, route masters, or unrelated relations'
   const result = buildOsmTrailNetwork(elements);
   assert.equal(result.routeRelationCount, 0);
   assert.equal(result.featureCount, 0);
+  assert.equal(result.graphNodeCount, 0);
   assert.equal(result.switchPointCount, 0);
 });
 
