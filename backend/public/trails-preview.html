@@ -38,6 +38,12 @@ button[aria-pressed="true"]{background:#245d3e;color:#fff;border-color:#245d3e}
 .osm-route-card p{font-size:.78rem;color:#596b60;margin:5px 0}
 .osm-route-card button{min-height:38px;padding:7px 10px;font-size:.82rem}
 .osm-network-status{margin-top:9px}
+.osm-route-select{display:flex;align-items:center;gap:7px;margin:8px 0;color:#31543d;font-size:.8rem;font-weight:700}
+.osm-route-select input{width:18px;height:18px;min-height:18px;accent-color:#17603f}
+.trail-path-controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.trail-path-controls button{flex:1 1 145px}
+.trail-path-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.83rem;color:#596b60}
+.trail-path-options select{min-height:40px;border:1px solid #cbd6cc;border-radius:8px;padding:6px 9px;background:#fff;color:#1b3528;font:inherit}
 @media(max-width:520px){.osm-route-filters{grid-template-columns:1fr}}
 
 .source-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
@@ -92,6 +98,23 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 </div>
 <div id="osmNetworkStatus" class="status osm-network-status" role="status" aria-live="polite">Po pobraniu danych pojawią się tu wykryte wspólne węzły szlaków.</div>
 <div id="osmRouteList" class="osm-route-list" aria-live="polite"></div>
+<div class="divider"></div>
+<h2>Wyznacz przebieg po wybranych szlakach — test grafu</h2>
+<p class="note">Zaznacz co najmniej jeden szlak na liście. Następnie wskaż początek i koniec, klikając blisko przebiegu na mapie. Punkt zostanie przypięty do najbliższego węzła OSM w wybranym promieniu. Wynik pozostaje w tej sesji.</p>
+<div class="trail-path-controls">
+  <button id="pickTrailStart" type="button">Wskaż początek na mapie</button>
+  <button id="pickTrailEnd" type="button">Wskaż koniec na mapie</button>
+  <button id="calculateTrailPath" class="primary" type="button">Oblicz przebieg</button>
+  <button id="clearTrailPath" type="button">Wyczyść wybór</button>
+</div>
+<label class="trail-path-options" for="trailSnapRadius">Maksymalna odległość przypięcia do węzła:
+  <select id="trailSnapRadius">
+    <option value="25">25 m</option>
+    <option value="50" selected>50 m</option>
+    <option value="100">100 m</option>
+  </select>
+</label>
+<div id="trailPathStatus" class="status osm-network-status" role="status" aria-live="polite">Najpierw pobierz relacje OSM i zaznacz jeden lub kilka szlaków, po których ma przebiegać wyznaczona trasa.</div>
 <p class="note">Źródło geometrii relacji: OpenStreetMap contributors, licencja <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. Dane są społecznościowe; nie potwierdzają automatycznie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
 <div class="divider"></div>
 <h2>Ścieżki konne BDL — pilotaż</h2>
