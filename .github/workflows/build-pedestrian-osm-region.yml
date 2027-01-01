@@ -113,9 +113,9 @@ jobs:
           set -euo pipefail
           node backend/scripts/build-pedestrian-trails-snapshot.mjs \
             /tmp/szlakownik-osm/pedestrian-elements.json \
-            backend/data/pedestrian-trails-dolnoslaskie.json.gz
-          gzip --test backend/data/pedestrian-trails-dolnoslaskie.json.gz
-          ls -lh backend/data/pedestrian-trails-dolnoslaskie.json.gz
+            backend/data/pedestrian-trails-swidnica.json.gz
+          gzip --test backend/data/pedestrian-trails-swidnica.json.gz
+          ls -lh backend/data/pedestrian-trails-swidnica.json.gz
 
       - name: Run backend regression tests
         working-directory: backend
@@ -130,7 +130,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/data/pedestrian-trails-dolnoslaskie.json.gz
+          git add backend/data/pedestrian-trails-swidnica.json.gz
           if git diff --cached --quiet; then
             echo "Regional pedestrian snapshot is unchanged; no commit is needed."
           else
