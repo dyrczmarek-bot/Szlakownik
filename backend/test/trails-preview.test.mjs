@@ -129,6 +129,8 @@ test('regional OSM builder records BBBike provenance and ODbL share-alike metada
   assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
   assert.match(regionalParserSource, /RELATION_TAG_ALLOWLIST/);
   assert.match(regionalParserSource, /WAY_TAG_ALLOWLIST/);
+  assert.match(trailNetworkSource, /ROUTE_TAG_ALLOWLIST/);
+  assert.match(trailNetworkSource, /selectRouteTags\(tags\)/);
   assert.doesNotMatch(regionalParserSource, /tags_for\(element\)/);
   assert.match(regionalParserSource, /this pipeline accepts only public extracts without contributor personal data/);
   assert.match(server, /filterPedestrianTrailSnapshot/);
