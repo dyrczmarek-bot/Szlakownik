@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
-import { parseRetryAfterMs } from './retry-after.mjs';
-import { buildOsmTrailNetwork } from './osm-trail-network.mjs';
+import { filterPedestrianTrailSnapshot, DOLNOSLASKIE_BOUNDS } from './osm-trail-region.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
@@ -51,7 +51,20 @@ const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const photoProcessingJobs = new Map();
 const bdlTrailQueryTimestamps = new Map();
 const osmTrailQueryTimestamps = new Map();
-let osmTrailProviderCooldownUntil = 0;
+const REGIONAL_TRAIL_SNAPSHOT_FILE = new URL('../data/pedestrian-trails-dolnoslaskie.json.gz', import.meta.url);
+let regionalPedestrianTrailSnapshot = null;
+try {
+  const compressedSnapshot = await readFile(REGIONAL_TRAIL_SNAPSHOT_FILE);
+  regionalPedestrianTrailSnapshot = JSON.parse(gunzipSync(compressedSnapshot).toString('utf8'));
+  if (regionalPedestrianTrailSnapshot?.schemaVersion !== 1 ||
+      regionalPedestrianTrailSnapshot?.license !== 'ODbL 1.0' ||
+      !Array.isArray(regionalPedestrianTrailSnapshot?.features)) {
+    throw new Error('Regional pedestrian OSM snapshot has an unsupported schema or missing ODbL metadata.');
+  }
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+  console.error('[trails-osm] regional pedestrian snapshot is missing; local trail preview will return 503.');
+}
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
   'utf8'
@@ -1443,6 +1456,12 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/trails-preview-osm-data') {
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    if (!regionalPedestrianTrailSnapshot) {
+      return json(res, 503, {
+        ok: false,
+        error: 'Regionalny pakiet pieszych szlaków OSM nie jest jeszcze dostępny na serwerze. Nie wysłano żadnego zapytania do zewnętrznego API.'
+      });
+    }
 
     const bounds = {
       west: Number(url.searchParams.get('west')),
@@ -1451,38 +1470,33 @@ async function handle(req, res) {
       north: Number(url.searchParams.get('north'))
     };
     if (!Object.values(bounds).every(Number.isFinite) ||
-        bounds.west < 14 || bounds.east > 24.5 ||
-        bounds.south < 49 || bounds.north > 55 ||
+        bounds.west < DOLNOSLASKIE_BOUNDS.west || bounds.east > DOLNOSLASKIE_BOUNDS.east ||
+        bounds.south < DOLNOSLASKIE_BOUNDS.south || bounds.north > DOLNOSLASKIE_BOUNDS.north ||
         bounds.west >= bounds.east || bounds.south >= bounds.north) {
-      return json(res, 400, { ok: false, error: 'Nieprawidłowy obszar. Wybierz widok w granicach Polski.' });
+      return json(res, 400, {
+        ok: false,
+        error: 'Wybierz widoczny obszar w granicach regionalnego pakietu Dolnego Śląska.'
+      });
     }
+
     const width = bounds.east - bounds.west;
     const height = bounds.north - bounds.south;
     if (width > 0.4 || height > 0.4 || width * height > 0.12) {
       return json(res, 413, {
         ok: false,
-        error: 'Widok obejmuje za duży obszar. Przybliż mapę do okolic, które chcesz sprawdzić.'
+        error: 'Widok obejmuje za duży obszar. Przybliż mapę do mniejszego fragmentu Dolnego Śląska.'
       });
     }
 
     const now = Date.now();
-    if (osmTrailProviderCooldownUntil > now) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((osmTrailProviderCooldownUntil - now) / 1000));
-      return json(res, 429, {
-        ok: false,
-        error: 'Źródło OSM ograniczyło chwilowo zapytania. Ponów próbę za około ' + retryAfterSeconds + ' s.',
-        retryAfterSeconds
-      }, { 'retry-after': String(retryAfterSeconds) });
-    }
-
     const clientKey = req.socket?.remoteAddress || 'unknown';
     const previousRequestAt = osmTrailQueryTimestamps.get(clientKey) || 0;
-    const clientWaitMs = 15_000 - (now - previousRequestAt);
+    const clientWaitMs = 3_000 - (now - previousRequestAt);
     if (clientWaitMs > 0) {
       const retryAfterSeconds = Math.max(1, Math.ceil(clientWaitMs / 1000));
       return json(res, 429, {
         ok: false,
-        error: 'Poczekaj jeszcze około ' + retryAfterSeconds + ' s przed kolejnym pobraniem danych OSM.',
+        error: 'Odczekaj chwilę przed kolejnym odczytem regionalnego pakietu szlaków.',
         retryAfterSeconds
       }, { 'retry-after': String(retryAfterSeconds) });
     }
@@ -1493,98 +1507,47 @@ async function handle(req, res) {
       }
     }
 
-    const bbox = [
-      bounds.south.toFixed(6),
-      bounds.west.toFixed(6),
-      bounds.north.toFixed(6),
-      bounds.east.toFixed(6)
-    ].join(',');
-    const overpassQuery =
-      '[out:json][timeout:25];' +
-      'relation["type"="route"]["route"~"^(hiking|foot|walking)$"](' + bbox + ');' +
-      'out body;>;out body geom qt;';
-
+    let responsePayload;
     try {
-      const upstream = await fetch('https://overpass.private.coffee/api/interpreter', {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          'user-agent': 'Szlakownik-TrailSourceAudit/0.99 (https://github.com/dyrczmarek-bot/Szlakownik)'
-        },
-        body: new URLSearchParams({ data: overpassQuery }).toString(),
-        signal: AbortSignal.timeout(35_000)
-      });
-      if (!upstream.ok) {
-        if (upstream.status === 429) {
-          const retryAfterMs = Math.max(15_000, parseRetryAfterMs(upstream.headers.get('retry-after')));
-          osmTrailProviderCooldownUntil = Date.now() + retryAfterMs;
-          const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
-          console.warn('[trails-osm] upstream rate limited; cooldown seconds', retryAfterSeconds);
-          return json(res, 429, {
-            ok: false,
-            error: 'Usługa źródłowa OSM ograniczyła zapytania. Odczekaj co najmniej ' + retryAfterSeconds + ' s przed kolejną próbą.',
-            retryAfterSeconds
-          }, { 'retry-after': String(retryAfterSeconds) });
-        }
-        console.error('[trails-osm] upstream status', upstream.status);
-        return json(res, 502, {
-          ok: false,
-          error: 'Usługa źródłowa OSM jest chwilowo niedostępna. Spróbuj później.'
-        });
-      }
-      const raw = await upstream.text();
-      if (Buffer.byteLength(raw, 'utf8') > 12 * 1024 * 1024) {
+      const regionalView = filterPedestrianTrailSnapshot(regionalPedestrianTrailSnapshot, bounds);
+      responsePayload = {
+        ok: true,
+        source: regionalPedestrianTrailSnapshot.source,
+        sourceUrl: regionalPedestrianTrailSnapshot.sourceUrl,
+        sourceFileUrl: regionalPedestrianTrailSnapshot.sourceFileUrl,
+        region: regionalPedestrianTrailSnapshot.region,
+        sourceLastModified: regionalPedestrianTrailSnapshot.sourceLastModified,
+        generatedAt: regionalPedestrianTrailSnapshot.generatedAt,
+        acquiredAt: regionalPedestrianTrailSnapshot.generatedAt,
+        requestedAt: new Date().toISOString(),
+        bbox: bounds,
+        license: regionalPedestrianTrailSnapshot.license,
+        licenseUrl: regionalPedestrianTrailSnapshot.licenseUrl,
+        attribution: regionalPedestrianTrailSnapshot.attribution,
+        licenseNotice: regionalPedestrianTrailSnapshot.licenseNotice,
+        routeRelationCount: regionalView.routeRelationCount,
+        featureCount: regionalView.featureCount,
+        relationsWithoutGeometry: regionalView.relationsWithoutGeometry,
+        memberWaysWithoutNodeRefs: regionalView.memberWaysWithoutNodeRefs,
+        switchPointCount: regionalView.switchPointCount,
+        features: regionalView.features,
+        network: regionalView.network
+      };
+      if (Buffer.byteLength(JSON.stringify(responsePayload), 'utf8') > 12 * 1024 * 1024) {
         return json(res, 413, {
           ok: false,
           error: 'Wynik jest zbyt duży do bezpiecznego podglądu. Przybliż mapę do mniejszego obszaru.'
         });
       }
-      let payload;
-      try {
-        payload = JSON.parse(raw);
-      } catch {
-        console.error('[trails-osm] invalid JSON response');
-        return json(res, 502, { ok: false, error: 'Usługa OSM zwróciła nieprawidłową odpowiedź.' });
-      }
-      if (!Array.isArray(payload?.elements) || payload.remark) {
-        console.error('[trails-osm] query remark', String(payload?.remark || 'missing elements').slice(0, 180));
-        return json(res, 502, { ok: false, error: 'Zapytanie OSM nie zakończyło się poprawnie. Spróbuj później lub wybierz mniejszy obszar.' });
-      }
-
-      const acquiredAt = new Date().toISOString();
-      const trailNetwork = buildOsmTrailNetwork(payload.elements, acquiredAt);
-      const responsePayload = {
-        ok: true,
-        source: 'OpenStreetMap — relacje type=route, route=hiking/foot/walking',
-        sourceUrl: 'https://www.openstreetmap.org/copyright',
-        queryService: 'https://overpass.private.coffee/',
-        acquiredAt: trailNetwork.acquiredAt,
-        bbox,
-        license: 'ODbL 1.0',
-        attribution: '© OpenStreetMap contributors',
-        routeRelationCount: trailNetwork.routeRelationCount,
-        featureCount: trailNetwork.featureCount,
-        relationsWithoutGeometry: trailNetwork.relationsWithoutGeometry,
-        memberWaysWithoutNodeRefs: trailNetwork.memberWaysWithoutNodeRefs,
-        switchPointCount: trailNetwork.switchPointCount,
-        features: trailNetwork.features,
-        network: trailNetwork.network
-      };
-      if (Buffer.byteLength(JSON.stringify(responsePayload), 'utf8') > 12 * 1024 * 1024) {
-        return json(res, 413, {
-          ok: false,
-          error: 'Wynik po przygotowaniu topologii jest zbyt duży do bezpiecznego podglądu. Przybliż mapę do mniejszego obszaru.'
-        });
-      }
-      return json(res, 200, responsePayload);
+      return json(res, 200, responsePayload, {
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff'
+      });
     } catch (error) {
-      console.error('[trails-osm] request failed', error?.name || 'Error');
-      return json(res, 502, {
+      console.error('[trails-osm] local regional snapshot filter failed', error?.name || 'Error');
+      return json(res, 500, {
         ok: false,
-        error: error?.name === 'TimeoutError'
-          ? 'Zapytanie do OSM przekroczyło limit czasu. Przybliż mapę i spróbuj ponownie później.'
-          : 'Nie udało się pobrać relacji pieszych z OSM.'
+        error: 'Nie udało się odczytać regionalnego pakietu pieszych szlaków OSM.'
       });
     }
   }
