@@ -106,6 +106,13 @@ export function createTargetWorldVector(referenceOrientation, yawOffsetDeg = 30,
   ]);
 }
 
+// After the zenith shot, guide the phone back through its calibrated
+// starting heading before asking it to point down to the nadir. This defines
+// a stable meridian and avoids the undefined azimuth at the antipodal pole.
+export function createNadirApproachVector(referenceOrientation) {
+  return createTargetWorldVector(referenceOrientation, 0, 0);
+}
+
 export function projectTargetToViewport(targetWorldVector, currentOrientation, width, height, horizontalFovDeg = 68) {
   if (!Array.isArray(targetWorldVector) || targetWorldVector.length !== 3 ||
       !targetWorldVector.every(Number.isFinite)) {
