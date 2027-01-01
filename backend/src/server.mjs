@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { gunzipSync } from 'node:zlib';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
-import { filterPedestrianTrailSnapshot, DOLNOSLASKIE_BOUNDS } from './osm-trail-region.mjs';
+import { filterPedestrianTrailSnapshot, SWIDNICA_PILOT_BOUNDS } from './osm-trail-region.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
@@ -1470,12 +1470,12 @@ async function handle(req, res) {
       north: Number(url.searchParams.get('north'))
     };
     if (!Object.values(bounds).every(Number.isFinite) ||
-        bounds.west < DOLNOSLASKIE_BOUNDS.west || bounds.east > DOLNOSLASKIE_BOUNDS.east ||
-        bounds.south < DOLNOSLASKIE_BOUNDS.south || bounds.north > DOLNOSLASKIE_BOUNDS.north ||
+        bounds.west < SWIDNICA_PILOT_BOUNDS.west || bounds.east > SWIDNICA_PILOT_BOUNDS.east ||
+        bounds.south < SWIDNICA_PILOT_BOUNDS.south || bounds.north > SWIDNICA_PILOT_BOUNDS.north ||
         bounds.west >= bounds.east || bounds.south >= bounds.north) {
       return json(res, 400, {
         ok: false,
-        error: 'Wybierz widoczny obszar w granicach regionalnego pakietu Dolnego Śląska.'
+        error: 'Wybierz widoczny obszar w granicach pilotażu pieszych szlaków Świdnicy i okolic.'
       });
     }
 
@@ -1484,7 +1484,7 @@ async function handle(req, res) {
     if (width > 0.4 || height > 0.4 || width * height > 0.12) {
       return json(res, 413, {
         ok: false,
-        error: 'Widok obejmuje za duży obszar. Przybliż mapę do mniejszego fragmentu Dolnego Śląska.'
+        error: 'Widok obejmuje za duży obszar. Przybliż mapę do mniejszego fragmentu obszaru testowego.'
       });
     }
 
@@ -1516,6 +1516,9 @@ async function handle(req, res) {
         sourceUrl: regionalPedestrianTrailSnapshot.sourceUrl,
         sourceFileUrl: regionalPedestrianTrailSnapshot.sourceFileUrl,
         region: regionalPedestrianTrailSnapshot.region,
+        sourceRegion: regionalPedestrianTrailSnapshot.sourceRegion,
+        coverageBounds: regionalPedestrianTrailSnapshot.coverageBounds,
+        sourceSha256: regionalPedestrianTrailSnapshot.sourceSha256,
         sourceLastModified: regionalPedestrianTrailSnapshot.sourceLastModified,
         generatedAt: regionalPedestrianTrailSnapshot.generatedAt,
         acquiredAt: regionalPedestrianTrailSnapshot.generatedAt,
