@@ -1,0 +1,106 @@
+name: Build Dolnośląskie pedestrian OSM snapshot
+
+on:
+  push:
+    branches:
+      - feat/trails-regional-osm-snapshot-2027-01-01
+    paths:
+      - .github/workflows/build-pedestrian-osm-region.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pedestrian-osm-dolnoslaskie-snapshot
+  cancel-in-progress: false
+
+jobs:
+  build-regional-snapshot:
+    name: Download, verify and build pedestrian OSM snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+
+      - name: Install Osmium command line tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+
+      - name: Download public Lower Silesia OSM extract
+        id: download
+        env:
+          PBF_URL: https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/szlakownik-osm
+          curl --fail --location --retry 3 --retry-delay 10 --retry-all-errors \
+            --user-agent "Szlakownik-Regional-OSM-Snapshot (https://github.com/dyrczmarek-bot/Szlakownik)" \
+            "$PBF_URL" -o /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf
+          curl --fail --location --retry 3 --retry-delay 10 --retry-all-errors \
+            --user-agent "Szlakownik-Regional-OSM-Snapshot (https://github.com/dyrczmarek-bot/Szlakownik)" \
+            "$PBF_URL.md5" -o /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf.md5
+          expected="$(awk '{print $1}' /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf.md5)"
+          actual="$(md5sum /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf | awk '{print $1}')"
+          test -n "$expected"
+          test "$expected" = "$actual"
+          source_last_modified="$(curl --silent --show-error --head "$PBF_URL" | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/ {sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); print; exit}')"
+          echo "source_last_modified=$source_last_modified" >> "$GITHUB_OUTPUT"
+          echo "Geofabrik MD5 checksum verified."
+          ls -lh /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf
+
+      - name: Keep only pedestrian route relations and their referenced OSM objects
+        run: |
+          set -euo pipefail
+          osmium tags-filter \
+            /tmp/szlakownik-osm/dolnoslaskie-latest.osm.pbf \
+            r/route=hiking,foot,walking \
+            -o /tmp/szlakownik-osm/pedestrian-routes.osm.pbf
+          osmium cat \
+            /tmp/szlakownik-osm/pedestrian-routes.osm.pbf \
+            -o /tmp/szlakownik-osm/pedestrian-routes.osm
+
+      - name: Test regional OSM parser
+        run: python3 tools/osm/test_parse_pedestrian_osm.py
+
+      - name: Convert the filtered pedestrian relations
+        run: |
+          set -euo pipefail
+          python3 tools/osm/parse-pedestrian-osm.py \
+            /tmp/szlakownik-osm/pedestrian-routes.osm \
+            /tmp/szlakownik-osm/pedestrian-elements.json
+
+      - name: Package ODbL snapshot for the backend
+        env:
+          OSM_SOURCE_LAST_MODIFIED: ${{ steps.download.outputs.source_last_modified }}
+        run: |
+          set -euo pipefail
+          node backend/scripts/build-pedestrian-trails-snapshot.mjs \
+            /tmp/szlakownik-osm/pedestrian-elements.json \
+            backend/data/pedestrian-trails-dolnoslaskie.json.gz
+          gzip --test backend/data/pedestrian-trails-dolnoslaskie.json.gz
+          ls -lh backend/data/pedestrian-trails-dolnoslaskie.json.gz
+
+      - name: Run backend regression tests
+        working-directory: backend
+        run: |
+          npm install
+          npm test
+
+      - name: Commit only the generated regional snapshot
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/data/pedestrian-trails-dolnoslaskie.json.gz
+          if git diff --cached --quiet; then
+            echo "Regional pedestrian snapshot is unchanged; no commit is needed."
+          else
+            git commit -m "data(osm): refresh Dolnoslaskie pedestrian trail snapshot"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
