@@ -60,21 +60,22 @@ class MinHeap {
   }
 }
 
-const RESTRICTED_FOOT_ACCESS_VALUES = new Set([
-  'no', 'private', 'destination', 'permit', 'customers',
-  'delivery', 'agricultural', 'forestry', 'military'
+const ALLOWED_FOOT_ACCESS_VALUES = new Set([
+  'yes', 'permissive', 'designated', 'official'
 ]);
+const ALLOWED_GENERAL_ACCESS_VALUES = new Set(['yes', 'permissive']);
 
 /**
- * A specific foot tag overrides the general access tag. Restrictive values
- * are excluded because the pilot pathfinder must not route public through-traffic
- * over ways tagged for destinations, permits, customers, delivery, forestry, etc.
+ * A recognized mode-specific foot tag overrides general access.
+ * Unknown or unsupported explicit values fail closed so malformed or unusual
+ * tags never accidentally make a restricted way routable for public hiking.
  */
 export function isFootAccessRestricted(memberWay) {
   const footAccess = String(memberWay?.footTag || '').trim().toLowerCase();
   const generalAccess = String(memberWay?.accessTag || '').trim().toLowerCase();
-  const effectiveAccess = footAccess || generalAccess;
-  return RESTRICTED_FOOT_ACCESS_VALUES.has(effectiveAccess);
+  if (footAccess) return !ALLOWED_FOOT_ACCESS_VALUES.has(footAccess);
+  if (!generalAccess) return false;
+  return !ALLOWED_GENERAL_ACCESS_VALUES.has(generalAccess);
 }
 
 /**
