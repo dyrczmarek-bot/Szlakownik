@@ -14,7 +14,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
 }).addTo(map);
 
-const resetButton = document.getElementById('resetPoland');
+const resetButton = document.getElementById('resetRegion');
 const osmStatus = document.getElementById('osmStatus');
 const loadOsmButton = document.getElementById('loadOsmTrails');
 const clearOsmButton = document.getElementById('clearOsmTrails');
