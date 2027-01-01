@@ -30,7 +30,7 @@ jobs:
   build-regional-snapshot:
     name: Download, verify and build pedestrian OSM snapshot
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Configure Git for the repository SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
