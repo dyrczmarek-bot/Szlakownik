@@ -192,11 +192,11 @@ test('graph pathfinder is served only to the authorized operator preview', () =>
   assert.match(page, /id="pickTrailEnd"/);
   assert.match(page, /id="calculateTrailPath"/);
   assert.match(page, /id="trailSnapRadius"/);
-  assert.match(moduleSource, /import \\{ findOsmTrailPath, isFootAccessRestricted \\} from '\\.\\/trails-preview-pathfinder\\.mjs'/);
+  assert.match(moduleSource, /import \{ findOsmTrailPath, isFootAccessRestricted \} from '\.\/trails-preview-pathfinder\.mjs'/);
   assert.match(moduleSource, /data-select-osm-route/);
   assert.match(moduleSource, /map\.on\('click', handleTrailMapClick\)/);
   assert.match(moduleSource, /Wyznaczono przebieg/);
-  assert.match(moduleSource, /isFootAccessRestricted\\(memberWay\\)/);
+  assert.match(moduleSource, /isFootAccessRestricted\(memberWay\)/);
   assert.match(moduleSource, /ograniczenie dostępu dla pieszych/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
