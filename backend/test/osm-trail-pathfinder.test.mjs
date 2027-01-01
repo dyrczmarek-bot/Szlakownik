@@ -238,3 +238,53 @@ test('excludes restrictive general and pedestrian-only access values unless foot
   assert.equal(allowedResult.status, 'ok');
   assert.equal(allowedResult.excludedRestrictedWayCount, 0);
 });
+
+
+test('allows only recognized public foot overrides and rejects unknown explicit access tags', () => {
+  const cases = [
+    { access: 'no', foot: 'yes', allowed: true },
+    { access: 'forestry', foot: 'permissive', allowed: true },
+    { access: 'private', foot: 'designated', allowed: true },
+    { access: 'private', foot: 'official', allowed: true },
+    { access: 'permissive', allowed: true },
+    { access: 'unknown', allowed: false },
+    { access: 'yes', foot: 'unknown', allowed: false },
+    { access: 'yes', foot: 'use_sidepath', allowed: false }
+  ];
+  const elements = [];
+  cases.forEach((access, index) => {
+    const relationId = 5000 + index;
+    const wayId = 6000 + index;
+    const startNode = 7000 + index * 2;
+    const endNode = startNode + 1;
+    const lon = 16.3 + index * 0.001;
+    elements.push(
+      {
+        type: 'relation', id: relationId,
+        members: [{ type: 'way', ref: wayId, role: '' }],
+        tags: { type: 'route', route: 'hiking', name: 'Kontrola dostępu ' + relationId }
+      },
+      {
+        type: 'way', id: wayId,
+        nodes: [startNode, endNode],
+        geometry: [point(lon, 50.84), point(lon + 0.0005, 50.84)],
+        tags: {
+          ...(access.access ? { access: access.access } : {}),
+          ...(access.foot ? { foot: access.foot } : {})
+        }
+      }
+    );
+  });
+  const network = buildOsmTrailNetwork(elements, 'test');
+
+  cases.forEach((access, index) => {
+    const startNode = String(7000 + index * 2);
+    const result = findOsmTrailPath(network, {
+      startNodeId: startNode,
+      endNodeId: String(Number(startNode) + 1),
+      routeRelationIds: [String(5000 + index)]
+    });
+    assert.equal(result.status === 'ok', access.allowed, JSON.stringify(access));
+    if (!access.allowed) assert.equal(result.excludedRestrictedWayCount, 1);
+  });
+});
