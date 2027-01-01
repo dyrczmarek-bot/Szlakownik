@@ -121,6 +121,16 @@ Dokument źródeł `docs/trails-data-sources.md` opisuje ograniczenia PTTK, OSM,
 
 Nie traktować publicznego endpointu testowego jako automatycznie dopuszczonego backendu dla wszystkich użytkowników. Nie kopiować geometrii PTTK ani automatyzować eksportu z serwisu PTTK bez potwierdzenia praw i warunków.
 
+### Status dostawców obecnego planera — kontrola przed publicznym uruchomieniem
+
+Obecny planner punktowy korzysta z zewnętrznego geokodowania Photon (instancja publiczna Komoot) oraz publicznego serwera Valhalla utrzymywanego przez FOSSGIS. Fakt, że funkcje działają w prywatnym prototypie, nie oznacza zatwierdzenia ich do publicznej, wieloużytkownikowej aplikacji.
+
+- **Photon / Komoot:** publiczna instancja jest przeznaczona do sporadycznego wyszukiwania i nie stanowi gwarantowanej usługi produkcyjnej dla aplikacji o rosnącym ruchu. Przed publicznym uruchomieniem trzeba uzyskać odpowiednie warunki/zgodę dostawcy albo wybrać rozwiązanie z warunkami odpowiednimi do skali.
+- **Valhalla / FOSSGIS:** publiczny serwer jest udostępniony do testów i fair use, bez SLA. Przed publikacją aplikacji należy poinformować utrzymujących zgodnie z ich wytycznymi lub zapewnić własną/uzgodnioną instancję.
+- **Status na dzień audytu:** nie znaleziono potwierdzenia uzyskania takiej zgody/powiadomienia ani zakontraktowania usługi produkcyjnej. Dlatego oba źródła należy traktować jako niezatwierdzone do publicznego obciążenia, dopóki warunki nie zostaną potwierdzone.
+
+Przed publikacją trzeba ponownie sprawdzić aktualne oficjalne regulaminy i limity. Nie wolno przenosić obecnego publicznego endpointu testowego bezpośrednio do obsługi wszystkich użytkowników.
+
 ## 7. Docelowy model danych szlaków i grafu
 
 Każdy odcinek powinien zachować co najmniej:
