@@ -1,7 +1,7 @@
 # Regionalny pakiet pieszych szlaków OSM — Dolny Śląsk
 
 Plik `pedestrian-trails-dolnoslaskie.json.gz` jest generowany automatycznie przez workflow
-`Build Dolnośląskie pedestrian OSM snapshot` z publicznego pliku PBF BBBike:
+`Build BBBike Dolnośląskie pedestrian OSM snapshot` z publicznego pliku PBF BBBike:
 
 - strona źródła: https://data.bbbike.org/osm/region/europe/poland/dolnoslaskie/
 - plik źródłowy: https://data.bbbike.org/osm/pbf/region/europe/poland/dolnoslaskie.osm.pbf
