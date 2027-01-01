@@ -151,7 +151,8 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(moduleSource, /renderOsmSwitchPoints/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
-  assert.match(moduleSource, /Operator \(tag OSM\)/);
+  assert.match(moduleSource, /Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM/);
+  assert.doesNotMatch(moduleSource, /p\.operator|Operator \(tag OSM\)/);
   assert.match(moduleSource, /Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
