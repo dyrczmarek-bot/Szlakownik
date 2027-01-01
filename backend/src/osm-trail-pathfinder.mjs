@@ -100,6 +100,7 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
   }
 
   const edgesByKey = new Map();
+  let excludedRestrictedWayCount = 0;
   for (const feature of trailNetwork.features) {
     const relationId = asId(feature?.properties?.osmId);
     if (!relationId || !allowedRoutes.has(relationId)) continue;
@@ -110,6 +111,15 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
       const wayId = asId(memberWay?.wayId);
       const nodeIds = Array.isArray(memberWay?.nodeIds) ? memberWay.nodeIds.map(asId) : [];
       if (!wayId || nodeIds.length < 2) continue;
+
+      // A mode-specific foot tag overrides the generic access tag.
+      const footAccess = String(memberWay.footTag || '').trim().toLowerCase();
+      const generalAccess = String(memberWay.accessTag || '').trim().toLowerCase();
+      const effectiveAccess = footAccess || generalAccess;
+      if (effectiveAccess === 'no' || effectiveAccess === 'private') {
+        excludedRestrictedWayCount += 1;
+        continue;
+      }
 
       for (let index = 0; index < nodeIds.length - 1; index += 1) {
         const from = nodeIds[index];
@@ -159,7 +169,7 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
   }
 
   if (!adjacency.has(startNodeId) || !adjacency.has(endNodeId)) {
-    return { status: 'unreachable', reason: 'W wybranych relacjach nie ma ciągłego przebiegu między tymi węzłami.' };
+    return { status: 'unreachable', reason: 'W wybranych relacjach nie ma ciągłego przebiegu między tymi węzłami.', excludedRestrictedWayCount };
   }
 
   const distances = new Map([[startNodeId, 0]]);
@@ -187,7 +197,7 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
   }
 
   if (!distances.has(endNodeId)) {
-    return { status: 'unreachable', reason: 'Wybrane relacje nie tworzą połączonej drogi między wskazanymi węzłami.', visitedNodes };
+    return { status: 'unreachable', reason: 'Wybrane relacje nie tworzą połączonej drogi między wskazanymi węzłami.', visitedNodes, excludedRestrictedWayCount };
   }
 
   const nodeIds = [endNodeId];
@@ -219,6 +229,7 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
     coordinates: pathCoordinates,
     edges,
     totalDistanceMeters: Math.round(distances.get(endNodeId) * 10) / 10,
-    visitedNodes
+    visitedNodes,
+    excludedRestrictedWayCount
   };
 }
