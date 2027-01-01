@@ -48,12 +48,22 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <button id="resetPoland" type="button">Pokaż całą Polskę</button>
 </div>
 <div id="trailStatus" class="status" role="status" aria-live="polite">Mapa gotowa. Włącz warstwę, aby zobaczyć przebiegi szlaków zapisane w OpenStreetMap.</div>
+<div class="divider"></div>
+<h2>Wektorowe geometrie BDL — pilotaż</h2>
+<p class="note">Pobierz rzeczywiste linie z warstwy „Szlaki turystyczne” Banku Danych o Lasach dla aktualnego widoku mapy. Zapytanie jest ograniczone do małego obszaru i niczego nie zapisuje.</p>
+<div class="actions">
+<button id="loadBdlTrails" type="button">Pobierz geometrie BDL z widocznego obszaru</button>
+<button id="clearBdlTrails" type="button">Wyczyść linie BDL</button>
+</div>
+<div id="bdlStatus" class="status" role="status" aria-live="polite">Geometrie BDL nie zostały jeszcze pobrane. Przybliż mapę do regionu, np. Świdnicy.</div>
 </section>
 <div id="map" aria-label="Mapa oznakowanych szlaków pieszych w Polsce"></div>
 <p class="note">Atrybucja warstwy szlaków: © waymarkedtrails.org, © OpenStreetMap contributors, CC BY-SA 3.0 DE. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Warunki danych OpenStreetMap</a>.</p>
+<p class="note">Źródło geometrii wektorowej BDL: Bank Danych o Lasach, warstwa „Szlaki turystyczne” (ID 61). Data i godzina pobrania są pokazywane po wykonaniu zapytania. <a href="https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61" target="_blank" rel="noopener noreferrer">Metadane warstwy BDL ↗</a></p>
 <section class="card">
 <h2>Co dokładnie pokazuje ta mapa?</h2>
 <p>To warstwa społecznościowa OSM, a nie kompletny ani urzędowy rejestr szlaków PTTK. Pokrycie i aktualność zależą od mapujących. Część lokalnych szlaków może nie być jeszcze opisana jako relacja. Linia na mapie nie potwierdza sama w sobie aktualnego oznakowania w terenie.</p>
+<p>Warstwa wektorowa BDL jest odrębnym, leśnym źródłem uzupełniającym. Jej rekordy nie są automatycznie szlakami PTTK, a status aktywności, zarządzania i długość zachowujemy jako surowe pola źródłowe — nie interpretujemy ich bez słownika BDL.</p>
 <div class="warning">Nie traktuj tej warstwy jako jedynego źródła bezpieczeństwa ani jako potwierdzenia, że szlak jest aktualnie drożny. Przed wyjściem sprawdź oznakowanie, komunikaty zarządcy i warunki terenowe.</div>
 <h2>Źródła do dalszej weryfikacji</h2>
 <div class="source-links">
