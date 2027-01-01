@@ -66,7 +66,6 @@ function formatOsmPopup(feature) {
     ['Numer / ref', properties.ref],
     ['Typ relacji', properties.route],
     ['Sieć', properties.network],
-    ['Operator (tag OSM)', properties.operator],
     ['Kolor', properties.colour],
     ['Symbol', properties.osmcSymbol || properties.symbol],
     ['Początek', properties.from],
@@ -86,7 +85,7 @@ function formatOsmPopup(feature) {
     ? '<p style="margin:7px 0 0"><a href="' + relationUrl + '" target="_blank" rel="noopener noreferrer">Otwórz relację w OpenStreetMap ↗</a></p>'
     : '';
   return '<div><strong>Relacja pieszej trasy OSM</strong></div>' + rows + link +
-    '<p style="margin:7px 0 0;font-size:12px">Tag operatora i sieci pochodzi z OSM. Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>';
+    '<p style="margin:7px 0 0;font-size:12px">Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM. Nie potwierdzają oficjalnego statusu PTTK ani aktualnego oznakowania w terenie.</p>';
 }
 
 
@@ -343,11 +342,10 @@ function renderOsmRouteList(features) {
       (point.routes || []).some(route => String(route.osmId) === id)
     ).length;
     const network = p.network ? 'Sieć: ' + escapeHtml(p.network) : 'Sieć: nieokreślona';
-    const operator = p.operator ? ' · ' + escapeHtml(p.operator) : '';
     return '<article class="osm-route-card">' +
       '<div class="osm-route-card-head"><span class="osm-route-swatch" style="background:' + colour + '"></span>' +
       '<div><strong>' + name + '</strong>' + ref + '</div></div>' +
-      '<p>' + colourLabel + ' · ' + network + operator + '</p>' +
+      '<p>' + colourLabel + ' · ' + network + '</p>' +
       '<p>' + Number(p.memberWayCount || 0) + ' odcinków OSM · ' + connected + ' wspólnych węzłów</p>' +
       '<button type="button" data-focus-osm-route="' + escapeHtml(id) + '">Pokaż przebieg</button>' +
       '<label class="osm-route-select"><input type="checkbox" data-select-osm-route="' + escapeHtml(id) + '"' +
@@ -361,7 +359,7 @@ function renderOsmRoutePreview() {
   const colour = osmColourFilter.value;
   const filtered = osmRouteFeatures.filter(feature => {
     const p = feature.properties || {};
-    const searchText = [p.name, p.ref, p.network, p.operator, p.from, p.to]
+    const searchText = [p.name, p.ref, p.network, p.from, p.to]
       .join(' ').toLocaleLowerCase('pl');
     return searchText.includes(query) && routeMatchesOsmColour(feature, colour);
   });
