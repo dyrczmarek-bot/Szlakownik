@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
+import { parseRetryAfterMs } from './retry-after.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
@@ -49,6 +50,7 @@ const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const photoProcessingJobs = new Map();
 const bdlTrailQueryTimestamps = new Map();
 const osmTrailQueryTimestamps = new Map();
+let osmTrailProviderCooldownUntil = 0;
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
   'utf8'
@@ -78,13 +80,14 @@ const TRAILS_PREVIEW_SCRIPT = await readFile(
   'utf8'
 );
 
-function json(res, status, payload) {
+function json(res, status, payload, responseHeaders = {}) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff'
+    'x-content-type-options': 'nosniff',
+    ...responseHeaders
   });
   res.end(body);
 }
@@ -111,11 +114,11 @@ function trailsPreviewHtml(res, status, body) {
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self'; img-src 'self' data: https://unpkg.com https://tile.openstreetmap.org https://tile.waymarkedtrails.org; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'content-security-policy': "default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self'; img-src 'self' data: https://unpkg.com https://tile.openstreetmap.org; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     'permissions-policy': 'camera=(), microphone=(), geolocation=()',
     'x-frame-options': 'DENY',
     'x-robots-tag': 'noindex, nofollow, noarchive',
-    'referrer-policy': 'no-referrer',
+    'referrer-policy': 'strict-origin-when-cross-origin',
     'cross-origin-resource-policy': 'same-origin'
   });
   res.end(body);
@@ -1443,11 +1446,26 @@ async function handle(req, res) {
       });
     }
 
-    const clientKey = req.socket?.remoteAddress || 'unknown';
     const now = Date.now();
+    if (osmTrailProviderCooldownUntil > now) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((osmTrailProviderCooldownUntil - now) / 1000));
+      return json(res, 429, {
+        ok: false,
+        error: 'Źródło OSM ograniczyło chwilowo zapytania. Ponów próbę za około ' + retryAfterSeconds + ' s.',
+        retryAfterSeconds
+      }, { 'retry-after': String(retryAfterSeconds) });
+    }
+
+    const clientKey = req.socket?.remoteAddress || 'unknown';
     const previousRequestAt = osmTrailQueryTimestamps.get(clientKey) || 0;
-    if (now - previousRequestAt < 15_000) {
-      return json(res, 429, { ok: false, error: 'Poczekaj 15 sekund przed kolejnym pobraniem danych OSM.' });
+    const clientWaitMs = 15_000 - (now - previousRequestAt);
+    if (clientWaitMs > 0) {
+      const retryAfterSeconds = Math.max(1, Math.ceil(clientWaitMs / 1000));
+      return json(res, 429, {
+        ok: false,
+        error: 'Poczekaj jeszcze około ' + retryAfterSeconds + ' s przed kolejnym pobraniem danych OSM.',
+        retryAfterSeconds
+      }, { 'retry-after': String(retryAfterSeconds) });
     }
     osmTrailQueryTimestamps.set(clientKey, now);
     if (osmTrailQueryTimestamps.size > 200) {
@@ -1479,12 +1497,21 @@ async function handle(req, res) {
         signal: AbortSignal.timeout(35_000)
       });
       if (!upstream.ok) {
+        if (upstream.status === 429) {
+          const retryAfterMs = Math.max(15_000, parseRetryAfterMs(upstream.headers.get('retry-after')));
+          osmTrailProviderCooldownUntil = Date.now() + retryAfterMs;
+          const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+          console.warn('[trails-osm] upstream rate limited; cooldown seconds', retryAfterSeconds);
+          return json(res, 429, {
+            ok: false,
+            error: 'Usługa źródłowa OSM ograniczyła zapytania. Odczekaj co najmniej ' + retryAfterSeconds + ' s przed kolejną próbą.',
+            retryAfterSeconds
+          }, { 'retry-after': String(retryAfterSeconds) });
+        }
         console.error('[trails-osm] upstream status', upstream.status);
         return json(res, 502, {
           ok: false,
-          error: upstream.status === 429
-            ? 'Usługa źródłowa OSM prosi o przerwę. Spróbuj później.'
-            : 'Usługa źródłowa OSM jest chwilowo niedostępna. Spróbuj później.'
+          error: 'Usługa źródłowa OSM jest chwilowo niedostępna. Spróbuj później.'
         });
       }
       const raw = await upstream.text();

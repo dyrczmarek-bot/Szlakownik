@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Szlakownik — test warstwy szlaków Polski</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -41,14 +41,11 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <p class="note">Prywatny podgląd techniczny źródeł. Nie zmienia głównej aplikacji i nie zapisuje danych.</p>
 </header>
 <section class="card">
-<h2>Warstwa oznakowanych szlaków pieszych</h2>
-<p class="note">Warstwa pochodzi z projektu Waymarked Trails i danych OpenStreetMap. Pokazuje relacje oznakowanych tras pieszych rozpoznane jako <code>route=foot</code>, <code>route=walking</code> lub <code>route=hiking</code>.</p>
+<h2>Podkład mapowy i źródła danych</h2>
+<p class="note">Podkład mapy pochodzi z OpenStreetMap. Własne geometrie wektorowe pobieramy osobno, ręcznie i tylko dla widocznego, ograniczonego obszaru.</p>
 <div class="actions">
-<button id="toggleHikingOverlay" class="primary" type="button" aria-pressed="false">Włącz oznakowane szlaki OSM</button>
 <button id="resetPoland" type="button">Pokaż całą Polskę</button>
 </div>
-<div id="trailStatus" class="status" role="status" aria-live="polite">Mapa gotowa. Włącz warstwę, aby zobaczyć przebiegi szlaków zapisane w OpenStreetMap.</div>
-<div class="divider"></div>
 <div class="divider"></div>
 <h2>Wektorowe szlaki piesze OSM — pilotaż</h2>
 <p class="note">Pobierz rzeczywiste relacje pieszych szlaków OSM z małego, widocznego obszaru. Zachowujemy nazwę, numer, operatora, sieć, kolor i symbol, jeśli zostały uzupełnione w OSM. Zapytanie jest jednorazowe i ręczne — nie uruchamia się podczas przesuwania mapy.</p>
@@ -57,7 +54,7 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <button id="clearOsmTrails" type="button">Wyczyść linie OSM</button>
 </div>
 <div id="osmStatus" class="status" role="status" aria-live="polite">Relacje pieszych szlaków OSM nie zostały jeszcze pobrane. Przybliż mapę do Świdnicy.</div>
-<p class="note">Źródło danych: OpenStreetMap contributors, licencja ODbL 1.0. To dane społecznościowe, nie automatyczne potwierdzenie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
+<p class="note">Źródło geometrii relacji: OpenStreetMap contributors, licencja <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. Dane są społecznościowe; nie potwierdzają automatycznie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
 <div class="divider"></div>
 <h2>Ścieżki konne BDL — pilotaż</h2>
 <p class="note">Pobierz rzeczywiste linie z warstwy BDL opisanej w mapie jako „ścieżka konna”. To źródło tras konnych, nie pieszych szlaków PTTK. Zapytanie obejmuje tylko mały widoczny obszar i niczego nie zapisuje.</p>
@@ -68,7 +65,7 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <div id="bdlStatus" class="status" role="status" aria-live="polite">Geometrie BDL nie zostały jeszcze pobrane. Przybliż mapę do regionu, np. Świdnicy.</div>
 </section>
 <div id="map" aria-label="Mapa oznakowanych szlaków pieszych w Polsce"></div>
-<p class="note">Atrybucja warstwy szlaków: © waymarkedtrails.org, © OpenStreetMap contributors, CC BY-SA 3.0 DE. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Warunki danych OpenStreetMap</a>.</p>
+<p class="note">Podkład mapowy: © OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Informacje o prawach i licencji OSM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Zgłoś błąd mapy</a>.</p>
 <p class="note">Źródło geometrii wektorowej BDL: Bank Danych o Lasach, usługa „Szlaki turystyczne”; powiązana warstwa WMS jest sklasyfikowana jako „ścieżka konna”. Nie jest to ogólnopolska baza szlaków pieszych. Data i godzina pobrania są pokazywane po wykonaniu zapytania. <a href="https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61" target="_blank" rel="noopener noreferrer">Metadane warstwy BDL ↗</a></p>
 <section class="card">
 <h2>Co dokładnie pokazuje ta mapa?</h2>
@@ -79,7 +76,7 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <div class="source-links">
 <a href="https://szlaki.pttk.pl/" target="_blank" rel="noopener noreferrer">PTTK — wybór regionu i mapy regionalne ↗</a>
 <a href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">PTTK — mapa Dolnego Śląska ↗</a>
-<a href="https://hiking.waymarkedtrails.org/" target="_blank" rel="noopener noreferrer">Waymarked Trails — mapa i szczegóły tras ↗</a>
+<a href="https://hiking.waymarkedtrails.org/" target="_blank" rel="noopener noreferrer">Waymarked Trails — otwórz niezależny serwis zewnętrzny ↗</a>
 <a href="https://bdl.lasy.gov.pl/portal/uslugi-ogc" target="_blank" rel="noopener noreferrer">Bank Danych o Lasach — usługi OGC ↗</a>
 </div>
 </section>
