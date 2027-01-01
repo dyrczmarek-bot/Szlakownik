@@ -1559,7 +1559,7 @@ async function handle(req, res) {
           error: 'Wynik po przygotowaniu topologii jest zbyt duży do bezpiecznego podglądu. Przybliż mapę do mniejszego obszaru.'
         });
       }
-      return json(res, 200, responsePayload););
+      return json(res, 200, responsePayload);
     } catch (error) {
       console.error('[trails-osm] request failed', error?.name || 'Error');
       return json(res, 502, {
