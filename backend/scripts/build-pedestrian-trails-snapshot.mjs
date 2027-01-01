@@ -23,7 +23,7 @@ const snapshot = {
   schemaVersion: 1,
   region: 'Województwo dolnośląskie',
   source: 'OpenStreetMap via Geofabrik regional extract',
-  sourceUrl: 'https://download.geofabrik.de/europe/poland/dolnoslaskie.html',
+  sourceUrl: 'https://download.geofabrik.de/europe/poland/dolnoslaskie/',
   sourceFileUrl: 'https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf',
   sourceLastModified: process.env.OSM_SOURCE_LAST_MODIFIED || null,
   generatedAt,
@@ -41,10 +41,14 @@ const snapshot = {
 };
 
 const json = Buffer.from(JSON.stringify(snapshot), 'utf8');
+const maxJsonBytes = 60 * 1024 * 1024;
+if (json.length > maxJsonBytes) {
+  throw new Error('Uncompressed pedestrian snapshot exceeds 60 MiB; refusing a regional database that may overrun the Render free instance memory.');
+}
 const compressed = gzipSync(json, { level: 9 });
-const maxCompressedBytes = 25 * 1024 * 1024;
+const maxCompressedBytes = 20 * 1024 * 1024;
 if (compressed.length > maxCompressedBytes) {
-  throw new Error('Compressed pedestrian snapshot exceeds 25 MiB; refusing to commit a large regional database.');
+  throw new Error('Compressed pedestrian snapshot exceeds 20 MiB; refusing to commit a large regional database.');
 }
 
 await mkdir(dirname(resolve(outputPath)), { recursive: true });
