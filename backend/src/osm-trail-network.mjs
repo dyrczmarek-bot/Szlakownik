@@ -3,12 +3,19 @@ const PEDESTRIAN_ROUTE_TYPES = new Set(['hiking', 'foot', 'walking']);
 function asId(value) {
   if (value === null || value === undefined || value === '') return null;
   const id = String(value);
-  return /^\\d+$/.test(id) ? id : null;
+  return /^\d+$/.test(id) ? id : null;
 }
 
 function safeTag(tags, key) {
   const value = tags?.[key];
   return value === null || value === undefined ? '' : String(value);
+}
+
+function isValidCoordinate(coordinate) {
+  return Number.isFinite(coordinate[0]) &&
+    Number.isFinite(coordinate[1]) &&
+    Math.abs(coordinate[0]) <= 180 &&
+    Math.abs(coordinate[1]) <= 90;
 }
 
 /**
@@ -72,23 +79,35 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
       if (!way || !Array.isArray(way.geometry)) continue;
 
       const hasNodeRefs = Array.isArray(way.nodes) && way.nodes.length === way.geometry.length;
-      let points = way.geometry.map((point, index) => ({
-        coordinate: [Number(point?.lon), Number(point?.lat)],
-        nodeId: hasNodeRefs ? asId(way.nodes[index]) : null
-      })).filter(point =>
-        Number.isFinite(point.coordinate[0]) &&
-        Number.isFinite(point.coordinate[1]) &&
-        Math.abs(point.coordinate[0]) <= 180 &&
-        Math.abs(point.coordinate[1]) <= 90
-      );
+      let points = way.geometry.map((point, index) => {
+        const coordinate = [Number(point?.lon), Number(point?.lat)];
+        return {
+          coordinate,
+          valid: isValidCoordinate(coordinate),
+          nodeId: hasNodeRefs ? asId(way.nodes[index]) : null
+        };
+      });
 
       if (member.role === 'backward' || member.role === 'reverse') {
         points = points.reverse();
       }
       if (points.length < 2) continue;
 
-      coordinates.push(points.map(point => point.coordinate));
-      const nodeIds = points.map(point => point.nodeId);
+      // Preserve breaks. Filtering bad coordinates would incorrectly connect
+      // the valid node before a gap to the valid node after that gap.
+      let currentSegment = [];
+      for (const point of points) {
+        if (point.valid) {
+          currentSegment.push(point.coordinate);
+        } else {
+          if (currentSegment.length >= 2) coordinates.push(currentSegment);
+          currentSegment = [];
+        }
+      }
+      if (currentSegment.length >= 2) coordinates.push(currentSegment);
+      if (!coordinates.length && points.every(point => !point.valid)) continue;
+
+      const nodeIds = points.map(point => point.valid ? point.nodeId : null);
       if (!hasNodeRefs || nodeIds.some(nodeId => !nodeId)) {
         memberWaysWithoutNodeRefs += 1;
       }
@@ -103,7 +122,7 @@ export function buildOsmTrailNetwork(elements, acquiredAt = new Date().toISOStri
       });
 
       for (const point of points) {
-        if (!point.nodeId) continue;
+        if (!point.valid || !point.nodeId) continue;
         if (!graphNodes.has(point.nodeId)) {
           graphNodes.set(point.nodeId, {
             id: point.nodeId,
