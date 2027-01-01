@@ -79,7 +79,7 @@ test('BDL vector pilot is manual, limited to current map extent, and does not pe
 });
 
 test('BDL layer attribution and source caveats remain visible to the user', () => {
-  assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, warstwa „Szlaki turystyczne” \\(ID 61\\)/);
+  assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, warstwa „Szlaki turystyczne” \(ID 61\)/);
   assert.match(page, /Metadane warstwy BDL/);
   assert.match(page, /nie są automatycznie szlakami PTTK/);
   assert.match(moduleSource, /Rekord BDL — źródło uzupełniające/);
