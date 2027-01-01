@@ -2,9 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-
-const root = new URL('../', import.meta.url);
 const server = await readFile(new URL('../src/server.mjs', import.meta.url), 'utf8');
 const page = await readFile(new URL('../public/trails-preview.html', import.meta.url), 'utf8');
 const moduleSource = await readFile(new URL('../public/trails-preview.mjs', import.meta.url), 'utf8');
@@ -47,7 +44,7 @@ test('trail source audit records source status, reuse rules, and the separation 
   assert.match(dataSources, /Waymarked Trails — gotowa wizualizacja/);
   assert.match(dataSources, /Bank Danych o Lasach — źródło uzupełniające/);
   assert.match(dataSources, /nie jest dowodem zarządzania przez PTTK/);
-  assert.match(dataSources, /nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
+  assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
 });
 
 test('trail preview browser module has valid JavaScript syntax', () => {
