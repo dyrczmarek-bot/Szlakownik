@@ -24,7 +24,7 @@ const snapshot = {
   region: 'Województwo dolnośląskie',
   source: 'OpenStreetMap via Geofabrik regional extract',
   sourceUrl: 'https://download.geofabrik.de/europe/poland/dolnoslaskie/',
-  sourceFileUrl: 'https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf',
+  sourceFileUrl: 'https://download-ext2.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf',
   sourceLastModified: process.env.OSM_SOURCE_LAST_MODIFIED || null,
   generatedAt,
   license: 'ODbL 1.0',
