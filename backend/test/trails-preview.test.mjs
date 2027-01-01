@@ -25,10 +25,10 @@ test('private trail preview is served only after operator preview authorization'
 });
 
 test('preview page presents the OSM hiking layer as optional and explains its limits', () => {
-  assert.match(page, /Szlakownik — test pieszych szlaków OSM/);
+  assert.match(page, /Szlakownik — piesze szlaki Dolnego Śląska/);
   assert.match(page, /meta name="referrer" content="strict-origin-when-cross-origin"/);
   assert.doesNotMatch(page, /meta name="referrer" content="no-referrer"/);
-  assert.match(page, /Pokaż całą Polskę/);
+  assert.match(page, /Pokaż Dolny Śląsk/);
   assert.match(page, /nie kompletny ani urzędowy rejestr szlaków PTTK/);
   assert.match(page, /© OpenStreetMap contributors/);
   assert.match(page, /openstreetmap\.org\/fixthemap/);
@@ -40,7 +40,7 @@ test('preview map uses OSM base tiles with clear attribution and no restricted W
   assert.match(moduleSource, /OpenStreetMap contributors/);
   assert.doesNotMatch(moduleSource, /tile\.waymarkedtrails\.org/);
   assert.doesNotMatch(moduleSource, /hikingRoutesLayer|toggleHikingOverlay/);
-  assert.match(moduleSource, /setView\(POLAND_CENTER, POLAND_ZOOM\)/);
+  assert.match(moduleSource, /setView\(DOLNOSLASKIE_CENTER, DOLNOSLASKIE_ZOOM\)/);
   assert.match(moduleSource, /fetch\('\/trails-preview-osm-data\?/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
@@ -74,7 +74,7 @@ test('BDL vector query route is operator-protected, spatially bounded, and non-p
 });
 
 test('private trail preview is focused exclusively on pedestrian OSM data', () => {
-  assert.match(page, /test pieszych szlaków OSM/);
+  assert.match(page, /piesze szlaki Dolnego Śląska/);
   assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
   assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
   assert.match(page, /regionalny wyciąg Geofabrik — Dolny Śląsk/);
@@ -120,8 +120,8 @@ test('regional OSM builder records Geofabrik provenance and ODbL share-alike met
 
 test('OSM route data is rendered as vector relations with source metadata and ODbL attribution', () => {
   assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
-  assert.match(page, /Pobierz piesze szlaki OSM z widocznego obszaru/);
-  assert.match(page, /OpenStreetMap contributors, licencja/);
+  assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /regionalny wyciąg Geofabrik — Dolny Śląsk/);
   assert.match(page, /openstreetmap\.org\/copyright/);
   assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
   assert.match(moduleSource, /renderOsmRoutePreview/);
@@ -133,17 +133,19 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
-test('OSM relation query includes hiking, foot and walking routes but not equestrian routes', () => {
-  assert.match(server, /route\"\]\[\"route\"~\"\^\(hiking\|foot\|walking\)\$\"/);
-  assert.match(server, /buildOsmTrailNetwork\(payload\.elements, acquiredAt\)/);
-  assert.match(server, /switchPointCount: trailNetwork\.switchPointCount/);
-  assert.match(server, /network: trailNetwork\.network/);
+test('regional snapshot includes only pedestrian route tags and exposes colour and topology filtering', () => {
+  assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
+  assert.match(regionalParserSource, /relation_tags.get\("type"\) == "route"/);
+  assert.match(regionalBuilderSource, /buildOsmTrailNetwork\(input\.elements, generatedAt\)/);
+  assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
+  assert.doesNotMatch(server, /overpass\.private\.coffee/);
   assert.match(trailNetworkSource, /PEDESTRIAN_ROUTE_TYPES = new Set\(\['hiking', 'foot', 'walking'\]\)/);
   assert.match(trailNetworkSource, /nodeIds/);
   assert.match(trailNetworkSource, /switchPoints/);
   assert.match(page, /osmRouteSearch/);
   assert.match(page, /osmColourFilter/);
   assert.match(page, /osmNetworkStatus/);
+  assert.match(moduleSource, /DOLNOSLASKIE_CENTER/);
 });
 
 
