@@ -6,7 +6,9 @@ export function parseRetryAfterMs(value, now = Date.now(), fallbackMs = DEFAULT_
   const normalized = value.trim();
   if (/^\d+$/.test(normalized)) {
     const seconds = Number(normalized);
-    if (Number.isSafeInteger(seconds) && seconds >= 0) return seconds * 1000;
+    if (Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= Math.floor(Number.MAX_SAFE_INTEGER / 1000)) {
+      return seconds * 1000;
+    }
     return fallbackMs;
   }
   const retryAt = Date.parse(normalized);
