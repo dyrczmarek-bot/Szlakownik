@@ -6,12 +6,6 @@ on:
       - feat/trails-regional-osm-snapshot-2027-01-01
     paths:
       - .github/workflows/build-pedestrian-osm-region.yml
-      - tools/osm/**
-      - backend/scripts/build-pedestrian-trails-snapshot.mjs
-      - backend/src/osm-trail-network.mjs
-      - backend/src/osm-trail-region.mjs
-      - backend/src/server.mjs
-      - backend/test/**
   workflow_dispatch:
 
 permissions:
