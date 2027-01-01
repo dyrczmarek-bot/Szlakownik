@@ -1,4 +1,4 @@
-import { findOsmTrailPath } from './trails-preview-pathfinder.mjs';
+import { findOsmTrailPath, isFootAccessRestricted } from './trails-preview-pathfinder.mjs';
 
 const SWIDNICA_CENTER = [50.84, 16.49];
 const SWIDNICA_ZOOM = 12;
@@ -164,10 +164,7 @@ function selectedTrailNodeIds() {
     const relationId = String(feature.properties?.osmId || '');
     if (!selectedOsmRouteIds.has(relationId)) continue;
     for (const memberWay of feature.properties?.memberWays || []) {
-      const footAccess = String(memberWay.footTag || '').trim().toLowerCase();
-      const generalAccess = String(memberWay.accessTag || '').trim().toLowerCase();
-      const effectiveAccess = footAccess || generalAccess;
-      if (effectiveAccess === 'no' || effectiveAccess === 'private') continue;
+      if (isFootAccessRestricted(memberWay)) continue;
       for (const id of memberWay.nodeIds || []) {
         if (id !== null && id !== undefined) ids.add(String(id));
       }
