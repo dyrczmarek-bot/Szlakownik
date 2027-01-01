@@ -14,8 +14,15 @@ Pakiet zawiera wyłącznie piesze relacje `type=route` z tagiem `route=hiking`, 
 `route=walking`, powiązane odcinki `way`, identyfikatory węzłów i współrzędne potrzebne do grafu.
 Dane konne nie są filtrowane ani używane przez ten pakiet.
 
-Publiczny wyciąg BBBike nie zawiera nazw użytkowników, identyfikatorów użytkowników ani
-identyfikatorów changesetów kontrybutorów; generator nie kopiuje tych pól.
+Surowy plik PBF BBBike może zawierać metadane kontrybutorów. Workflow usuwa przed filtrowaniem
+i parsowaniem atrybuty `user`, `uid`, `changeset`, `version` i `timestamp` przy użyciu
+Osmium `cat -c ... -f pbf,add_metadata=false`. Dopiero oczyszczony PBF jest filtrowany i
+konwertowany do XML z `add_metadata=false`. Parser odrzuca każdy plik, w którym nadal wykryje
+pola `user`, `uid` lub `changeset`.
+
+Surowy PBF jest plikiem tymczasowym w runnerze GitHub Actions: nie jest artefaktem, cache'em,
+commitem ani plikiem wdrażanym na Render. Do snapshotu może trafić wyłącznie oczyszczona
+geometria i atrybuty potrzebne do grafu pieszych relacji.
 
 BBBike podaje, że regionalne wyciągi są aktualizowane tygodniowo; bezpłatny serwer jest przeznaczony do ogólnego użytku przez użytkowników końcowych i podlega zasadzie fair use. Zastosowania komercyjne wymagają planu Pro. Ten snapshot jest używany wyłącznie w prywatnym prototypie; przed publicznym lub komercyjnym udostępnieniem trzeba ponownie sprawdzić warunki BBBike i uzyskać plan/zgodę, jeżeli będzie wymagany.
 
