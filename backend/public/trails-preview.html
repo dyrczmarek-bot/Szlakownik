@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Szlakownik — test warstwy szlaków Polski</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -26,6 +26,26 @@ button[aria-pressed="true"]{background:#245d3e;color:#fff;border-color:#245d3e}
 .status{padding:10px 12px;border-radius:9px;background:#eef3ed;font-size:.88rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .status[data-state="error"]{background:#fff0eb;color:#8a321e}
 .status[data-state="success"]{background:#e8f5e9;color:#245b36}
+
+.osm-route-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.45fr);gap:8px;margin:10px 0}
+.osm-route-filters label{display:grid;gap:4px;font-size:.78rem;color:#596b60;font-weight:700}
+.osm-route-filters input,.osm-route-filters select{width:100%;min-height:42px;border:1px solid #cbd6cc;border-radius:9px;padding:8px 10px;background:#fff;color:#1b3528;font:inherit}
+.osm-route-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:9px}
+.osm-route-card{border:1px solid #dce5dc;border-radius:10px;padding:10px;background:#fafcf9;min-width:0}
+.osm-route-card-head{display:flex;align-items:flex-start;gap:8px}
+.osm-route-swatch{flex:0 0 15px;height:15px;border:1px solid #637064;border-radius:50%;margin-top:3px}
+.osm-route-card strong{overflow-wrap:anywhere}
+.osm-route-card p{font-size:.78rem;color:#596b60;margin:5px 0}
+.osm-route-card button{min-height:38px;padding:7px 10px;font-size:.82rem}
+.osm-network-status{margin-top:9px}
+.osm-route-select{display:flex;align-items:center;gap:7px;margin:8px 0;color:#31543d;font-size:.8rem;font-weight:700}
+.osm-route-select input{width:18px;height:18px;min-height:18px;accent-color:#17603f}
+.trail-path-controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.trail-path-controls button{flex:1 1 145px}
+.trail-path-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.83rem;color:#596b60}
+.trail-path-options select{min-height:40px;border:1px solid #cbd6cc;border-radius:8px;padding:6px 9px;background:#fff;color:#1b3528;font:inherit}
+@media(max-width:520px){.osm-route-filters{grid-template-columns:1fr}}
+
 .source-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
 .source-links a{display:block;padding:10px;border:1px solid #dce5dc;border-radius:9px;color:#24553a;background:#fafcf9;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .warning{border-left:4px solid #c18b26;background:#fff9e9;padding:10px 12px;border-radius:7px;color:#5d4b28;font-size:.86rem}
@@ -41,14 +61,11 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <p class="note">Prywatny podgląd techniczny źródeł. Nie zmienia głównej aplikacji i nie zapisuje danych.</p>
 </header>
 <section class="card">
-<h2>Warstwa oznakowanych szlaków pieszych</h2>
-<p class="note">Warstwa pochodzi z projektu Waymarked Trails i danych OpenStreetMap. Pokazuje relacje oznakowanych tras pieszych rozpoznane jako <code>route=foot</code>, <code>route=walking</code> lub <code>route=hiking</code>.</p>
+<h2>Podkład mapowy i źródła danych</h2>
+<p class="note">Podkład mapy pochodzi z OpenStreetMap. Własne geometrie wektorowe pobieramy osobno, ręcznie i tylko dla widocznego, ograniczonego obszaru.</p>
 <div class="actions">
-<button id="toggleHikingOverlay" class="primary" type="button" aria-pressed="false">Włącz oznakowane szlaki OSM</button>
 <button id="resetPoland" type="button">Pokaż całą Polskę</button>
 </div>
-<div id="trailStatus" class="status" role="status" aria-live="polite">Mapa gotowa. Włącz warstwę, aby zobaczyć przebiegi szlaków zapisane w OpenStreetMap.</div>
-<div class="divider"></div>
 <div class="divider"></div>
 <h2>Wektorowe szlaki piesze OSM — pilotaż</h2>
 <p class="note">Pobierz rzeczywiste relacje pieszych szlaków OSM z małego, widocznego obszaru. Zachowujemy nazwę, numer, operatora, sieć, kolor i symbol, jeśli zostały uzupełnione w OSM. Zapytanie jest jednorazowe i ręczne — nie uruchamia się podczas przesuwania mapy.</p>
@@ -57,7 +74,48 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <button id="clearOsmTrails" type="button">Wyczyść linie OSM</button>
 </div>
 <div id="osmStatus" class="status" role="status" aria-live="polite">Relacje pieszych szlaków OSM nie zostały jeszcze pobrane. Przybliż mapę do Świdnicy.</div>
-<p class="note">Źródło danych: OpenStreetMap contributors, licencja ODbL 1.0. To dane społecznościowe, nie automatyczne potwierdzenie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
+<div class="osm-route-filters">
+  <label for="osmRouteSearch">Szukaj szlaku
+    <input id="osmRouteSearch" type="search" placeholder="Nazwa lub numer szlaku" autocomplete="off">
+  </label>
+  <label for="osmColourFilter">Kolor oznaczenia
+    <select id="osmColourFilter">
+      <option value="">Wszystkie kolory</option>
+      <option value="red">Czerwony</option>
+      <option value="blue">Niebieski</option>
+      <option value="green">Zielony</option>
+      <option value="yellow">Żółty</option>
+      <option value="black">Czarny</option>
+      <option value="orange">Pomarańczowy</option>
+      <option value="purple">Fioletowy</option>
+      <option value="violet">Purpurowy</option>
+      <option value="pink">Różowy</option>
+      <option value="brown">Brązowy</option>
+      <option value="white">Biały</option>
+      <option value="other">Inny / nieustalony</option>
+    </select>
+  </label>
+</div>
+<div id="osmNetworkStatus" class="status osm-network-status" role="status" aria-live="polite">Po pobraniu danych pojawią się tu wykryte wspólne węzły szlaków.</div>
+<div id="osmRouteList" class="osm-route-list" aria-live="polite"></div>
+<div class="divider"></div>
+<h2>Wyznacz przebieg po wybranych szlakach — test grafu</h2>
+<p class="note">Zaznacz co najmniej jeden szlak na liście. Następnie wskaż początek i koniec, klikając blisko przebiegu na mapie. Punkt zostanie przypięty do najbliższego węzła OSM w wybranym promieniu. Wynik pozostaje w tej sesji.</p>
+<div class="trail-path-controls">
+  <button id="pickTrailStart" type="button">Wskaż początek na mapie</button>
+  <button id="pickTrailEnd" type="button">Wskaż koniec na mapie</button>
+  <button id="calculateTrailPath" class="primary" type="button">Oblicz przebieg</button>
+  <button id="clearTrailPath" type="button">Wyczyść wybór</button>
+</div>
+<label class="trail-path-options" for="trailSnapRadius">Maksymalna odległość przypięcia do węzła:
+  <select id="trailSnapRadius">
+    <option value="25">25 m</option>
+    <option value="50" selected>50 m</option>
+    <option value="100">100 m</option>
+  </select>
+</label>
+<div id="trailPathStatus" class="status osm-network-status" role="status" aria-live="polite">Najpierw pobierz relacje OSM i zaznacz jeden lub kilka szlaków, po których ma przebiegać wyznaczona trasa.</div>
+<p class="note">Źródło geometrii relacji: OpenStreetMap contributors, licencja <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. Dane są społecznościowe; nie potwierdzają automatycznie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
 <div class="divider"></div>
 <h2>Ścieżki konne BDL — pilotaż</h2>
 <p class="note">Pobierz rzeczywiste linie z warstwy BDL opisanej w mapie jako „ścieżka konna”. To źródło tras konnych, nie pieszych szlaków PTTK. Zapytanie obejmuje tylko mały widoczny obszar i niczego nie zapisuje.</p>
@@ -68,7 +126,7 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <div id="bdlStatus" class="status" role="status" aria-live="polite">Geometrie BDL nie zostały jeszcze pobrane. Przybliż mapę do regionu, np. Świdnicy.</div>
 </section>
 <div id="map" aria-label="Mapa oznakowanych szlaków pieszych w Polsce"></div>
-<p class="note">Atrybucja warstwy szlaków: © waymarkedtrails.org, © OpenStreetMap contributors, CC BY-SA 3.0 DE. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Warunki danych OpenStreetMap</a>.</p>
+<p class="note">Podkład mapowy: © OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Informacje o prawach i licencji OSM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Zgłoś błąd mapy</a>.</p>
 <p class="note">Źródło geometrii wektorowej BDL: Bank Danych o Lasach, usługa „Szlaki turystyczne”; powiązana warstwa WMS jest sklasyfikowana jako „ścieżka konna”. Nie jest to ogólnopolska baza szlaków pieszych. Data i godzina pobrania są pokazywane po wykonaniu zapytania. <a href="https://mapserver.bdl.lasy.gov.pl/arcgis/rest/services/WFS_BDL_mapa_turystyczna/MapServer/61" target="_blank" rel="noopener noreferrer">Metadane warstwy BDL ↗</a></p>
 <section class="card">
 <h2>Co dokładnie pokazuje ta mapa?</h2>
@@ -79,7 +137,7 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <div class="source-links">
 <a href="https://szlaki.pttk.pl/" target="_blank" rel="noopener noreferrer">PTTK — wybór regionu i mapy regionalne ↗</a>
 <a href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">PTTK — mapa Dolnego Śląska ↗</a>
-<a href="https://hiking.waymarkedtrails.org/" target="_blank" rel="noopener noreferrer">Waymarked Trails — mapa i szczegóły tras ↗</a>
+<a href="https://hiking.waymarkedtrails.org/" target="_blank" rel="noopener noreferrer">Waymarked Trails — otwórz niezależny serwis zewnętrzny ↗</a>
 <a href="https://bdl.lasy.gov.pl/portal/uslugi-ogc" target="_blank" rel="noopener noreferrer">Bank Danych o Lasach — usługi OGC ↗</a>
 </div>
 </section>
