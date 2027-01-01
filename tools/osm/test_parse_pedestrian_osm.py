@@ -13,16 +13,16 @@ class PedestrianOsmParserTests(unittest.TestCase):
     def test_keeps_only_pedestrian_route_relations_and_referenced_way_geometry(self):
         xml = """<?xml version="1.0" encoding="UTF-8"?>
         <osm version="0.6" generator="test">
-          <node id="1" lat="50.8400" lon="16.4800" user="private-name" uid="123" changeset="456" />
+          <node id="1" lat="50.8400" lon="16.4800" />
           <node id="2" lat="50.8410" lon="16.4810" />
           <node id="3" lat="50.8420" lon="16.4820" />
-          <way id="10" version="3" user="private-name" uid="123" changeset="456">
+          <way id="10" version="3">
             <nd ref="1" /><nd ref="2" /><nd ref="3" />
             <tag k="highway" v="path" />
             <tag k="foot" v="yes" />
             <tag k="access" v="private" />
           </way>
-          <relation id="100" version="4" timestamp="2026-12-31T12:00:00Z" user="private-name" uid="123" changeset="456">
+          <relation id="100" version="4" timestamp="2026-12-31T12:00:00Z">
             <member type="way" ref="10" role="backward" />
             <tag k="type" v="route" />
             <tag k="route" v="hiking" />
@@ -71,6 +71,16 @@ class PedestrianOsmParserTests(unittest.TestCase):
         self.assertNotIn("private-name", serialized)
         self.assertNotIn("'uid'", serialized)
         self.assertNotIn("'changeset'", serialized)
+
+    def test_rejects_source_with_contributor_personal_metadata(self):
+        xml = """<osm version="0.6">
+          <node id="1" lat="50.84" lon="16.48" user="personal-name" uid="42" changeset="99" />
+        </osm>"""
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "personal.osm"
+            input_path.write_text(xml, encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "contributor metadata"):
+                MODULE.parse_osm_xml(input_path)
 
     def test_rejects_extract_without_pedestrian_relations(self):
         xml = """<osm version="0.6">
