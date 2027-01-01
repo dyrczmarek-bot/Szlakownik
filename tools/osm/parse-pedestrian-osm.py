@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert a reference-complete, pedestrian-route-filtered OSM XML extract to builder input.
 
-The input must be produced from a public Geofabrik OSM PBF using:
+The input must be produced from a public BBBike OSM PBF using:
   osmium tags-filter input.osm.pbf -o pedestrian-routes.osm.pbf r/route=hiking,foot,walking
   osmium cat pedestrian-routes.osm.pbf -o pedestrian-routes.osm
 
@@ -112,7 +112,7 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
     route_relations.sort(key=lambda relation: relation["id"])
 
     if not route_relations:
-        raise RuntimeError("The Geofabrik extract contains no route=hiking/foot/walking relations.")
+        raise RuntimeError("The BBBike extract contains no route=hiking/foot/walking relations.")
     if not selected_ways:
         raise RuntimeError("The selected pedestrian relations do not reference any ways.")
 
