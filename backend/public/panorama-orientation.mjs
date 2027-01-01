@@ -138,6 +138,54 @@ export function projectTargetToViewport(targetWorldVector, currentOrientation, w
   };
 }
 
+export function projectTargetDirectionToViewportEdge(cameraVector, width, height, horizontalFovDeg = 68) {
+  if (!Array.isArray(cameraVector) || cameraVector.length !== 3 ||
+      !cameraVector.every(Number.isFinite)) {
+    throw new TypeError('Nieprawidłowy kierunek wskazówki.');
+  }
+  if (![width, height, horizontalFovDeg].every(Number.isFinite) ||
+      width <= 0 || height <= 0 || horizontalFovDeg <= 1 || horizontalFovDeg >= 170) {
+    throw new TypeError('Nieprawidłowy rozmiar wskazówki lub pole widzenia.');
+  }
+
+  const [x, y, z] = normalizeVector(cameraVector);
+  const horizontalHalfFov = horizontalFovDeg * DEG / 2;
+  const verticalHalfFov = Math.atan(
+    Math.tan(horizontalHalfFov) * (height / width)
+  );
+  // A purely vertical target has no meaningful horizontal bearing.
+  const horizontalAngle = Math.hypot(x, z) < 1e-8 ? 0 : Math.atan2(x, -z);
+  const verticalAngle = Math.atan2(y, Math.hypot(x, z));
+  const directionX = horizontalAngle / horizontalHalfFov;
+  const directionY = -verticalAngle / verticalHalfFov;
+
+  if (Math.hypot(directionX, directionY) < 1e-8) {
+    return { x: width / 2, y: height / 2, arrow: '•', label: 'W KADRZE' };
+  }
+
+  const maxX = Math.max(1, width / 2 - 54);
+  const maxY = Math.max(1, height / 2 - 44);
+  const scale = Math.min(
+    Math.abs(directionX) < 1e-8 ? Infinity : maxX / Math.abs(directionX),
+    Math.abs(directionY) < 1e-8 ? Infinity : maxY / Math.abs(directionY)
+  );
+  const edgeX = width / 2 + directionX * scale;
+  const edgeY = height / 2 + directionY * scale;
+  const sector = (Math.round(Math.atan2(directionY, directionX) / (Math.PI / 4)) + 8) % 8;
+  const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+  const labels = [
+    'W PRAWO', 'NIŻEJ + PRAWO', 'NIŻEJ', 'NIŻEJ + LEWO',
+    'W LEWO', 'WYŻEJ + LEWO', 'WYŻEJ', 'WYŻEJ + PRAWO'
+  ];
+
+  return {
+    x: Math.max(54, Math.min(width - 54, edgeX)),
+    y: Math.max(44, Math.min(height - 44, edgeY)),
+    arrow: arrows[sector],
+    label: labels[sector]
+  };
+}
+
 export function wrapAngleDelta(value, origin) {
   if (!Number.isFinite(value) || !Number.isFinite(origin)) return null;
   return ((value - origin + 540) % 360) - 180;

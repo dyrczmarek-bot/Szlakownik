@@ -2,7 +2,8 @@ import {
   createTargetWorldVector,
   normalizeOrientation,
   orientationMatrix,
-  projectTargetToViewport
+  projectTargetToViewport,
+  projectTargetDirectionToViewportEdge
 } from './panorama-orientation.mjs';
 import {
   detectBriefFeatures,
@@ -724,7 +725,28 @@ Object.assign(captureTargetLabel.style, {
   pointerEvents: 'none', display: 'none'
 });
 captureTargetLabel.textContent = 'NAKIERUJ DO ŚRODKA';
-cameraStage.append(centreReticle, captureTargetMarker, captureTargetLabel);
+const captureDirectionHint = document.createElement('div');
+Object.assign(captureDirectionHint.style, {
+  position: 'absolute', left: '50%', top: '50%',
+  transform: 'translate(-50%, -50%)', zIndex: '6',
+  width: '104px', minHeight: '80px', boxSizing: 'border-box',
+  padding: '6px', border: '2px solid #ffdc52', borderRadius: '12px',
+  background: '#07170ff2', color: '#fff',
+  boxShadow: '0 0 0 3px #07170f99, 0 0 18px #ffdc52',
+  display: 'none', flexDirection: 'column', alignItems: 'center',
+  justifyContent: 'center', gap: '0', textAlign: 'center',
+  fontWeight: '900', pointerEvents: 'none'
+});
+const captureDirectionArrow = document.createElement('span');
+captureDirectionArrow.style.fontSize = '32px';
+captureDirectionArrow.style.lineHeight = '1';
+const captureDirectionText = document.createElement('span');
+Object.assign(captureDirectionText.style, {
+  marginTop: '3px', fontSize: '10px', lineHeight: '1.15',
+  whiteSpace: 'normal', overflowWrap: 'anywhere'
+});
+captureDirectionHint.append(captureDirectionArrow, captureDirectionText);
+cameraStage.append(centreReticle, captureTargetMarker, captureTargetLabel, captureDirectionHint);
 startCameraButton.textContent = 'Uruchom tylny aparat i czujniki';
 captureButton.hidden = true;
 cameraPreflightButton.addEventListener('click', () => {
@@ -976,6 +998,7 @@ function stopCamera() {
   captureButton.disabled = true;
   captureTargetMarker.style.display = 'none';
   captureTargetLabel.style.display = 'none';
+  captureDirectionHint.style.display = 'none';
   centreReticle.style.display = 'none';
   startCameraButton.hidden = false;
   captureCalibrationButton.disabled = true;
@@ -1034,31 +1057,48 @@ function renderCaptureGuidance() {
   } catch (error) {
     captureTargetMarker.style.display = 'none';
     captureTargetLabel.style.display = 'none';
+    captureDirectionHint.style.display = 'none';
     setStatus(captureGuidanceStatus, error?.message || 'Nie udało się obliczyć położenia celu.', 'error');
     resetCaptureAlignment();
     return;
   }
 
-  if (!projection.inFront) {
+  const edge = 26;
+  const inBounds = projection.x >= edge && projection.x <= bounds.width - edge &&
+    projection.y >= edge && projection.y <= bounds.height - edge;
+
+  // Never hide an off-screen target without showing where to look for it.
+  // This is especially important when the capture plan switches to another row.
+  if (!projection.inFront || !inBounds) {
     captureTargetMarker.style.display = 'none';
     captureTargetLabel.style.display = 'none';
-    setStatus(captureGuidanceStatus, 'Cel znajduje się poza kierunkiem aparatu. Obracaj telefon powoli, aż znacznik pojawi się w podglądzie.');
+    const direction = projectTargetDirectionToViewportEdge(
+      projection.cameraVector,
+      bounds.width,
+      bounds.height,
+      68
+    );
+    captureDirectionHint.style.left = direction.x + 'px';
+    captureDirectionHint.style.top = direction.y + 'px';
+    captureDirectionArrow.textContent = direction.arrow;
+    captureDirectionText.textContent = direction.label;
+    captureDirectionHint.style.display = 'flex';
     resetCaptureAlignment();
+    setStatus(
+      captureGuidanceStatus,
+      'Punkt jest poza ekranem. Szukaj go w kierunku żółtej strzałki: ' + direction.label + '.'
+    );
     return;
   }
 
-  const edge = 26;
-  const x = Math.max(edge, Math.min(bounds.width - edge, projection.x));
-  const y = Math.max(edge, Math.min(bounds.height - edge, projection.y));
-  captureTargetMarker.style.left = x + 'px';
-  captureTargetMarker.style.top = y + 'px';
+  captureDirectionHint.style.display = 'none';
+  captureTargetMarker.style.left = projection.x + 'px';
+  captureTargetMarker.style.top = projection.y + 'px';
   captureTargetMarker.style.display = 'block';
-  captureTargetLabel.style.left = x + 'px';
-  captureTargetLabel.style.top = Math.min(bounds.height - 24, y + 34) + 'px';
+  captureTargetLabel.style.left = projection.x + 'px';
+  captureTargetLabel.style.top = Math.min(bounds.height - 24, projection.y + 34) + 'px';
   captureTargetLabel.style.display = 'block';
 
-  const inBounds = projection.x >= edge && projection.x <= bounds.width - edge &&
-    projection.y >= edge && projection.y <= bounds.height - edge;
   const aligned = projection.angularErrorDeg <= 4 && inBounds;
   if (aligned) {
     captureTargetMarker.style.borderColor = '#54ec9b';
@@ -1084,17 +1124,7 @@ function renderCaptureGuidance() {
 
   resetCaptureAlignment();
   captureTargetLabel.textContent = 'NAKIERUJ DO ŚRODKA';
-  if (!inBounds && projection.x < edge) {
-    setStatus(captureGuidanceStatus, 'Przesuń telefon w lewo — znacznik jest przy lewej krawędzi.');
-  } else if (!inBounds && projection.x > bounds.width - edge) {
-    setStatus(captureGuidanceStatus, 'Przesuń telefon w prawo — znacznik jest przy prawej krawędzi.');
-  } else if (!inBounds && projection.y < edge) {
-    setStatus(captureGuidanceStatus, 'Skieruj telefon trochę wyżej — znacznik jest przy górnej krawędzi.');
-  } else if (!inBounds && projection.y > bounds.height - edge) {
-    setStatus(captureGuidanceStatus, 'Skieruj telefon trochę niżej — znacznik jest przy dolnej krawędzi.');
-  } else {
-    setStatus(captureGuidanceStatus, 'Nakieruj znacznik na biały celownik pośrodku obrazu.');
-  }
+  setStatus(captureGuidanceStatus, 'Nakieruj żółty znacznik na biały celownik pośrodku obrazu.');
 }
 
 function handleCaptureOrientation(event, source) {
@@ -1158,6 +1188,11 @@ function showCaptureStep(index) {
   captureProgress.textContent = 'Ujęcie ' + (index + 1) + ' z ' + TOTAL_FRAMES;
   captureRing.textContent = item.label + (item.bearing === null ? '' : ' • kierunek około ' + item.bearing + '°');
   captureInstruction.textContent = item.instruction + ' Nakieruj znacznik na biały celownik. Zdjęcie wykona się automatycznie po ustabilizowaniu.';
+  const previousItem = PLAN[index - 1];
+  captureGuidanceHelp.textContent = previousItem && previousItem.ring !== item.ring
+    ? 'Nowy pas: ' + item.label.toLowerCase() + '. Cel może być poza ekranem — szukaj żółtej strzałki przy krawędzi podglądu.'
+    : 'Żółty znacznik prowadzi do kolejnego ujęcia. Jeśli punkt jest poza ekranem, strzałka przy krawędzi pokaże kierunek. Zdjęcie wykona się automatycznie po ustabilizowaniu celu.';
+  captureDirectionHint.style.display = 'none';
   captureButton.textContent = retakeIndex === null ? 'Migawka automatyczna' : 'Powtórz wybrane ujęcie';
   captureButton.disabled = true;
   captureButton.hidden = true;

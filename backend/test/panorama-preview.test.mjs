@@ -500,3 +500,13 @@ test('camera comparison always stops the previous stream before opening another 
   assert.match(source, /previewSpecificCamera\(device\)\s*\{[\s\S]*?stopCameraChoicePreview\(\)/);
   assert.match(source, /window\.addEventListener\('pagehide', stopCameraChoicePreview\)/);
 });
+
+
+test('off-screen capture targets show an edge arrow and row-transition instructions', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /projectTargetDirectionToViewportEdge/);
+  assert.match(source, /captureDirectionHint/);
+  assert.match(source, /if \(!projection\.inFront \|\| !inBounds\)/);
+  assert.match(source, /Szukaj go w kierunku żółtej strzałki/);
+  assert.match(source, /Nowy pas:/);
+});
