@@ -4,7 +4,8 @@ import {
   createTargetWorldVector,
   normalizeOrientation,
   orientationMatrix,
-  projectTargetToViewport
+  projectTargetToViewport,
+  projectTargetDirectionToViewportEdge
 } from '../public/panorama-orientation.mjs';
 
 const zero = { alpha: 0, beta: 0, gamma: 0 };
@@ -97,4 +98,30 @@ test('twelve 30 degree steps complete exactly one horizontal circle', () => {
 test('horizontal target creation rejects a camera pointed straight up or invalid elevation', () => {
   assert.throws(() => createTargetWorldVector({ alpha: 0, beta: 0, gamma: 0 }, 30, 0), /Nieprawidłowy wektor/);
   assert.throws(() => createTargetWorldVector(upright, 30, 90), /Nieprawidłowy kąt/);
+});
+
+
+test('off-screen target guidance points to the upper and lower screen edges', () => {
+  const upper = projectTargetDirectionToViewportEdge([0, 1, 0], 400, 600);
+  const lower = projectTargetDirectionToViewportEdge([0, -1, 0], 400, 600);
+  assert.equal(upper.arrow, '↑');
+  assert.equal(upper.label, 'WYŻEJ');
+  assert.ok(upper.y < 60, 'an upward target should place the cue at the top edge');
+  assert.equal(lower.arrow, '↓');
+  assert.equal(lower.label, 'NIŻEJ');
+  assert.ok(lower.y > 540, 'a downward target should place the cue at the bottom edge');
+});
+
+test('off-screen target guidance points left and right when the target is behind the camera', () => {
+  const right = projectTargetDirectionToViewportEdge([1, 0, 1], 400, 600);
+  const left = projectTargetDirectionToViewportEdge([-1, 0, 1], 400, 600);
+  assert.equal(right.arrow, '→');
+  assert.equal(left.arrow, '←');
+  assert.ok(right.x > 340);
+  assert.ok(left.x < 60);
+});
+
+test('off-screen target guidance validates its vector and viewport', () => {
+  assert.throws(() => projectTargetDirectionToViewportEdge([0, 0], 400, 600), /Nieprawidłowy kierunek/);
+  assert.throws(() => projectTargetDirectionToViewportEdge([0, 1, 0], 0, 600), /Nieprawidłowy rozmiar/);
 });
