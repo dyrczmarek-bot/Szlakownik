@@ -18,6 +18,17 @@ Stan audytu: 2027-01-01. Ten dokument rozdziela źródła oficjalne, społeczno�
 - Linki: https://www.openstreetmap.org/copyright, https://wiki.openstreetmap.org/wiki/Pl:Mapowanie_szlaków_turystycznych
 - Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass jako backendu do ciągłych zapytań. Główna instancja Overpass opisuje aplikacyjne użycie jako odradzane. W dłuższej perspektywie należy użyć własnego/zarządzanego ekstraktu lub usługi z warunkami nadającymi się do użycia w aplikacji.
 
+
+### Pilotaż wektorowych geometrii relacji pieszych
+
+- Polskie zasady OSM opisują piesze szlaki turystyczne jako relacje `type=route`, najczęściej `route=hiking`, rzadziej `route=foot`. Znaczące tagi do zachowania to `name`, `ref`, `network`, `operator`, `colour`, `osmc:symbol`, `symbol`, `source`, `from`, `to`, `distance`, `roundtrip` oraz `check_date`.
+- Samo `network=rwn` jest zalecane dla części szlaków PTTK w polskiej konwencji mapowania, ale nie jest niezależnym dowodem, że dany szlak administruje PTTK. Zachowujemy tag operatora i poziom potwierdzenia jako odrębne pola.
+- Jednorazowy podgląd operatora używa ręcznie uruchamianego, małego zapytania do instancji Overpass Private.coffee. To wyłącznie test audytowy: brak automatycznego odświeżania, brak wywołań przy przesuwaniu/zoomowaniu mapy, limit obszaru, limit 15 sekund między zapytaniami, limit rozmiaru odpowiedzi i brak trwałego zapisu.
+- Główna instancja Overpass jest przeznaczona przede wszystkim do jednorazowych zapytań i QA społeczności; używanie jej jako stałego backendu aplikacji jest odradzane. Produkcyjny import powinien opierać się na regionalnych ekstraktach lub usłudze z uzgodnionymi warunkami i limitami, nie na zapytaniach każdego użytkownika aplikacji.
+- Geofabrik udostępnia publiczny wyciąg OSM dla województwa dolnośląskiego w PBF i GeoPackage/Shapefile; przykładowy plik PBF miał 176 MB przy aktualizacji z 18 godzin wcześniej (stan strony w dniu audytu). Wyciągi danych pochodnych są na ODbL 1.0; trzeba zachować atrybucję i obowiązki licencji dla baz pochodnych.
+- Linki: https://download.geofabrik.de/europe/poland/dolnoslaskie/, https://wiki.openstreetmap.org/wiki/Pl:Mapowanie_szlaków_turystycznych, https://overpass.private.coffee/.
+- Docelowo: pobrać regionalny ekstrakt okresowo, filtrować relacje `route=hiking/foot` i ich członków, walidować kompletność geometrii, zachować identyfikatory OSM i wersje, następnie zapisać do własnej bazy z jasnym oznaczeniem ODbL. Osobny proces musi monitorować aktualizacje i usuwać/oznaczać obiekty usunięte z OSM.
+
 ## 3. Waymarked Trails — gotowa wizualizacja relacji OSM
 
 - Warstwa: https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png
