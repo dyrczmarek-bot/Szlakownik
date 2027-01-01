@@ -78,7 +78,7 @@ test('private trail preview is focused exclusively on pedestrian OSM data', () =
   assert.match(page, /piesze szlaki Dolnego Śląska/);
   assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
   assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
-  assert.match(page, /regionalny wyciąg Geofabrik — Dolny Śląsk/);
+  assert.match(page, /regionalny wyciąg BBBike — Dolny Śląsk/);
   assert.match(page, /OpenStreetMap contributors/);
   assert.doesNotMatch(page, /BDL|konne|ścieżka konna|loadBdlTrails|clearBdlTrails/i);
   assert.doesNotMatch(moduleSource, /BDL|bdl|trails-preview-data|loadBdlTrails|clearBdlTrails/i);
@@ -108,7 +108,7 @@ test('pedestrian OSM endpoint is operator-protected and serves a bounded local r
   assert.doesNotMatch(server, /parseRetryAfterMs\(upstream\.headers\.get\('retry-after'\)\)/);
 });
 
-test('regional OSM builder records Geofabrik provenance and ODbL share-alike metadata', () => {
+test('regional OSM builder records BBBike provenance and ODbL share-alike metadata', () => {
   assert.match(regionalBuilderSource, /dolnoslaskie\.osm\.pbf/);
   assert.match(regionalBuilderSource, /sourceSha256/);
   assert.match(regionalBuilderSource, /ODbL 1\.0/);
@@ -133,7 +133,7 @@ test('regional OSM builder records Geofabrik provenance and ODbL share-alike met
 test('OSM route data is rendered as vector relations with source metadata and ODbL attribution', () => {
   assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
   assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
-  assert.match(page, /regionalny wyciąg Geofabrik — Dolny Śląsk/);
+  assert.match(page, /regionalny wyciąg BBBike — Dolny Śląsk/);
   assert.match(page, /openstreetmap\.org\/copyright/);
   assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
   assert.match(moduleSource, /renderOsmRoutePreview/);
