@@ -1,7 +1,7 @@
 # Pakiet testowy pieszych szlaków OSM — Świdnica i okolice
 
 Plik `pedestrian-trails-swidnica.json.gz` jest generowany przez workflow GitHub Actions
-`Build BBBike Dolnośląskie pedestrian OSM snapshot` z regionalnego PBF BBBike dla województwa dolnośląskiego, a następnie przycinany do obszaru testowego obejmującego Świdnicę i okolice:
+`Build BBBike pedestrian OSM snapshot — Świdnica pilot` z regionalnego PBF BBBike dla województwa dolnośląskiego, a następnie przycinany do obszaru testowego obejmującego Świdnicę i okolice:
 
 - strona źródła: https://data.bbbike.org/osm/region/europe/poland/dolnoslaskie/
 - plik źródłowy: https://data.bbbike.org/osm/pbf/region/europe/poland/dolnoslaskie.osm.pbf
@@ -35,3 +35,17 @@ To nie jest oficjalny ani kompletny rejestr PTTK. Relacje OSM nie potwierdzają 
 oznakowania, zarządcy, prawa przejścia, drożności ani bezpieczeństwa w terenie.
 
 Aktualizacja: workflow GitHub Actions po zmianach w zaufanej gałęzi testowej; aktualizacja danych jest osobnym procesem z kontrolą SHA-256, czyszczeniem metadanych i testami. Przed każdą aktualizacją sprawdź aktualne warunki BBBike i zgodność licencyjną. Podgląd na Render odczytuje ten pakiet lokalnie i nie odpytuje Overpass ani BBBike podczas wczytywania mapy.
+
+## Wynik pierwszego zbudowania pilota
+
+Snapshot wygenerowano z regionalnego wyciągu BBBike z datą źródła 1 stycznia 2027 r.
+W oknie testowym znalazło się:
+
+- 250 relacji pieszych z geometrią,
+- 61 004 węzły grafu,
+- 17 233 punkty wspólne (miejsca możliwego przejścia między relacjami),
+- 16 063 502 bajty JSON przed kompresją (ok. 15,3 MiB),
+- 2 320 563 bajty gzip (ok. 2,21 MiB).
+
+Wynik mieści się w limitach generatora: 35 MiB dla JSON i 12 MiB dla gzip.
+Te liczby opisują pierwszą wygenerowaną wersję pilota; po aktualizacji danych mogą się zmienić.
