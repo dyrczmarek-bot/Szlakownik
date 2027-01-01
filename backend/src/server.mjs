@@ -1484,7 +1484,7 @@ async function handle(req, res) {
     const overpassQuery =
       '[out:json][timeout:25];' +
       'relation["type"="route"]["route"~"^(hiking|foot|walking)$"](' + bbox + ');' +
-      'out body;>;out geom qt;';
+      'out body;>;out body geom qt;';
 
     try {
       const upstream = await fetch('https://overpass.private.coffee/api/interpreter', {
