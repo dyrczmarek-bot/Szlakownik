@@ -129,7 +129,7 @@ function routeMatchesOsmColour(feature, filter) {
   if (!filter) return true;
   const raw = String(feature?.properties?.colour || '').trim();
   const key = getOsmColourKey(raw);
-  if (filter === 'other') return !key || (!OSM_ROUTE_COLOURS[key] && !/^#[0-9a-f]{6}$/i.test(key));
+  if (filter === 'other') return !key || !OSM_ROUTE_COLOURS[key];
   return key === filter;
 }
 
