@@ -106,7 +106,7 @@ test('OSM route query is operator-protected, spatially bounded, and manually rat
   assert.match(server, /if \(clientWaitMs > 0\)/);
   assert.match(server, /osmTrailProviderCooldownUntil > now/);
   assert.match(server, /route.*hiking\|foot/);
-  assert.match(server, /out body;>;out geom qt/);
+  assert.match(server, /out body;>;out body geom qt/);
   assert.match(server, /https:\/\/overpass\.private\.coffee\/api\/interpreter/);
   assert.match(server, /Buffer\.byteLength\(raw, 'utf8'\) > 12 \* 1024 \* 1024/);
   assert.match(server, /license: 'ODbL 1\.0'/);
