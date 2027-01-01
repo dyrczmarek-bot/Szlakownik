@@ -153,7 +153,7 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
   assert.match(moduleSource, /Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM/);
   assert.doesNotMatch(moduleSource, /p\.operator|Operator \(tag OSM\)/);
-  assert.match(moduleSource, /Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK/);
+  assert.match(moduleSource, /Nie potwierdzają oficjalnego statusu PTTK ani aktualnego oznakowania w terenie/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
