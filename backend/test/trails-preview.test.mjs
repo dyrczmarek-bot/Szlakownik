@@ -22,7 +22,7 @@ test('private trail preview is served only after operator preview authorization'
 });
 
 test('preview page presents the OSM hiking layer as optional and explains its limits', () => {
-  assert.match(page, /Szlakownik — test mapy szlaków Polski/);
+  assert.match(page, /Szlakownik — test pieszych szlaków OSM/);
   assert.match(page, /meta name="referrer" content="strict-origin-when-cross-origin"/);
   assert.doesNotMatch(page, /meta name="referrer" content="no-referrer"/);
   assert.match(page, /Pokaż całą Polskę/);
@@ -38,7 +38,7 @@ test('preview map uses OSM base tiles with clear attribution and no restricted W
   assert.doesNotMatch(moduleSource, /tile\.waymarkedtrails\.org/);
   assert.doesNotMatch(moduleSource, /hikingRoutesLayer|toggleHikingOverlay/);
   assert.match(moduleSource, /setView\(POLAND_CENTER, POLAND_ZOOM\)/);
-  assert.match(moduleSource, /fetch\('\/trails-preview-data\?/);
+  assert.match(moduleSource, /fetch\('\/trails-preview-osm-data\?/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
