@@ -73,3 +73,22 @@ Nie wyprowadzać poziomu trudności z koloru szlaku. Nie sklejać automatycznie 
 - Strona podglądu wysyła politykę `strict-origin-when-cross-origin`; nie ustawia `no-referrer`, dzięki czemu przeglądarka przekazuje prawidłowy nagłówek `Referer` z samym originem przy żądaniach cross-origin.
 - Kafelki są pobierane wyłącznie przez zwykłe, aktywne oglądanie mapy w przeglądarce. Nie dodajemy prefetchu, masowego pobierania ani trybu offline opartego na publicznym serwerze kafelków OSM. Przeglądarka ma respektować nagłówki cache zwracane dla kafelków; odpowiedź HTML podglądu z `Cache-Control: no-store` nie zmienia nagłówków cache osobnych żądań kafelków.
 - Używanie publicznego serwera kafelków jest usługą best-effort bez SLA. Przed zwiększeniem skali lub dodaniem trybu offline trzeba wybrać dostawcę z odpowiednimi warunkami albo utrzymywać własne kafelki.
+
+
+### Topologia pilotażowa relacji OSM — wykrywanie wspólnych węzłów
+
+W prywatnym podglądzie operatora rozszerzono przetwarzanie pobranego wycinka relacji pieszych:
+- zapytanie pobiera relacje `route=hiking`, `route=foot` i `route=walking`; pozostałe typy, w szczególności trasy konne, nie są częścią tej warstwy;
+- dla każdego członkowskiego odcinka `way` zachowywane są jego identyfikator, rola w relacji, kolejność i identyfikatory węzłów OSM;
+- role `backward` i `reverse` odwracają równocześnie kolejność geometrii oraz referencji węzłów;
+- wspólny punkt przełączania jest wykrywany wyłącznie wtedy, gdy co najmniej dwie odrębne relacje pieszych tras odwołują się do tego samego identyfikatora węzła OSM;
+- samo przecięcie linii na ekranie, bez wspólnego identyfikatora węzła OSM, nie jest traktowane jako potwierdzone połączenie;
+- podgląd pokazuje wyszukiwarkę relacji, filtr koloru, listę przebiegów oraz żółte znaczniki wspólnych węzłów.
+
+Ograniczenia etapu:
+- to nadal jednorazowy, operator-only podgląd dla małego bbox; geometrie i topologia pozostają wyłącznie w pamięci bieżącej sesji i nie są zapisywane do bazy ani przeglądarki;
+- znalezienie wspólnego węzła potwierdza topologiczne połączenie w danych OSM, ale nie potwierdza aktualności oznakowania, prawa przejścia, bezpieczeństwa terenowego ani zarządzania przez PTTK;
+- nie wszystkie relacje OSM mają kompletne identyfikatory węzłów w odpowiedzi. Takie odcinki są raportowane osobno jako `memberWaysWithoutNodeRefs` i nie tworzą automatycznych połączeń;
+- superrelacje, łączenie tras w kompletną ścieżkę od A do B, wybór kierunku i prowadzenie nawigacyjne pozostają poza zakresem tego etapu.
+
+To jest fundament topologiczny do późniejszego grafu szlaków, a nie gotowa funkcja nawigacji po kolorach.
