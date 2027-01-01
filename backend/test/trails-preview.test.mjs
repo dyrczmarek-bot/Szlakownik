@@ -50,3 +50,37 @@ test('trail source audit records source status, reuse rules, and the separation 
 test('trail preview browser module has valid JavaScript syntax', () => {
   assert.doesNotThrow(() => new vm.Script(moduleSource, { filename: 'trails-preview.mjs' }));
 });
+
+
+test('BDL vector query route is operator-protected, spatially bounded, and non-persistent', () => {
+  assert.match(server, /path === '\/trails-preview-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
+  assert.match(server, /width > 1\.2 \|\| height > 1\.2/);
+  assert.match(server, /resultRecordCount: '1500'/);
+  assert.match(server, /returnGeometry: 'true'/);
+  assert.match(server, /outSR: '4326'/);
+  assert.match(server, /https:\/\/mapserver\.bdl\.lasy\.gov\.pl\/arcgis\/rest\/services\/WFS_BDL_mapa_turystyczna\/MapServer\/61\/query/);
+  assert.match(server, /bdlTrailQueryTimestamps/);
+  assert.match(server, /cache-control': 'no-store'/);
+  assert.match(server, /acquiredAt: new Date\(\)\.toISOString\(\)/);
+});
+
+test('BDL vector pilot is manual, limited to current map extent, and does not persist returned geometries', () => {
+  assert.match(page, /loadBdlTrails/);
+  assert.match(page, /Pobierz geometrie BDL z widocznego obszaru/);
+  assert.match(page, /Wyczyść linie BDL/);
+  assert.match(moduleSource, /map\.getBounds\(\)/);
+  assert.match(moduleSource, /map\.getZoom\(\) < 9/);
+  assert.match(moduleSource, /fetch\('\/trails-preview-data\?/);
+  assert.match(moduleSource, /bdlTrailsLayer\.addData/);
+  assert.match(moduleSource, /clearBdlTrails/);
+  assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
+});
+
+test('BDL layer attribution and source caveats remain visible to the user', () => {
+  assert.match(page, /Banku Danych o Lasach, warstwa „Szlaki turystyczne” \(ID 61\)/);
+  assert.match(page, /Metadane warstwy BDL/);
+  assert.match(page, /nie są automatycznie szlakami PTTK/);
+  assert.match(moduleSource, /Rekord BDL — źródło uzupełniające/);
+  assert.match(moduleSource, /nie jest potwierdzenie zarządzania przez PTTK/);
+});
