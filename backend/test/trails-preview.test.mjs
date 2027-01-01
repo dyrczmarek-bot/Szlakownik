@@ -43,7 +43,7 @@ test('trail source audit records source status, reuse rules, and the separation 
   assert.match(dataSources, /PTTK — źródło do potwierdzania/);
   assert.match(dataSources, /OpenStreetMap — ogólnopolska warstwa otwarta/);
   assert.match(dataSources, /Waymarked Trails — gotowa wizualizacja/);
-  assert.match(dataSources, /Bank Danych o Lasach — źródło uzupełniające/);
+  assert.match(dataSources, /Bank Danych o Lasach — wektorowe źródło uzupełniające/);
   assert.match(dataSources, /nie jest dowodem zarządzania przez PTTK/);
   assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
 });
@@ -79,9 +79,9 @@ test('BDL vector pilot is manual, limited to current map extent, and does not pe
 });
 
 test('BDL layer attribution and source caveats remain visible to the user', () => {
-  assert.match(page, /Banku Danych o Lasach, warstwa „Szlaki turystyczne” \(ID 61\)/);
+  assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, warstwa „Szlaki turystyczne” \\(ID 61\\)/);
   assert.match(page, /Metadane warstwy BDL/);
   assert.match(page, /nie są automatycznie szlakami PTTK/);
   assert.match(moduleSource, /Rekord BDL — źródło uzupełniające/);
-  assert.match(moduleSource, /nie jest potwierdzenie zarządzania przez PTTK/);
+  assert.match(moduleSource, /nie jest potwierdzeniem zarządzania przez PTTK/);
 });
