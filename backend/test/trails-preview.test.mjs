@@ -109,11 +109,13 @@ test('pedestrian OSM endpoint is operator-protected and serves a bounded local r
 
 test('regional OSM builder records Geofabrik provenance and ODbL share-alike metadata', () => {
   assert.match(regionalBuilderSource, /dolnoslaskie\.osm\.pbf/);
+  assert.match(regionalBuilderSource, /sourceSha256/);
   assert.match(regionalBuilderSource, /ODbL 1\.0/);
   assert.match(regionalBuilderSource, /BBBike/);
   assert.match(regionalBuilderSource, /© OpenStreetMap contributors/);
   assert.match(regionalBuilderSource, /This regional database is derived from OpenStreetMap data/);
   assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
+  assert.match(regionalParserSource, /this pipeline accepts only public extracts without contributor personal data/);
   assert.match(regionalParserSource, /Contributor usernames, user IDs and changeset IDs were not copied/);
   assert.match(trailRegionSource, /filterPedestrianTrailSnapshot/);
   assert.match(trailRegionSource, /DOLNOSLASKIE_BOUNDS/);
