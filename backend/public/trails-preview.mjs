@@ -28,7 +28,22 @@ const clearBdlButton = document.getElementById('clearBdlTrails');
 const bdlTrailsLayer = L.geoJSON(null, {
   style: { color: '#b04a24', weight: 4, opacity: 0.92 }
 }).addTo(map);
+const osmStatus = document.getElementById('osmStatus');
+const loadOsmButton = document.getElementById('loadOsmTrails');
+const clearOsmButton = document.getElementById('clearOsmTrails');
+const osmTrailsLayer = L.geoJSON(null, {
+  style: feature => {
+    const colours = {
+      red: '#d52f2f', blue: '#2875d2', green: '#278b4c',
+      yellow: '#c69a12', black: '#353535', orange: '#e27c28',
+      purple: '#8551ad', violet: '#8551ad'
+    };
+    const sourceColour = String(feature?.properties?.colour || '').toLowerCase().split(':')[0];
+    return { color: colours[sourceColour] || '#6e4aa8', weight: 5, opacity: 0.94 };
+  }
+}).addTo(map);
 let bdlRequestInProgress = false;
+let osmRequestInProgress = false;
 
 function setStatus(message, state = 'info') {
   status.textContent = message;
@@ -67,6 +82,119 @@ function formatBdlPopup(feature) {
     (content || '<div>Brak dodatkowych pól opisowych.</div>') +
     '<p style="margin:7px 0 0;font-size:12px">To nie jest pieszy szlak PTTK ani potwierdzenie aktualnego oznakowania w terenie.</p>';
 }
+
+function setOsmStatus(message, state = 'info') {
+  osmStatus.textContent = message;
+  osmStatus.dataset.state = state;
+}
+
+function formatOsmPopup(feature) {
+  const properties = feature?.properties || {};
+  const labels = [
+    ['Nazwa', properties.name],
+    ['Numer / ref', properties.ref],
+    ['Typ relacji', properties.route],
+    ['Sieć', properties.network],
+    ['Operator (tag OSM)', properties.operator],
+    ['Kolor', properties.colour],
+    ['Symbol', properties.osmcSymbol || properties.symbol],
+    ['Początek', properties.from],
+    ['Koniec', properties.to],
+    ['Dystans — tag źródłowy', properties.distance],
+    ['Liczba odcinków', properties.memberWayCount],
+    ['Data obiektu OSM', properties.timestamp],
+    ['Wersja obiektu OSM', properties.version]
+  ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '');
+  const rows = labels.map(([label, value]) =>
+    '<div><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(value) + '</div>'
+  ).join('');
+  const relationUrl = Number.isSafeInteger(Number(properties.osmId))
+    ? 'https://www.openstreetmap.org/relation/' + Number(properties.osmId)
+    : '';
+  const link = relationUrl
+    ? '<p style="margin:7px 0 0"><a href="' + relationUrl + '" target="_blank" rel="noopener noreferrer">Otwórz relację w OpenStreetMap ↗</a></p>'
+    : '';
+  return '<div><strong>Relacja pieszej trasy OSM</strong></div>' + rows + link +
+    '<p style="margin:7px 0 0;font-size:12px">Tag operatora i sieci pochodzi z OSM. Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>';
+}
+
+async function loadOsmTrailsForCurrentView() {
+  if (osmRequestInProgress) return;
+  const bounds = map.getBounds();
+  const west = bounds.getWest();
+  const south = bounds.getSouth();
+  const east = bounds.getEast();
+  const north = bounds.getNorth();
+  if (map.getZoom() < 11) {
+    setOsmStatus('Przybliż mapę do poziomu 11 lub większego, aby pobrać mały wycinek szlaków.', 'error');
+    return;
+  }
+  if (![west, south, east, north].every(Number.isFinite)) {
+    setOsmStatus('Nie udało się odczytać granic widocznego obszaru.', 'error');
+    return;
+  }
+
+  osmRequestInProgress = true;
+  loadOsmButton.disabled = true;
+  setOsmStatus('Pobieram relacje pieszych szlaków OSM dla widocznego obszaru. To może chwilę potrwać…');
+  try {
+    const query = new URLSearchParams({
+      west: west.toFixed(6),
+      south: south.toFixed(6),
+      east: east.toFixed(6),
+      north: north.toFixed(6)
+    });
+    const response = await fetch('/trails-preview-osm-data?' + query.toString(), {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' }
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload?.ok || !Array.isArray(payload.features)) {
+      throw new Error(payload?.error || 'Nie udało się pobrać relacji OSM.');
+    }
+    osmTrailsLayer.clearLayers();
+    osmTrailsLayer.addData({
+      type: 'FeatureCollection',
+      features: payload.features
+    });
+    osmTrailsLayer.eachLayer(layer => {
+      layer.bindPopup(formatOsmPopup(layer.feature));
+    });
+
+    const acquired = payload.acquiredAt
+      ? new Date(payload.acquiredAt).toLocaleString('pl-PL')
+      : 'czas nieudostępniony';
+    if (payload.featureCount === 0) {
+      setOsmStatus(
+        'Zapytanie zakończone. Nie znaleziono relacji route=hiking/foot w tym wycinku. ' +
+        'To nie dowodzi braku szlaków w terenie — mapa OSM może nie mieć ich relacji lub mogą być opisane inaczej. ' +
+        'Relacje bez geometrii: ' + (payload.relationsWithoutGeometry || 0) + '. Pozyskano: ' + acquired + '.',
+        'error'
+      );
+    } else {
+      setOsmStatus(
+        'Pobrano ' + payload.featureCount + ' relacji z geometrią (z ' + payload.routeRelationCount +
+        ' relacji znalezionych). Brak geometrii: ' + payload.relationsWithoutGeometry +
+        '. Pozyskano: ' + acquired +
+        '. Linie są wyświetlane tylko w tej sesji — nie zostały zapisane ani przesłane do galerii.',
+        'success'
+      );
+    }
+  } catch (error) {
+    setOsmStatus(error?.message || 'Nie udało się pobrać relacji pieszych z OSM.', 'error');
+  } finally {
+    osmRequestInProgress = false;
+    loadOsmButton.disabled = false;
+  }
+}
+
+loadOsmButton.addEventListener('click', loadOsmTrailsForCurrentView);
+clearOsmButton.addEventListener('click', () => {
+  osmTrailsLayer.clearLayers();
+  setOsmStatus('Wyczyszczono podgląd relacji OSM. Dane nie były zapisywane.');
+});
 
 async function loadBdlTrailsForCurrentView() {
   if (bdlRequestInProgress) return;
