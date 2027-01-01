@@ -34,7 +34,8 @@ test('preview map uses the official OSM base tiles and attributed Waymarked Trai
   assert.match(moduleSource, /OpenStreetMap contributors/);
   assert.match(moduleSource, /setView\(POLAND_CENTER, POLAND_ZOOM\)/);
   assert.match(moduleSource, /map\.hasLayer\(hikingRoutesLayer\)/);
-  assert.doesNotMatch(moduleSource, /fetch\s*\(/);
+  assert.match(moduleSource, /fetch\('\/trails-preview-data\?/);
+  assert.doesNotMatch(moduleSource, /fetch\(\s*['"`]https?:/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
