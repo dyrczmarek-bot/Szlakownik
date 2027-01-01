@@ -6,6 +6,7 @@ const server = await readFile(new URL('../src/server.mjs', import.meta.url), 'ut
 const page = await readFile(new URL('../public/trails-preview.html', import.meta.url), 'utf8');
 const moduleSource = await readFile(new URL('../public/trails-preview.mjs', import.meta.url), 'utf8');
 const pathfinderBrowserSource = await readFile(new URL('../public/trails-preview-pathfinder.mjs', import.meta.url), 'utf8');
+const pathfinderBackendSource = await readFile(new URL('../src/osm-trail-pathfinder.mjs', import.meta.url), 'utf8');
 const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
 const retryAfterSource = await readFile(new URL('../src/retry-after.mjs', import.meta.url), 'utf8');
 const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs', import.meta.url), 'utf8');
@@ -168,10 +169,14 @@ test('graph pathfinder is served only to the authorized operator preview', () =>
   assert.match(moduleSource, /data-select-osm-route/);
   assert.match(moduleSource, /map\.on\('click', handleTrailMapClick\)/);
   assert.match(moduleSource, /Wyznaczono przebieg/);
+  assert.match(moduleSource, /effectiveAccess === 'no' \|\| effectiveAccess === 'private'/);
+  assert.match(moduleSource, /Pominięto odcinki z jawnym zakazem ruchu pieszego/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
-test('browser pathfinder source parses as JavaScript and shares the tested graph algorithm', () => {
+test('browser pathfinder source is identical to the tested backend module and parses as JavaScript', () => {
+  assert.equal(pathfinderBrowserSource, pathfinderBackendSource);
   assert.match(pathfinderBrowserSource, /export function findOsmTrailPath/);
   assert.doesNotThrow(() => new vm.Script(pathfinderBrowserSource.replaceAll('export function ', 'function '), { filename: 'trails-preview-pathfinder.mjs' }));
+  assert.match(pathfinderBrowserSource, /effectiveAccess === 'no' \|\| effectiveAccess === 'private'/);
 });
