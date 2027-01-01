@@ -104,6 +104,7 @@ W kolejnym etapie pilotażu dodano niezależny moduł budowania przebiegu po rze
 - brak ciągłości, brak węzłów, nieprawidłowy wybór oraz przekroczenie limitu przeszukiwania mają osobne statusy wyniku;
 - wspólny fragment tej samej drogi OSM używany przez kilka wybranych relacji jest reprezentowany jako jedna krawędź z zachowaniem identyfikatorów wszystkich tych relacji;
 - brakująca lub nieprawidłowa współrzędna dzieli ciąg drogi; algorytm nie tworzy krawędzi przez lukę.
+- członkowskie odcinki zachowują tagi `access` i `foot`; jawne `foot=no/private` blokuje odcinek, a ogólny `access=no/private` jest stosowany tylko wtedy, gdy nie ma osobnego tagu `foot`. Jawny tag `foot=yes` może więc nadpisać ogólny zakaz, zgodnie z hierarchią tagów trybu ruchu.
 
 Ograniczenia etapu:
 - wyznaczanie przebiegu przyjmuje na wejściu identyfikatory węzłów początkowego i końcowego; automatyczne przyciąganie punktu GPS/mapy do bezpiecznego odcinka, planowanie od dowolnych współrzędnych, prowadzenie nawigacyjne i obsługa powrotu do szlaku nie są jeszcze podłączone;
