@@ -26,10 +26,10 @@ test('private trail preview is served only after operator preview authorization'
 });
 
 test('preview page presents the OSM hiking layer as optional and explains its limits', () => {
-  assert.match(page, /Szlakownik — piesze szlaki Dolnego Śląska/);
+  assert.match(page, /Szlakownik — piesze szlaki Świdnicy i okolic/);
   assert.match(page, /meta name="referrer" content="strict-origin-when-cross-origin"/);
   assert.doesNotMatch(page, /meta name="referrer" content="no-referrer"/);
-  assert.match(page, /Pokaż Dolny Śląsk/);
+  assert.match(page, /Pokaż obszar Świdnicy/);
   assert.match(page, /nie kompletny ani urzędowy rejestr szlaków PTTK/);
   assert.match(page, /© OpenStreetMap contributors/);
   assert.match(page, /openstreetmap\.org\/fixthemap/);
@@ -41,7 +41,7 @@ test('preview map uses OSM base tiles with clear attribution and no restricted W
   assert.match(moduleSource, /OpenStreetMap contributors/);
   assert.doesNotMatch(moduleSource, /tile\.waymarkedtrails\.org/);
   assert.doesNotMatch(moduleSource, /hikingRoutesLayer|toggleHikingOverlay/);
-  assert.match(moduleSource, /setView\(DOLNOSLASKIE_CENTER, DOLNOSLASKIE_ZOOM\)/);
+  assert.match(moduleSource, /setView\(SWIDNICA_CENTER, SWIDNICA_ZOOM\)/);
   assert.match(moduleSource, /fetch\('\/trails-preview-osm-data\?/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
@@ -75,10 +75,10 @@ test('BDL vector query route is operator-protected, spatially bounded, and non-p
 });
 
 test('private trail preview is focused exclusively on pedestrian OSM data', () => {
-  assert.match(page, /piesze szlaki Dolnego Śląska/);
-  assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
+  assert.match(page, /piesze szlaki Świdnicy i okolic/);
+  assert.match(page, /Piesze szlaki OSM — test Świdnica i okolice/);
   assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
-  assert.match(page, /regionalny wyciąg BBBike — Dolny Śląsk/);
+  assert.match(page, /regionalny wyciąg BBBike/);
   assert.match(page, /OpenStreetMap contributors/);
   assert.doesNotMatch(page, /BDL|konne|ścieżka konna|loadBdlTrails|clearBdlTrails/i);
   assert.doesNotMatch(moduleSource, /BDL|bdl|trails-preview-data|loadBdlTrails|clearBdlTrails/i);
@@ -100,7 +100,7 @@ test('pedestrian OSM endpoint is operator-protected and serves a bounded local r
   assert.match(server, /REGIONAL_TRAIL_SNAPSHOT_FILE/);
   assert.match(server, /gunzipSync\(compressedSnapshot\)/);
   assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
-  assert.match(server, /DOLNOSLASKIE_BOUNDS/);
+  assert.match(server, /SWIDNICA_PILOT_BOUNDS/);
   assert.match(server, /width > 0\.4 \|\| height > 0\.4/);
   assert.match(server, /const clientWaitMs = 3_000 - \(now - previousRequestAt\)/);
   assert.match(server, /license: regionalPedestrianTrailSnapshot\.license/);
@@ -127,13 +127,13 @@ test('regional OSM builder records BBBike provenance and ODbL share-alike metada
   assert.match(server, /filterPedestrianTrailSnapshot/);
   assert.match(regionalParserSource, /Contributor usernames, user IDs and changeset IDs were not copied/);
   assert.match(trailRegionSource, /filterPedestrianTrailSnapshot/);
-  assert.match(trailRegionSource, /DOLNOSLASKIE_BOUNDS/);
+  assert.match(trailRegionSource, /SWIDNICA_PILOT_BOUNDS/);
 });
 
 test('OSM route data is rendered as vector relations with source metadata and ODbL attribution', () => {
-  assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
+  assert.match(page, /Piesze szlaki OSM — test Świdnica i okolice/);
   assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
-  assert.match(page, /regionalny wyciąg BBBike — Dolny Śląsk/);
+  assert.match(page, /regionalny wyciąg BBBike/);
   assert.match(page, /openstreetmap\.org\/copyright/);
   assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
   assert.match(moduleSource, /renderOsmRoutePreview/);
@@ -157,7 +157,7 @@ test('regional snapshot includes only pedestrian route tags and exposes colour a
   assert.match(page, /osmRouteSearch/);
   assert.match(page, /osmColourFilter/);
   assert.match(page, /osmNetworkStatus/);
-  assert.match(moduleSource, /DOLNOSLASKIE_CENTER/);
+  assert.match(moduleSource, /SWIDNICA_CENTER/);
 });
 
 
