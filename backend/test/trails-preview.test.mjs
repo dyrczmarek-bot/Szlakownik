@@ -5,6 +5,7 @@ import vm from 'node:vm';
 const server = await readFile(new URL('../src/server.mjs', import.meta.url), 'utf8');
 const page = await readFile(new URL('../public/trails-preview.html', import.meta.url), 'utf8');
 const moduleSource = await readFile(new URL('../public/trails-preview.mjs', import.meta.url), 'utf8');
+const pathfinderBrowserSource = await readFile(new URL('../public/trails-preview-pathfinder.mjs', import.meta.url), 'utf8');
 const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
 const retryAfterSource = await readFile(new URL('../src/retry-after.mjs', import.meta.url), 'utf8');
 const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs', import.meta.url), 'utf8');
@@ -151,4 +152,26 @@ test('Retry-After helper handles seconds, HTTP dates and fallback', async () => 
   assert.equal(helper.parseRetryAfterMs('Thu, 01 Jan 1970 00:00:10 GMT', 20_000), 0);
   assert.equal(helper.parseRetryAfterMs(null, 0), 60_000);
   assert.equal(helper.parseRetryAfterMs('not-a-date', 0), 60_000);
+});
+
+
+test('graph pathfinder is served only to the authorized operator preview', () => {
+  assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
+  assert.match(server, /path === '\/trails-preview-pathfinder\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /findOsmTrailPath/);
+  assert.match(server, /network: trailNetwork\.network/);
+  assert.match(page, /id="pickTrailStart"/);
+  assert.match(page, /id="pickTrailEnd"/);
+  assert.match(page, /id="calculateTrailPath"/);
+  assert.match(page, /id="trailSnapRadius"/);
+  assert.match(moduleSource, /import \{ findOsmTrailPath \} from '\.\/trails-preview-pathfinder\.mjs'/);
+  assert.match(moduleSource, /data-select-osm-route/);
+  assert.match(moduleSource, /map\.on\('click', handleTrailMapClick\)/);
+  assert.match(moduleSource, /Wyznaczono przebieg/);
+  assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
+});
+
+test('browser pathfinder source parses as JavaScript and shares the tested graph algorithm', () => {
+  assert.match(pathfinderBrowserSource, /export function findOsmTrailPath/);
+  assert.doesNotThrow(() => new vm.Script(pathfinderBrowserSource, { filename: 'trails-preview-pathfinder.mjs' }));
 });
