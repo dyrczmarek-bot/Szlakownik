@@ -395,7 +395,7 @@ async function loadOsmTrailsForCurrentView() {
   const east = bounds.getEast();
   const north = bounds.getNorth();
   if (map.getZoom() < 11) {
-    setOsmStatus('Przybliż mapę do poziomu 11 lub większego, aby pobrać mały wycinek szlaków.', 'error');
+    setOsmStatus('Przybliż mapę do poziomu 11 lub większego, aby wczytać mały wycinek szlaków.', 'error');
     return;
   }
   if (![west, south, east, north].every(Number.isFinite)) {
@@ -445,8 +445,7 @@ async function loadOsmTrailsForCurrentView() {
       );
     } else {
       setOsmStatus(
-        'Wczytano ' + payload.featureCount + ' relacji z regionalnego pakietu OSM. Liczba relacji w widocznym obszarze: ' + payload.routeRelationCount +
-        ' relacji znalezionych). Brak geometrii: ' + payload.relationsWithoutGeometry +
+        'Wczytano ' + payload.featureCount + ' relacji pieszych z regionalnego pakietu OSM. Brak geometrii w obszarze: ' + payload.relationsWithoutGeometry +
         '. Data wyciągu źródłowego: ' + (payload.sourceLastModified || acquired) +
         '. Wczytanie nie odpytuje zewnętrznego API. Linie są wyświetlane tylko w tej sesji — nie zostały zapisane ani przesłane do galerii.',
         'success'
