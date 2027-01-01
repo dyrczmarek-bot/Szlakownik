@@ -83,5 +83,5 @@ test('BDL layer attribution and source caveats remain visible to the user', () =
   assert.match(page, /Metadane warstwy BDL/);
   assert.match(page, /nie są automatycznie szlakami PTTK/);
   assert.match(moduleSource, /Rekord BDL — źródło uzupełniające/);
-  assert.match(moduleSource, /nie jest potwierdzeniem zarządzania przez PTTK/);
+  assert.match(moduleSource, /nie jest potwierdzenie zarządzania przez PTTK/);
 });
