@@ -44,7 +44,7 @@ test('trail source audit records source status, reuse rules, and the separation 
   assert.match(dataSources, /OpenStreetMap — ogólnopolska warstwa otwarta/);
   assert.match(dataSources, /Waymarked Trails — gotowa wizualizacja/);
   assert.match(dataSources, /Bank Danych o Lasach — wektorowe źródło ścieżek konnych/);
-  assert.match(dataSources, /nie jest dowodem zarządzania przez PTTK/);
+  assert.match(dataSources, /sam tag nie jest dowodem zarządzania przez PTTK/);
   assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
 });
 
@@ -83,7 +83,7 @@ test('BDL layer attribution and source caveats remain visible to the user', () =
   assert.match(page, /Metadane warstwy BDL/);
   assert.match(page, /Nie wolno traktować jej rekordów jako pieszych szlaków PTTK/);
   assert.match(moduleSource, /Rekord BDL — ścieżka konna/);
-  assert.match(moduleSource, /nie jest potwierdzenie zarządzania przez PTTK/);
+  assert.match(moduleSource, /To nie jest pieszy szlak PTTK ani potwierdzenie aktualnego oznakowania w terenie/);
 });
 
 
