@@ -94,10 +94,6 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
                         "members": members,
                         "tags": relation_tags,
                     }
-                    if element.attrib.get("version"):
-                        relation["version"] = int(element.attrib["version"])
-                    if element.attrib.get("timestamp"):
-                        relation["timestamp"] = element.attrib["timestamp"]
                     route_relations.append(relation)
 
         if object_type in {'node', 'way', 'relation'}:
