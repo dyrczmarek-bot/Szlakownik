@@ -67,6 +67,14 @@ const PANORAMA_STITCHING_SCRIPT = await readFile(
   new URL('../public/panorama-stitching.mjs', import.meta.url),
   'utf8'
 );
+const TRAILS_PREVIEW_HTML = await readFile(
+  new URL('../public/trails-preview.html', import.meta.url),
+  'utf8'
+);
+const TRAILS_PREVIEW_SCRIPT = await readFile(
+  new URL('../public/trails-preview.mjs', import.meta.url),
+  'utf8'
+);
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -87,6 +95,22 @@ function html(res, status, body) {
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     'permissions-policy': 'camera=(self), microphone=(), geolocation=()',
+    'x-frame-options': 'DENY',
+    'x-robots-tag': 'noindex, nofollow, noarchive',
+    'referrer-policy': 'no-referrer',
+    'cross-origin-resource-policy': 'same-origin'
+  });
+  res.end(body);
+}
+
+function trailsPreviewHtml(res, status, body) {
+  res.writeHead(status, {
+    'content-type': 'text/html; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self'; img-src 'self' data: https://unpkg.com https://tile.openstreetmap.org https://tile.waymarkedtrails.org; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
     'x-frame-options': 'DENY',
     'x-robots-tag': 'noindex, nofollow, noarchive',
     'referrer-policy': 'no-referrer',
@@ -1287,6 +1311,24 @@ async function handle(req, res) {
   if (req.method === 'GET' && path === '/panorama-preview') {
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     return html(res, 200, PANORAMA_PREVIEW_HTML);
+  }
+  if (req.method === 'GET' && path === '/trails-preview') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    return trailsPreviewHtml(res, 200, TRAILS_PREVIEW_HTML);
+  }
+  if (req.method === 'GET' && path === '/trails-preview.mjs') {
+    if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
+    const body = Buffer.from(TRAILS_PREVIEW_SCRIPT);
+    res.writeHead(200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-resource-policy': 'same-origin'
+    });
+    return res.end(body);
   }
   if (req.method === 'GET' && path === '/panorama-preview.mjs') {
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);

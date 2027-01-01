@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+const server = await readFile(new URL('../src/server.mjs', import.meta.url), 'utf8');
+const page = await readFile(new URL('../public/trails-preview.html', import.meta.url), 'utf8');
+const moduleSource = await readFile(new URL('../public/trails-preview.mjs', import.meta.url), 'utf8');
+const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
+
+test('private trail preview is served only after operator preview authorization', () => {
+  assert.match(server, /const TRAILS_PREVIEW_HTML = await readFile/);
+  assert.match(server, /const TRAILS_PREVIEW_SCRIPT = await readFile/);
+  assert.match(server, /path === '\/trails-preview'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /path === '\/trails-preview\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /function trailsPreviewHtml\(res, status, body\)/);
+  assert.match(server, /https:\/\/tile\.waymarkedtrails\.org/);
+  assert.match(server, /https:\/\/tile\.openstreetmap\.org/);
+});
+
+test('preview page presents the OSM hiking layer as optional and explains its limits', () => {
+  assert.match(page, /Szlakownik — test mapy szlaków Polski/);
+  assert.match(page, /toggleHikingOverlay/);
+  assert.match(page, /Pokaż całą Polskę/);
+  assert.match(page, /nie kompletny ani urzędowy rejestr szlaków PTTK/);
+  assert.match(page, /© OpenStreetMap contributors/);
+  assert.match(page, /waymarkedtrails\.org/);
+  assert.match(page, /PTTK — wybór regionu/);
+});
+
+test('preview map uses the official OSM base tiles and attributed Waymarked Trails overlay', () => {
+  assert.match(moduleSource, /https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png/);
+  assert.match(moduleSource, /https:\/\/tile\.waymarkedtrails\.org\/hiking\/\{z\}\/\{x\}\/\{y\}\.png/);
+  assert.match(moduleSource, /CC BY-SA 3\.0 DE/);
+  assert.match(moduleSource, /OpenStreetMap contributors/);
+  assert.match(moduleSource, /setView\(POLAND_CENTER, POLAND_ZOOM\)/);
+  assert.match(moduleSource, /map\.hasLayer\(hikingRoutesLayer\)/);
+  assert.doesNotMatch(moduleSource, /fetch\s*\(/);
+  assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
+});
+
+test('trail source audit records source status, reuse rules, and the separation between official and community data', () => {
+  assert.match(dataSources, /PTTK — źródło do potwierdzania/);
+  assert.match(dataSources, /OpenStreetMap — ogólnopolska warstwa otwarta/);
+  assert.match(dataSources, /Waymarked Trails — gotowa wizualizacja/);
+  assert.match(dataSources, /Bank Danych o Lasach — źródło uzupełniające/);
+  assert.match(dataSources, /nie jest dowodem zarządzania przez PTTK/);
+  assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
+});
+
+test('trail preview browser module has valid JavaScript syntax', () => {
+  assert.doesNotThrow(() => new vm.Script(moduleSource, { filename: 'trails-preview.mjs' }));
+});

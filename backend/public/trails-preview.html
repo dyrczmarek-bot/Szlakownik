@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Szlakownik — test warstwy szlaków Polski</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f3f6f2;color:#1b3528}
+*{box-sizing:border-box}
+body{margin:0;padding:14px 12px calc(22px + env(safe-area-inset-bottom))}
+main{max-width:920px;margin:0 auto}
+header{margin:0 0 12px}
+h1{font-size:1.35rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1rem;margin:14px 0 6px}
+p{margin:7px 0;line-height:1.45}
+.note{font-size:.87rem;color:#596b60}
+.card{background:#fff;border:1px solid #dce5dc;border-radius:13px;padding:13px;margin:10px 0}
+#map{width:100%;height:min(66dvh,680px);min-height:390px;border:1px solid #cbd6cc;border-radius:12px;overflow:hidden;background:#e8eee8}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{min-height:46px;border:1px solid #b8c9bc;border-radius:10px;background:#f4f8f3;color:#193e2b;padding:10px 14px;font:inherit;font-weight:750}
+button.primary{background:#17603f;color:#fff;border-color:#17603f}
+button[aria-pressed="true"]{background:#245d3e;color:#fff;border-color:#245d3e}
+.status{padding:10px 12px;border-radius:9px;background:#eef3ed;font-size:.88rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.status[data-state="error"]{background:#fff0eb;color:#8a321e}
+.status[data-state="success"]{background:#e8f5e9;color:#245b36}
+.source-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
+.source-links a{display:block;padding:10px;border:1px solid #dce5dc;border-radius:9px;color:#24553a;background:#fafcf9;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.warning{border-left:4px solid #c18b26;background:#fff9e9;padding:10px 12px;border-radius:7px;color:#5d4b28;font-size:.86rem}
+footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
+.leaflet-control-attribution{font-size:10px!important}
+@media(max-width:520px){body{padding:10px 8px}#map{height:62dvh;min-height:360px}.card{padding:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>🥾 Szlakownik — test mapy szlaków Polski</h1>
+<p class="note">Prywatny podgląd techniczny źródeł. Nie zmienia głównej aplikacji i nie zapisuje danych.</p>
+</header>
+<section class="card">
+<h2>Warstwa oznakowanych szlaków pieszych</h2>
+<p class="note">Warstwa pochodzi z projektu Waymarked Trails i danych OpenStreetMap. Pokazuje relacje oznakowanych tras pieszych rozpoznane jako <code>route=foot</code>, <code>route=walking</code> lub <code>route=hiking</code>.</p>
+<div class="actions">
+<button id="toggleHikingOverlay" class="primary" type="button" aria-pressed="false">Włącz oznakowane szlaki OSM</button>
+<button id="resetPoland" type="button">Pokaż całą Polskę</button>
+</div>
+<div id="trailStatus" class="status" role="status" aria-live="polite">Mapa gotowa. Włącz warstwę, aby zobaczyć przebiegi szlaków zapisane w OpenStreetMap.</div>
+</section>
+<div id="map" aria-label="Mapa oznakowanych szlaków pieszych w Polsce"></div>
+<p class="note">Atrybucja warstwy szlaków: © waymarkedtrails.org, © OpenStreetMap contributors, CC BY-SA 3.0 DE. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Warunki danych OpenStreetMap</a>.</p>
+<section class="card">
+<h2>Co dokładnie pokazuje ta mapa?</h2>
+<p>To warstwa społecznościowa OSM, a nie kompletny ani urzędowy rejestr szlaków PTTK. Pokrycie i aktualność zależą od mapujących. Część lokalnych szlaków może nie być jeszcze opisana jako relacja. Linia na mapie nie potwierdza sama w sobie aktualnego oznakowania w terenie.</p>
+<div class="warning">Nie traktuj tej warstwy jako jedynego źródła bezpieczeństwa ani jako potwierdzenia, że szlak jest aktualnie drożny. Przed wyjściem sprawdź oznakowanie, komunikaty zarządcy i warunki terenowe.</div>
+<h2>Źródła do dalszej weryfikacji</h2>
+<div class="source-links">
+<a href="https://szlaki.pttk.pl/" target="_blank" rel="noopener noreferrer">PTTK — wybór regionu i mapy regionalne ↗</a>
+<a href="https://dolnoslaskie.szlaki.pttk.pl/mapa" target="_blank" rel="noopener noreferrer">PTTK — mapa Dolnego Śląska ↗</a>
+<a href="https://hiking.waymarkedtrails.org/" target="_blank" rel="noopener noreferrer">Waymarked Trails — mapa i szczegóły tras ↗</a>
+<a href="https://bdl.lasy.gov.pl/portal/uslugi-ogc" target="_blank" rel="noopener noreferrer">Bank Danych o Lasach — usługi OGC ↗</a>
+</div>
+</section>
+<footer>Szlakownik • prototyp prywatny • źródła i ograniczenia opisane w panelu</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="/trails-preview.mjs"></script>
+</body>
+</html>
