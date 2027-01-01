@@ -1,7 +1,7 @@
 function asId(value) {
   if (value === null || value === undefined || value === '') return null;
   const id = String(value);
-  return /^\\d+$/.test(id) ? id : null;
+  return /^\d+$/.test(id) ? id : null;
 }
 
 function haversineMeters(a, b) {
@@ -121,7 +121,8 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
         const distanceMeters = haversineMeters(a, b);
         if (!Number.isFinite(distanceMeters) || distanceMeters <= 0) continue;
 
-        const key = wayId + ':' + index + ':' + [from, to].sort().join(':');
+        // The same physical OSM way segment may be a member of multiple routes.
+        const key = wayId + ':' + [from, to].sort().join(':');
         let edge = edgesByKey.get(key);
         if (!edge) {
           edge = {
