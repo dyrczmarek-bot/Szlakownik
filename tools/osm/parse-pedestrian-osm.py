@@ -90,7 +90,8 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
                         relation["timestamp"] = element.attrib["timestamp"]
                     route_relations.append(relation)
 
-        element.clear()
+        if object_type in {'node', 'way', 'relation'}:
+            element.clear()
 
     needed_way_ids = {
         str(member["ref"])
