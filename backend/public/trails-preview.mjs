@@ -283,7 +283,7 @@ function calculateSelectedTrailPath() {
   if (result.status !== 'ok') {
     trailPathLineLayer.clearLayers();
     const restrictionNote = result.excludedRestrictedWayCount > 0
-      ? ' Pominięto odcinki z jawnym zakazem ruchu pieszego: ' + result.excludedRestrictedWayCount + '.'
+      ? ' Pominięto odcinki z ograniczeniami dostępu dla pieszych: ' + result.excludedRestrictedWayCount + '.'
       : '';
     setTrailPathStatus((result.reason || 'Nie udało się wyznaczyć przebiegu.') + restrictionNote, 'error');
     return;
@@ -306,7 +306,7 @@ function calculateSelectedTrailPath() {
   if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
   setTrailPathStatus('Wyznaczono przebieg: ' + distanceLabel + ', ' +
     result.nodeIds.length + ' węzłów. Wykorzystane relacje: ' + names.join(', ') +
-    '. Pominięte odcinki z jawnym zakazem ruchu pieszego: ' + result.excludedRestrictedWayCount +
+    '. Pominięte odcinki z ograniczeniami dostępu dla pieszych: ' + result.excludedRestrictedWayCount +
     '. Wynik opiera się na geometrii OSM i nie potwierdza drożności ani bezpieczeństwa w terenie; to jeszcze nie jest prowadzenie nawigacyjne.', 'success');
 }
 
