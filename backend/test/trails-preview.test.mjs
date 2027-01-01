@@ -63,7 +63,10 @@ test('trail preview browser module has valid JavaScript syntax', () => {
 
 test('BDL vector query route is operator-protected, spatially bounded, and non-persistent', () => {
   assert.match(server, /path === '\/trails-preview-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
+  assert.match(server, /bounds\.west < SWIDNICA_PILOT_BOUNDS\.west/);
+  assert.match(server, /bounds\.east > SWIDNICA_PILOT_BOUNDS\.east/);
+  assert.match(server, /bounds\.south < SWIDNICA_PILOT_BOUNDS\.south/);
+  assert.match(server, /bounds\.north > SWIDNICA_PILOT_BOUNDS\.north/);
   assert.match(server, /width > 1\.2 \|\| height > 1\.2/);
   assert.match(server, /resultRecordCount: '1500'/);
   assert.match(server, /returnGeometry: 'true'/);
