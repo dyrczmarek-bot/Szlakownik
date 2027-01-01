@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildOsmTrailNetwork } from '../src/osm-trail-network.mjs';
-import { filterPedestrianTrailSnapshot, DOLNOSLASKIE_BOUNDS } from '../src/osm-trail-region.mjs';
+import { filterPedestrianTrailSnapshot, DOLNOSLASKIE_BOUNDS, SWIDNICA_PILOT_BOUNDS } from '../src/osm-trail-region.mjs';
 
 const point = (lon, lat) => ({ lon, lat });
 
@@ -73,6 +73,13 @@ test('rejects malformed snapshot and invalid bounds', () => {
   assert.throws(() => filterPedestrianTrailSnapshot(makeSnapshot(), {
     west: 16.1, south: 50, east: 16, north: 50.1
   }), /Invalid map bounds/);
+});
+
+test('Świdnica pilot window is bounded and includes the local test area', () => {
+  assert.ok(16.49 >= SWIDNICA_PILOT_BOUNDS.west && 16.49 <= SWIDNICA_PILOT_BOUNDS.east);
+  assert.ok(50.84 >= SWIDNICA_PILOT_BOUNDS.south && 50.84 <= SWIDNICA_PILOT_BOUNDS.north);
+  assert.ok(15.0 < SWIDNICA_PILOT_BOUNDS.west);
+  assert.ok(17.0 > SWIDNICA_PILOT_BOUNDS.east);
 });
 
 test('Dolnośląskie coverage includes Świdnica but excludes remote Poland areas', () => {
