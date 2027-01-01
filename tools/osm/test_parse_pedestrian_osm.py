@@ -74,7 +74,7 @@ class PedestrianOsmParserTests(unittest.TestCase):
         self.assertEqual(set(way["tags"]), {"access", "foot"})
         hiking = next(item for item in elements if item["type"] == "relation" and item["id"] == 100)
         self.assertEqual(hiking["members"], [{"type": "way", "ref": 10, "role": "backward"}])
-        self.assertEqual(hiking["version"], 4)
+        self.assertNotIn("version", hiking)
         self.assertNotIn("timestamp", hiking)
         self.assertEqual(set(hiking["tags"]), {"type", "route", "name"})
 
