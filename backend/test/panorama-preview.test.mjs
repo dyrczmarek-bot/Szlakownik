@@ -155,6 +155,15 @@ test('the feature-aligned spherical panorama renderer uses all 38 local frames',
   assert.match(source, /createObjectURL\(result\.blob\)/);
 });
 
+test('camera preflight is visible on the session start screen before starting a capture series', async () => {
+  const source = await readFile(moduleUrl, 'utf8');
+  assert.match(source, /cameraDiagnosticPanel\.append\([\s\S]*?cameraDiagnosticButton/);
+  assert.match(source, /sessionPanel\.append\(cameraDiagnosticPanel\)/);
+  assert.doesNotMatch(source, /reviewSummary\.after\(cameraDiagnosticPanel\)/);
+  assert.match(source, /Sprawdź aparat bez robienia zdjęć/);
+  assert.match(source, /Pokaż wszystkie dostępne kamery/);
+});
+
 test('new camera frames retain their orientation reading locally for later panorama refinement', async () => {
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /async function saveFrame\(\s*sessionId,\s*index,\s*blob,\s*width,\s*height,\s*orientation = null,\s*cameraInfo = null\s*\)/);
