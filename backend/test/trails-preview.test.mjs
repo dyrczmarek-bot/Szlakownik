@@ -93,3 +93,34 @@ test('BDL trail preview explicitly identifies the exposed WMS route group as equ
   assert.match(dataSources, /wyłącznie przez podwarstwę „ścieżka konna”/);
   assert.match(dataSources, /Nie jest ono źródłem ogólnopolskiej sieci szlaków pieszych/);
 });
+
+
+test('OSM route query is operator-protected, spatially bounded, and manually rate-limited', () => {
+  assert.match(server, /path === '\/trails-preview-osm-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
+  assert.match(server, /width > 0\.4 \|\| height > 0\.4/);
+  assert.match(server, /osmTrailQueryTimestamps/);
+  assert.match(server, /now - previousRequestAt < 15_000/);
+  assert.match(server, /route.*hiking\|foot/);
+  assert.match(server, /out body;>;out geom qt/);
+  assert.match(server, /https:\/\/overpass\.private\.coffee\/api\/interpreter/);
+  assert.match(server, /Buffer\.byteLength\(raw, 'utf8'\) > 12 \* 1024 \* 1024/);
+  assert.match(server, /license: 'ODbL 1\.0'/);
+});
+
+test('OSM route data is rendered as vector relations with source metadata and ODbL attribution', () => {
+  assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
+  assert.match(page, /Pobierz piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /OpenStreetMap contributors, licencja ODbL 1\.0/);
+  assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
+  assert.match(moduleSource, /osmTrailsLayer\.addData/);
+  assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
+  assert.match(moduleSource, /Operator \(tag OSM\)/);
+  assert.match(moduleSource, /Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK/);
+  assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
+});
+
+test('OSM relation route scope includes pedestrian hiking values only', () => {
+  assert.match(server, /\['hiking', 'foot'\]\.includes\(element\.tags\?\.route\)/);
+  assert.doesNotMatch(server, /route\"\]\[\"route\"~\"\^\(hiking\|foot\|horse\)/);
+});
