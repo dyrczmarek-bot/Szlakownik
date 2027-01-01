@@ -77,14 +77,26 @@ jobs:
           echo "BBBike HTTPS source and content length verified; SHA-256 recorded."
           ls -lh /tmp/szlakownik-osm/dolnoslaskie.osm.pbf
 
+      - name: Strip contributor and version metadata from the temporary PBF
+        run: |
+          set -euo pipefail
+          # The raw BBBike PBF is transient on this runner only.
+          # Strip metadata before filtering or parsing; the sanitized PBF keeps OSM object IDs only.
+          osmium cat \
+            -c version -c timestamp -c changeset -c uid -c user \
+            -f pbf,add_metadata=false \
+            -o /tmp/szlakownik-osm/dolnoslaskie-sanitized.osm.pbf \
+            /tmp/szlakownik-osm/dolnoslaskie.osm.pbf
+
       - name: Keep only pedestrian route relations and their referenced OSM objects
         run: |
           set -euo pipefail
           osmium tags-filter \
-            /tmp/szlakownik-osm/dolnoslaskie.osm.pbf \
+            /tmp/szlakownik-osm/dolnoslaskie-sanitized.osm.pbf \
             r/route=hiking,foot,walking \
             -o /tmp/szlakownik-osm/pedestrian-routes.osm.pbf
           osmium cat \
+            -f osm,add_metadata=false \
             /tmp/szlakownik-osm/pedestrian-routes.osm.pbf \
             -o /tmp/szlakownik-osm/pedestrian-routes.osm
 
