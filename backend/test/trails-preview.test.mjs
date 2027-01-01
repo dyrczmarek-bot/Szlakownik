@@ -43,7 +43,7 @@ test('trail source audit records source status, reuse rules, and the separation 
   assert.match(dataSources, /PTTK — źródło do potwierdzania/);
   assert.match(dataSources, /OpenStreetMap — ogólnopolska warstwa otwarta/);
   assert.match(dataSources, /Waymarked Trails — gotowa wizualizacja/);
-  assert.match(dataSources, /Bank Danych o Lasach — wektorowe źródło uzupełniające/);
+  assert.match(dataSources, /Bank Danych o Lasach — wektorowe źródło ścieżek konnych/);
   assert.match(dataSources, /nie jest dowodem zarządzania przez PTTK/);
   assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
 });
@@ -79,7 +79,7 @@ test('BDL vector pilot is manual, limited to current map extent, and does not pe
 });
 
 test('BDL layer attribution and source caveats remain visible to the user', () => {
-  assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, warstwa „Szlaki turystyczne” \(ID 61\)/);
+  assert.match(page, /Źródło geometrii wektorowej BDL: Bank Danych o Lasach, usługa „Szlaki turystyczne”/);
   assert.match(page, /Metadane warstwy BDL/);
   assert.match(page, /Nie wolno traktować jej rekordów jako pieszych szlaków PTTK/);
   assert.match(moduleSource, /Rekord BDL — ścieżka konna/);
@@ -91,5 +91,5 @@ test('BDL trail preview explicitly identifies the exposed WMS route group as equ
   assert.match(page, /„ścieżka konna”/);
   assert.match(page, /Nie jest to ogólnopolska baza szlaków pieszych/);
   assert.match(dataSources, /wyłącznie przez podwarstwę „ścieżka konna”/);
-  assert.match(dataSources, /nie jest ono źródłem ogólnopolskiej sieci szlaków pieszych/);
+  assert.match(dataSources, /Nie jest ono źródłem ogólnopolskiej sieci szlaków pieszych/);
 });
