@@ -52,7 +52,7 @@ test('trail source audit records source status, reuse rules, and the separation 
 });
 
 test('trail preview browser module has valid JavaScript syntax', () => {
-  assert.doesNotThrow(() => new vm.Script(moduleSource.replace(/^import\\s+\\{[^}]+\\}\\s+from\\s+['\"][^'\"]+['\"];?\\s*/m, ''), { filename: 'trails-preview.mjs' }));
+  assert.doesNotThrow(() => new vm.Script(moduleSource.split(String.fromCharCode(10)).filter(line => !line.startsWith('import ')).join(String.fromCharCode(10)), { filename: 'trails-preview.mjs' }));
 });
 
 
@@ -173,5 +173,5 @@ test('graph pathfinder is served only to the authorized operator preview', () =>
 
 test('browser pathfinder source parses as JavaScript and shares the tested graph algorithm', () => {
   assert.match(pathfinderBrowserSource, /export function findOsmTrailPath/);
-  assert.doesNotThrow(() => new vm.Script(pathfinderBrowserSource.replace(/^export\\s+/gm, ''), { filename: 'trails-preview-pathfinder.mjs' }));
+  assert.doesNotThrow(() => new vm.Script(pathfinderBrowserSource.replaceAll('export function ', 'function '), { filename: 'trails-preview-pathfinder.mjs' }));
 });
