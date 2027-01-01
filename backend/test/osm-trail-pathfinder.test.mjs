@@ -32,11 +32,8 @@ function sampleNetwork() {
 
 test('finds a continuous shortest path over selected route relations and their shared node', () => {
   const result = findOsmTrailPath(sampleNetwork(), {
-    startNodeId: '1',
-    endNodeId: '5',
-    routeRelationIds: ['100', '200']
+    startNodeId: '1', endNodeId: '5', routeRelationIds: ['100', '200']
   });
-
   assert.equal(result.status, 'ok');
   assert.deepEqual(result.nodeIds, ['1', '2', '3', '4', '5']);
   assert.deepEqual(result.routeRelationIds, ['100', '200']);
@@ -48,11 +45,8 @@ test('finds a continuous shortest path over selected route relations and their s
 
 test('does not silently switch to a route that was not selected', () => {
   const result = findOsmTrailPath(sampleNetwork(), {
-    startNodeId: '1',
-    endNodeId: '5',
-    routeRelationIds: ['100']
+    startNodeId: '1', endNodeId: '5', routeRelationIds: ['100']
   });
-
   assert.equal(result.status, 'unreachable');
 });
 
@@ -60,29 +54,36 @@ test('does not invent a connection from geometric crossings', () => {
   const network = sampleNetwork();
   network.features.push({
     type: 'Feature',
-    properties: {
-      osmId: '400',
-      memberWays: [{ wayId: '40', nodeIds: ['6', '7'] }]
-    }
+    properties: { osmId: '400', memberWays: [{ wayId: '40', nodeIds: ['6', '7'] }] }
   });
   network.network.nodes.push(
     { id: '6', lon: 16.001, lat: 50.001 },
     { id: '7', lon: 16.002, lat: 49.999 }
   );
-
   const result = findOsmTrailPath(network, {
-    startNodeId: '1',
-    endNodeId: '7',
-    routeRelationIds: ['100', '400']
+    startNodeId: '1', endNodeId: '7', routeRelationIds: ['100', '400']
   });
   assert.equal(result.status, 'unreachable');
+});
+
+test('merges route membership for the same physical OSM way segment', () => {
+  const network = sampleNetwork();
+  network.features.push({
+    type: 'Feature',
+    properties: { osmId: '201', memberWays: [{ wayId: '20', nodeIds: ['4', '5'] }] }
+  });
+  const result = findOsmTrailPath(network, {
+    startNodeId: '1', endNodeId: '5', routeRelationIds: ['100', '200', '201']
+  });
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(result.edges.at(-1).routeRelationIds, ['200', '201']);
+  assert.deepEqual(result.routeRelationIds, ['100', '200', '201']);
 });
 
 test('returns explicit validation statuses for missing route selection and nodes', () => {
   assert.equal(findOsmTrailPath(sampleNetwork(), {
     startNodeId: '1', endNodeId: '5', routeRelationIds: []
   }).status, 'invalid_selection');
-
   assert.equal(findOsmTrailPath(sampleNetwork(), {
     startNodeId: '1', endNodeId: '999', routeRelationIds: ['100']
   }).status, 'node_not_found');
@@ -90,13 +91,29 @@ test('returns explicit validation statuses for missing route selection and nodes
 
 test('handles identical start and end nodes without creating artificial distance', () => {
   const result = findOsmTrailPath(sampleNetwork(), {
-    startNodeId: '1',
-    endNodeId: '1',
-    routeRelationIds: ['100']
+    startNodeId: '1', endNodeId: '1', routeRelationIds: ['100']
   });
   assert.equal(result.status, 'ok');
   assert.deepEqual(result.nodeIds, ['1']);
   assert.deepEqual(result.coordinates, [[16, 50]]);
   assert.equal(result.edges.length, 0);
   assert.equal(result.totalDistanceMeters, 0);
+});
+
+test('never bridges a missing geometry coordinate inside an OSM way', () => {
+  const network = buildOsmTrailNetwork([
+    {
+      type: 'relation', id: 900,
+      members: [{ type: 'way', ref: 90, role: '' }],
+      tags: { type: 'route', route: 'hiking', name: 'Przerwa geometrii' }
+    },
+    {
+      type: 'way', id: 90, nodes: [91, 92, 93, 94, 95],
+      geometry: [point(16, 50), point(16.001, 50), { lon: 'bad', lat: 50 }, point(16.003, 50), point(16.004, 50)]
+    }
+  ]);
+  const result = findOsmTrailPath(network, {
+    startNodeId: '92', endNodeId: '94', routeRelationIds: ['900']
+  });
+  assert.equal(result.status, 'unreachable');
 });
