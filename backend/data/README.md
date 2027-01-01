@@ -1,7 +1,7 @@
-# Regionalny pakiet pieszych szlaków OSM — Dolny Śląsk
+# Pakiet testowy pieszych szlaków OSM — Świdnica i okolice
 
-Plik `pedestrian-trails-swidnica.json.gz` jest generowany automatycznie przez workflow
-`Build BBBike Dolnośląskie pedestrian OSM snapshot` z publicznego pliku PBF BBBike:
+Plik `pedestrian-trails-swidnica.json.gz` jest generowany przez workflow GitHub Actions
+`Build BBBike Dolnośląskie pedestrian OSM snapshot` z regionalnego PBF BBBike dla województwa dolnośląskiego, a następnie przycinany do obszaru testowego obejmującego Świdnicę i okolice:
 
 - strona źródła: https://data.bbbike.org/osm/region/europe/poland/dolnoslaskie/
 - plik źródłowy: https://data.bbbike.org/osm/pbf/region/europe/poland/dolnoslaskie.osm.pbf
@@ -12,7 +12,8 @@ Plik `pedestrian-trails-swidnica.json.gz` jest generowany automatycznie przez wo
 
 Pakiet zawiera wyłącznie piesze relacje `type=route` z tagiem `route=hiking`, `route=foot` lub
 `route=walking`, powiązane odcinki `way`, identyfikatory węzłów i współrzędne potrzebne do grafu.
-Dane konne nie są filtrowane ani używane przez ten pakiet.
+Zakres jest celowo ograniczony do prostokąta testowego: west 16.15, south 50.60, east 16.85,
+north 51.10 (WGS84). Nie jest to pełna baza Dolnego Śląska ani Polski.
 
 Surowy plik PBF BBBike może zawierać metadane kontrybutorów. Workflow usuwa przed filtrowaniem
 i parsowaniem atrybuty `user`, `uid`, `changeset`, `version` i `timestamp` przy użyciu
@@ -33,6 +34,4 @@ licencja i atrybucja są zapisane również wewnątrz wygenerowanego pakietu.
 To nie jest oficjalny ani kompletny rejestr PTTK. Relacje OSM nie potwierdzają aktualnego
 oznakowania, zarządcy, prawa przejścia, drożności ani bezpieczeństwa w terenie.
 
-Aktualizacja: ręczne uruchomienie workflow GitHub Actions; przed każdą aktualizacją sprawdź
-aktualne warunki BBBike i zgodność licencyjną. Podgląd na Render odczytuje ten pakiet lokalnie
-i nie odpytuje Overpass ani BBBike podczas wczytywania mapy.
+Aktualizacja: workflow GitHub Actions po zmianach w zaufanej gałęzi testowej; aktualizacja danych jest osobnym procesem z kontrolą SHA-256, czyszczeniem metadanych i testami. Przed każdą aktualizacją sprawdź aktualne warunki BBBike i zgodność licencyjną. Podgląd na Render odczytuje ten pakiet lokalnie i nie odpytuje Overpass ani BBBike podczas wczytywania mapy.
