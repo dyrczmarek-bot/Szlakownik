@@ -159,7 +159,11 @@ test('new camera frames retain their orientation reading locally for later panor
   const source = await readFile(moduleUrl, 'utf8');
   assert.match(source, /async function saveFrame\(\s*sessionId,\s*index,\s*blob,\s*width,\s*height,\s*orientation = null,\s*cameraInfo = null\s*\)/);
   assert.match(source, /orientation,/);
-  assert.match(source, /const capturedOrientation = normalizeOrientation\(latestCaptureOrientation\)/);
+  assert.match(source, /const capturedOrientation = \{[\s\S]*?source: captureOrientationSource,[\s\S]*?absolute: true,[\s\S]*?capturedAt: Date\.now\(\)/);
+  assert.match(source, /manualOneXConfirmed: manualCameraConfirmation/);
+  assert.match(source, /captureWidth: frame\.width/);
+  assert.match(source, /cameraPreflightButton/);
+  assert.match(source, /manualCameraConfirmation/);
   assert.match(source, /orientationMatrix/);
   assert.match(source, /poseFromStoredOrientation/);
   assert.match(source, /record\.orientation \|\| null/);
