@@ -46,6 +46,8 @@ button[aria-pressed="true"]{background:#245d3e;color:#fff;border-color:#245d3e}
 .trail-path-options select{min-height:40px;border:1px solid #cbd6cc;border-radius:8px;padding:6px 9px;background:#fff;color:#1b3528;font:inherit}
 .osm-map-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;color:#31543d;font-size:.86rem;font-weight:700}
 .osm-map-options input{width:18px;height:18px;margin:0;accent-color:#17603f}
+.osm-map-options label{display:flex;align-items:center;gap:7px}
+.osm-topology-gap-note{font-size:.76rem;color:#76504b;font-weight:600}
 @media(max-width:520px){.osm-route-filters{grid-template-columns:1fr}}
 
 .source-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
@@ -121,6 +123,7 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 
 </section>
 <div class="osm-map-options"><label for="showOsmSwitchPoints"><input id="showOsmSwitchPoints" type="checkbox" checked> Pokaż żółte punkty wspólnych węzłów</label><span class="note">Wyłączenie ukrywa wyłącznie znaczniki — nie zmienia danych ani wyznaczania tras.</span></div>
+<div class="osm-map-options"><label for="showOsmTopologyGaps"><input id="showOsmTopologyGaps" type="checkbox"> Pokaż podejrzane przerwy topologiczne</label><span class="osm-topology-gap-note">Czerwone kropki i linia przerywana oznaczają końcówki bliskich odcinków bez wspólnego węzła. To wyłącznie diagnostyka — nie łączy trasy.</span></div>
 <div id="map" aria-label="Mapa pieszych szlaków Świdnicy i okolic OpenStreetMap"></div>
 <p class="note">Podkład mapowy: © OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Informacje o prawach i licencji OSM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Zgłoś błąd mapy</a>.</p>
 
