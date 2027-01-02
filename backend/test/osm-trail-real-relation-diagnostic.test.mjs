@@ -185,6 +185,13 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     end: {...endpoint(endNodeId), inSnapshotNetwork: networkNodeIds.has(endNodeId)},
     nearestCrossComponentPair,
     memberWayTopology,
+    allSnapshotRouteIds: allRouteRelationIds,
+    allRoutesPathStatus: allRoutesPath.status,
+    allRoutesPathRelationIds: allRoutesPath.routeRelationIds || [],
+    startSharedRouteMembership: switchPointMembership(startNodeId),
+    endSharedRouteMembership: switchPointMembership(endNodeId),
+    nearestGapNodeAMembership: switchPointMembership(nearestCrossComponentPair?.nodeA),
+    nearestGapNodeBMembership: switchPointMembership(nearestCrossComponentPair?.nodeB),
     sameComponent: Boolean(componentByNode.get(startNodeId) &&
       componentByNode.get(startNodeId) === componentByNode.get(endNodeId)),
     pathfinder: path
