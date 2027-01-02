@@ -205,4 +205,24 @@ test('finds an exact OSM diagnostic connector edge between consecutive relation 
   }]);
   assert.equal(notAdjacent.diagnosticConnectors.length, 0,
     'nearby endpoints separated by another OSM node are not a direct connector edge');
+
+  const missingEndpoint = buildOsmTrailNetwork([
+    {
+      type: 'relation', id: 953,
+      members: [
+        { type: 'way', ref: 954, role: '' },
+        { type: 'way', ref: 955, role: '' }
+      ],
+      tags: { type: 'route', route: 'hiking', name: 'Relation with missing endpoint' }
+    },
+    { type: 'way', id: 954, nodes: [11, 12], geometry: [point(16, 50), { lon: null, lat: null }] },
+    { type: 'way', id: 955, nodes: [13, 14], geometry: [point(16.00105, 50), point(16.002, 50)] }
+  ], 'test', [{
+    id: '532491244',
+    nodeIds: ['11', '13'],
+    geometry: [point(16, 50), point(16.00105, 50)],
+    tags: { highway: 'track', name: 'Hodowlana' }
+  }]);
+  assert.equal(missingEndpoint.diagnosticConnectors.length, 0,
+    'a missing OSM endpoint reference must not shift the endpoint inward to another member node');
 });
