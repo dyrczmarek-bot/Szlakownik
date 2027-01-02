@@ -250,17 +250,17 @@ function renderOsmTopologyGaps(visibleFeatures = osmRouteFeatures) {
 
 function formatOsmConnectorPopup(connector) {
   const tags = connector.connectorWayTags || {};
-  const footValue = String(tags.foot || '').trim();
-  const accessValue = String(tags.access || '').trim();
-  let accessStatus = 'Brak jawnych tagów foot/access — dostęp pieszy nie jest potwierdzony.';
-  if (footValue || accessValue) {
-    accessStatus = isFootAccessRestricted({
-      footTag: footValue,
-      accessTag: accessValue
-    })
-      ? 'Jawne tagi wskazują ograniczenie według filtra testowego Szlakownika.'
-      : 'Jawne tagi nie blokują odcinka według filtra testowego; nadal nie potwierdza to prawa ani bezpieczeństwa przejścia.';
-  }
+  const assessment = connector.accessAssessment || {
+    status: 'unconfirmed',
+    label: 'Dostęp pieszy niepotwierdzony',
+    sourceTag: null,
+    sourceValue: null,
+    reason: 'Brak oceny w tym zapisie snapshotu. Wymagana ręczna weryfikacja.',
+    requiresManualReview: true
+  };
+  const safeAssessmentStatus = ['allowed', 'blocked', 'unconfirmed'].includes(assessment.status)
+    ? assessment.status
+    : 'unconfirmed';
   const wayId = String(connector.connectorWayId || '');
   const wayUrl = /^\d+$/.test(wayId)
     ? '<a href="https://www.openstreetmap.org/way/' + encodeURIComponent(wayId) +
@@ -278,7 +278,12 @@ function formatOsmConnectorPopup(connector) {
     ' → ' + escapeHtml(connector.toNodeId) + '</p>' +
     '<p>Długość segmentu: ' + Number(connector.segmentDistanceMeters || 0).toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + ' m</p>' +
     tagsText +
-    '<p><strong>Dostęp:</strong> ' + escapeHtml(accessStatus) + '</p>' +
+    '<p><strong>Ocena dostępu pieszego:</strong> <span data-access-status="' + safeAssessmentStatus + '">' +
+      escapeHtml(assessment.label || 'Dostęp pieszy niepotwierdzony') + '</span></p>' +
+    '<p>' + escapeHtml(assessment.reason || 'Wymagana ręczna weryfikacja tagów dostępu.') + '</p>' +
+    '<p><strong>Źródło oceny:</strong> ' + escapeHtml(assessment.sourceTag || 'brak jawnego tagu') +
+      (assessment.sourceValue ? ' = ' + escapeHtml(assessment.sourceValue) : '') + '</p>' +
+    '<p style="font-size:11px">Ocena dotyczy wyłącznie jawnych tagów OSM. Nie potwierdza stanu prawnego ani bezpieczeństwa i nie dopuszcza łącznika do routingu.</p>' +
     wayUrl +
     '<p style="font-size:11px;margin-top:8px">Segment pochodzi z jawnego way OSM, którego sąsiednie node IDs odpowiadają obu końcom przerwy. Nie jest dopisywany do relacji, grafu ani wyznaczania tras.</p>';
 }
