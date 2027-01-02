@@ -164,6 +164,24 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     endNodeId,
     routeRelationIds: allRouteRelationIds
   });
+  const greenYellowPath = findOsmTrailPath({
+    features: snapshot.features,
+    network: { nodes: snapshot.network.nodes }
+  }, {
+    startNodeId,
+    endNodeId,
+    routeRelationIds: [relationId, '5626283']
+  });
+  const relationSummaries = (allRoutesPath.routeRelationIds || []).map(id => {
+    const item = snapshot.features.find(feature => String(feature.properties?.osmId) === String(id));
+    return {
+      osmId: String(id),
+      name: item?.properties?.name || '',
+      colour: item?.properties?.colour || '',
+      route: item?.properties?.route || ''
+    };
+  });
+
   const switchPointMembership = nodeId => {
     const point = (snapshot.network?.switchPoints || []).find(item => String(item.nodeId) === nodeId);
     return point ? point.routes : [];
@@ -187,6 +205,12 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     memberWayTopology,
     allSnapshotRouteIds: allRouteRelationIds,
     allRoutesPathStatus: allRoutesPath.status,
+    allRoutesPathDistanceMeters: allRoutesPath.totalDistanceMeters ?? null,
+    allRoutesPathNodeCount: allRoutesPath.nodeIds?.length ?? null,
+    allRoutesPathRelations: relationSummaries,
+    greenYellowPathStatus: greenYellowPath.status,
+    greenYellowPathDistanceMeters: greenYellowPath.totalDistanceMeters ?? null,
+    greenYellowPathRelationIds: greenYellowPath.routeRelationIds || [],
     allRoutesPathRelationIds: allRoutesPath.routeRelationIds || [],
     startSharedRouteMembership: switchPointMembership(startNodeId),
     endSharedRouteMembership: switchPointMembership(endNodeId),
