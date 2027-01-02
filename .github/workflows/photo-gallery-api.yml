@@ -11,12 +11,14 @@ on:
       - feat/photo-gallery-caption-edit-v0.90
     paths:
       - "backend/**"
+      - "tools/osm/**"
       - ".github/workflows/photo-gallery-api.yml"
   pull_request:
     branches:
       - security/photo-gallery-private-test
     paths:
       - "backend/**"
+      - "tools/osm/**"
       - ".github/workflows/photo-gallery-api.yml"
 
 permissions:
@@ -45,3 +47,7 @@ jobs:
 
       - name: Run backend tests
         run: npm test
+
+      - name: Run pedestrian OSM parser privacy tests
+        working-directory: .
+        run: python3 tools/osm/test_parse_pedestrian_osm.py

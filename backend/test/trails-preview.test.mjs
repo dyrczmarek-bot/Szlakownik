@@ -10,22 +10,27 @@ const pathfinderBackendSource = await readFile(new URL('../src/osm-trail-pathfin
 const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
 const retryAfterSource = await readFile(new URL('../src/retry-after.mjs', import.meta.url), 'utf8');
 const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs', import.meta.url), 'utf8');
+const trailRegionSource = await readFile(new URL('../src/osm-trail-region.mjs', import.meta.url), 'utf8');
+const regionalBuilderSource = await readFile(new URL('../scripts/build-pedestrian-trails-snapshot.mjs', import.meta.url), 'utf8');
+const regionalParserSource = await readFile(new URL('../../tools/osm/parse-pedestrian-osm.py', import.meta.url), 'utf8');
+const regionalWorkflowSource = await readFile(new URL('../../.github/workflows/build-pedestrian-osm-region.yml', import.meta.url), 'utf8');
 
 test('private trail preview is served only after operator preview authorization', () => {
-  assert.match(server, /const TRAILS_PREVIEW_HTML = await readFile/);
-  assert.match(server, /const TRAILS_PREVIEW_SCRIPT = await readFile/);
-  assert.match(server, /path === '\/trails-preview'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /path === '\/trails-preview\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /if \(TRAILS_PREVIEW_ENABLED\) \{[\s\S]*?import\('\.\/osm-trail-region\.mjs'\)/);
+  assert.match(server, /trailsPreviewCodeAvailable = true/);
+  assert.match(server, /preview code unavailable; trails preview disabled/);
+  assert.match(server, /path === '\/trails-preview'[\s\S]*?if \(!trailsPreviewCodeAvailable\)/);
+  assert.match(server, /path === '\/trails-preview\.mjs'[\s\S]*?if \(!trailsPreviewCodeAvailable\)/);
   assert.match(server, /function trailsPreviewHtml\(res, status, body\)/);
   assert.match(server, /referrer-policy': 'strict-origin-when-cross-origin'/);
   assert.match(server, /https:\/\/tile\.openstreetmap\.org/);
 });
 
 test('preview page presents the OSM hiking layer as optional and explains its limits', () => {
-  assert.match(page, /Szlakownik — test pieszych szlaków OSM/);
+  assert.match(page, /Szlakownik — piesze szlaki Świdnicy i okolic/);
   assert.match(page, /meta name="referrer" content="strict-origin-when-cross-origin"/);
   assert.doesNotMatch(page, /meta name="referrer" content="no-referrer"/);
-  assert.match(page, /Pokaż całą Polskę/);
+  assert.match(page, /Pokaż obszar Świdnicy/);
   assert.match(page, /nie kompletny ani urzędowy rejestr szlaków PTTK/);
   assert.match(page, /© OpenStreetMap contributors/);
   assert.match(page, /openstreetmap\.org\/fixthemap/);
@@ -37,7 +42,7 @@ test('preview map uses OSM base tiles with clear attribution and no restricted W
   assert.match(moduleSource, /OpenStreetMap contributors/);
   assert.doesNotMatch(moduleSource, /tile\.waymarkedtrails\.org/);
   assert.doesNotMatch(moduleSource, /hikingRoutesLayer|toggleHikingOverlay/);
-  assert.match(moduleSource, /setView\(POLAND_CENTER, POLAND_ZOOM\)/);
+  assert.match(moduleSource, /setView\(SWIDNICA_CENTER, SWIDNICA_ZOOM\)/);
   assert.match(moduleSource, /fetch\('\/trails-preview-osm-data\?/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
@@ -47,7 +52,6 @@ test('trail source audit records source status, reuse rules, and the separation 
   assert.match(dataSources, /OpenStreetMap — ogólnopolska warstwa otwarta/);
   assert.match(dataSources, /Waymarked Trails — źródło nieużywane w aplikacji/);
   assert.match(dataSources, /open-source i niekomercyjna/);
-  assert.match(dataSources, /Bank Danych o Lasach — wektorowe źródło ścieżek konnych/);
   assert.match(dataSources, /sam tag nie jest dowodem zarządzania przez PTTK/);
   assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
 });
@@ -57,23 +61,11 @@ test('trail preview browser module has valid JavaScript syntax', () => {
 });
 
 
-test('BDL vector query route is operator-protected, spatially bounded, and non-persistent', () => {
-  assert.match(server, /path === '\/trails-preview-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
-  assert.match(server, /width > 1\.2 \|\| height > 1\.2/);
-  assert.match(server, /resultRecordCount: '1500'/);
-  assert.match(server, /returnGeometry: 'true'/);
-  assert.match(server, /outSR: '4326'/);
-  assert.match(server, /https:\/\/mapserver\.bdl\.lasy\.gov\.pl\/arcgis\/rest\/services\/WFS_BDL_mapa_turystyczna\/MapServer\/61\/query/);
-  assert.match(server, /bdlTrailQueryTimestamps/);
-  assert.match(server, /cache-control': 'no-store'/);
-  assert.match(server, /acquiredAt: new Date\(\)\.toISOString\(\)/);
-});
-
 test('private trail preview is focused exclusively on pedestrian OSM data', () => {
-  assert.match(page, /test pieszych szlaków OSM/);
-  assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
-  assert.match(page, /Pobierz piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /piesze szlaki Świdnicy i okolic/);
+  assert.match(page, /Piesze szlaki OSM — test Świdnica i okolice/);
+  assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /regionalny wyciąg BBBike/);
   assert.match(page, /OpenStreetMap contributors/);
   assert.doesNotMatch(page, /BDL|konne|ścieżka konna|loadBdlTrails|clearBdlTrails/i);
   assert.doesNotMatch(moduleSource, /BDL|bdl|trails-preview-data|loadBdlTrails|clearBdlTrails/i);
@@ -90,50 +82,79 @@ test('pedestrian preview explains that OSM data is community-maintained and is n
 });
 
 
-test('OSM route query is operator-protected, spatially bounded, and manually rate-limited', () => {
+test('pedestrian OSM endpoint is operator-protected and serves a bounded local regional snapshot', () => {
   assert.match(server, /path === '\/trails-preview-osm-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /bounds\.west < 14[\s\S]*?bounds\.east > 24\.5/);
+  assert.match(server, /REGIONAL_TRAIL_SNAPSHOT_FILE/);
+  assert.match(server, /loadPedestrianTrailSnapshot\(REGIONAL_TRAIL_SNAPSHOT_FILE\)/);
+  assert.match(server, /catch \(error\) \{[\s\S]*?regionalPedestrianTrailSnapshot = null;/);
+  assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
+  assert.match(server, /SWIDNICA_PILOT_BOUNDS/);
   assert.match(server, /width > 0\.4 \|\| height > 0\.4/);
-  assert.match(server, /osmTrailQueryTimestamps/);
-  assert.match(server, /const clientWaitMs = 15_000 - \(now - previousRequestAt\)/);
-  assert.match(server, /if \(clientWaitMs > 0\)/);
-  assert.match(server, /osmTrailProviderCooldownUntil > now/);
-  assert.match(server, /route.*hiking\|foot/);
-  assert.match(server, /out body;>;out body geom qt/);
-  assert.match(server, /https:\/\/overpass\.private\.coffee\/api\/interpreter/);
-  assert.match(server, /Buffer\.byteLength\(raw, 'utf8'\) > 12 \* 1024 \* 1024/);
-  assert.match(server, /license: 'ODbL 1\.0'/);
-  assert.match(server, /parseRetryAfterMs\(upstream\.headers\.get\('retry-after'\)\)/);
-  assert.match(server, /osmTrailProviderCooldownUntil/);
-  assert.match(server, /'retry-after': String\(retryAfterSeconds\)/);
+  assert.match(server, /const clientWaitMs = 3_000 - \(now - previousRequestAt\)/);
+  assert.match(server, /license: regionalPedestrianTrailSnapshot\.license/);
+  assert.doesNotMatch(server, /https:\/\/overpass\.private\.coffee\/api\/interpreter/);
+  assert.doesNotMatch(server, /parseRetryAfterMs\(upstream\.headers\.get\('retry-after'\)\)/);
+});
+
+test('regional OSM builder records BBBike provenance and ODbL share-alike metadata', () => {
+  assert.match(regionalBuilderSource, /dolnoslaskie\.osm\.pbf/);
+  assert.match(regionalBuilderSource, /sourceSha256/);
+  assert.match(regionalBuilderSource, /SWIDNICA_PILOT_BOUNDS/);
+  assert.match(regionalBuilderSource, /ODbL 1\.0/);
+  assert.match(regionalBuilderSource, /BBBike/);
+  assert.match(regionalBuilderSource, /© OpenStreetMap contributors/);
+  assert.match(regionalBuilderSource, /This regional database is derived from OpenStreetMap data/);
+  assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
+  assert.match(server, /regionalPedestrianTrailSnapshot/);
+  assert.match(regionalWorkflowSource, /-c version -c timestamp -c changeset -c uid -c user/);
+  assert.match(regionalWorkflowSource, /pbf,add_metadata=false/);
+  assert.match(regionalWorkflowSource, /osm,add_metadata=false/);
+  assert.match(regionalWorkflowSource, /data\.bbbike\.org\/osm\/pbf\/region\/europe\/poland\/dolnoslaskie\.osm\.pbf/);
+  assert.doesNotMatch(regionalWorkflowSource, /overpass\.private\.coffee/);
+  assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
+  assert.match(regionalParserSource, /RELATION_TAG_ALLOWLIST/);
+  assert.match(regionalParserSource, /WAY_TAG_ALLOWLIST/);
+  assert.match(trailNetworkSource, /ROUTE_TAG_ALLOWLIST/);
+  assert.match(trailNetworkSource, /selectRouteTags\(tags\)/);
+  assert.doesNotMatch(regionalParserSource, /tags_for\(element\)/);
+  assert.doesNotMatch(regionalParserSource, /relation\["version"\]/);
+  assert.doesNotMatch(regionalParserSource, /relation\["timestamp"\]/);
+  assert.match(regionalParserSource, /this pipeline accepts only public extracts without contributor personal data/);
+  assert.match(server, /filterPedestrianTrailSnapshot/);
+  assert.match(regionalParserSource, /Contributor usernames, user IDs and changeset IDs were not copied/);
+  assert.match(trailRegionSource, /filterPedestrianTrailSnapshot/);
+  assert.match(trailRegionSource, /SWIDNICA_PILOT_BOUNDS/);
 });
 
 test('OSM route data is rendered as vector relations with source metadata and ODbL attribution', () => {
-  assert.match(page, /Wektorowe szlaki piesze OSM — pilotaż/);
-  assert.match(page, /Pobierz piesze szlaki OSM z widocznego obszaru/);
-  assert.match(page, /OpenStreetMap contributors, licencja/);
+  assert.match(page, /Piesze szlaki OSM — test Świdnica i okolice/);
+  assert.match(page, /Wczytaj piesze szlaki OSM z widocznego obszaru/);
+  assert.match(page, /regionalny wyciąg BBBike/);
   assert.match(page, /openstreetmap\.org\/copyright/);
   assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
   assert.match(moduleSource, /renderOsmRoutePreview/);
   assert.match(moduleSource, /renderOsmSwitchPoints/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
-  assert.match(moduleSource, /Operator \(tag OSM\)/);
-  assert.match(moduleSource, /Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK/);
+  assert.match(moduleSource, /Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM/);
+  assert.doesNotMatch(moduleSource, /p\.operator|Operator \(tag OSM\)/);
+  assert.match(moduleSource, /Nie potwierdzają oficjalnego statusu PTTK ani aktualnego oznakowania w terenie/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
-test('OSM relation query includes hiking, foot and walking routes but not equestrian routes', () => {
-  assert.match(server, /route\"\]\[\"route\"~\"\^\(hiking\|foot\|walking\)\$\"/);
-  assert.match(server, /buildOsmTrailNetwork\(payload\.elements, acquiredAt\)/);
-  assert.match(server, /switchPointCount: trailNetwork\.switchPointCount/);
-  assert.match(server, /network: trailNetwork\.network/);
+test('regional snapshot includes only pedestrian route tags and exposes colour and topology filtering', () => {
+  assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
+  assert.match(regionalParserSource, /relation_tags.get\("type"\) == "route"/);
+  assert.match(regionalBuilderSource, /buildOsmTrailNetwork\(input\.elements, generatedAt\)/);
+  assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
+  assert.doesNotMatch(server, /overpass\.private\.coffee/);
   assert.match(trailNetworkSource, /PEDESTRIAN_ROUTE_TYPES = new Set\(\['hiking', 'foot', 'walking'\]\)/);
   assert.match(trailNetworkSource, /nodeIds/);
   assert.match(trailNetworkSource, /switchPoints/);
   assert.match(page, /osmRouteSearch/);
   assert.match(page, /osmColourFilter/);
   assert.match(page, /osmNetworkStatus/);
+  assert.match(moduleSource, /SWIDNICA_CENTER/);
 });
 
 
@@ -148,20 +169,20 @@ test('Retry-After helper handles seconds, HTTP dates and fallback', async () => 
 
 
 test('graph pathfinder is served only to the authorized operator preview', () => {
-  assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
+  assert.match(server, /readFile\(new URL\('\.\.\/public\/trails-preview-pathfinder\.mjs'/);
   assert.match(server, /path === '\/trails-preview-pathfinder\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
-  assert.match(server, /network: trailNetwork\.network/);
+  assert.match(server, /readFile\(new URL\('\.\.\/public\/trails-preview-pathfinder\.mjs'/);
+  assert.match(server, /network: regionalView\.network/);
   assert.match(page, /id="pickTrailStart"/);
   assert.match(page, /id="pickTrailEnd"/);
   assert.match(page, /id="calculateTrailPath"/);
   assert.match(page, /id="trailSnapRadius"/);
-  assert.match(moduleSource, /import \{ findOsmTrailPath \} from '\.\/trails-preview-pathfinder\.mjs'/);
+  assert.match(moduleSource, /import \{ findOsmTrailPath, isFootAccessRestricted \} from '\.\/trails-preview-pathfinder\.mjs'/);
   assert.match(moduleSource, /data-select-osm-route/);
   assert.match(moduleSource, /map\.on\('click', handleTrailMapClick\)/);
   assert.match(moduleSource, /Wyznaczono przebieg/);
-  assert.match(moduleSource, /effectiveAccess === 'no' \|\| effectiveAccess === 'private'/);
-  assert.match(moduleSource, /Pominięto odcinki z jawnym zakazem ruchu pieszego/);
+  assert.match(moduleSource, /isFootAccessRestricted\(memberWay\)/);
+  assert.match(moduleSource, /ograniczeniami dostępu dla pieszych/);
   assert.doesNotMatch(moduleSource, /localStorage|sessionStorage|indexedDB/);
 });
 
@@ -169,5 +190,6 @@ test('browser pathfinder source is identical to the tested backend module and pa
   assert.equal(pathfinderBrowserSource, pathfinderBackendSource);
   assert.match(pathfinderBrowserSource, /export function findOsmTrailPath/);
   assert.doesNotThrow(() => new vm.Script(pathfinderBrowserSource.replaceAll('export function ', 'function '), { filename: 'trails-preview-pathfinder.mjs' }));
-  assert.match(pathfinderBrowserSource, /effectiveAccess === 'no' \|\| effectiveAccess === 'private'/);
+  assert.match(pathfinderBrowserSource, /ALLOWED_FOOT_ACCESS_VALUES/);
+  assert.match(pathfinderBrowserSource, /ALLOWED_GENERAL_ACCESS_VALUES/);
 });

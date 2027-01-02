@@ -122,3 +122,28 @@ test('does not coerce missing OSM coordinates to zero or create a false graph no
   ]);
   assert.equal(result.features[0].properties.memberWays[0].nodeIds[0], null);
 });
+
+
+test('stores only allowlisted pedestrian relation tags and excludes personal or arbitrary contact fields', () => {
+  const result = buildOsmTrailNetwork([
+    {
+      type: 'relation', id: 700,
+      members: [{ type: 'way', ref: 70, role: '' }],
+      tags: {
+        type: 'route', route: 'hiking', name: 'Szlak testowy', ref: 'R-9',
+        network: 'rwn', colour: 'red', operator: 'Jan Kowalski',
+        'contact:email': 'personal@example.test', phone: '+48123456789',
+        description: 'Private note', website: 'https://example.test/private'
+      }
+    },
+    { type: 'way', id: 70, nodes: [701, 702], geometry: [point(16.49, 50.84), point(16.50, 50.85)], tags: { foot: 'yes', access: 'yes', contact: 'personal', email: 'personal@example.test' } }
+  ]);
+  const feature = result.features[0];
+  assert.deepEqual(feature.properties.tags, {
+    type: 'route', route: 'hiking', name: 'Szlak testowy', ref: 'R-9',
+    network: 'rwn', colour: 'red'
+  });
+  assert.equal(feature.properties.operator, undefined);
+  const serialized = JSON.stringify(result);
+  assert.doesNotMatch(serialized, /personal@example\.test|Jan Kowalski|Private note|example\.test\/private/);
+});

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>Szlakownik — test warstwy szlaków Polski</title>
+<title>Szlakownik — piesze szlaki Świdnicy i okolic</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f3f6f2;color:#1b3528}
@@ -57,23 +57,23 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
 <body>
 <main>
 <header>
-<h1>🥾 Szlakownik — test pieszych szlaków OSM</h1>
+<h1>🥾 Szlakownik — piesze szlaki Świdnicy i okolic</h1>
 <p class="note">Prywatny podgląd wyłącznie pieszych relacji OSM. Nie zmienia głównej aplikacji i nie zapisuje danych.</p>
 </header>
 <section class="card">
 <h2>Podkład mapowy i źródła danych</h2>
 <p class="note">Podkład mapy pochodzi z OpenStreetMap. Własne geometrie wektorowe pobieramy osobno, ręcznie i tylko dla widocznego, ograniczonego obszaru.</p>
 <div class="actions">
-<button id="resetPoland" type="button">Pokaż całą Polskę</button>
+<button id="resetRegion" type="button">Pokaż obszar Świdnicy</button>
 </div>
 <div class="divider"></div>
-<h2>Wektorowe szlaki piesze OSM — pilotaż</h2>
-<p class="note">Pobierz rzeczywiste relacje pieszych szlaków OSM z małego, widocznego obszaru. Zachowujemy nazwę, numer, operatora, sieć, kolor i symbol, jeśli zostały uzupełnione w OSM. Zapytanie jest jednorazowe i ręczne — nie uruchamia się podczas przesuwania mapy.</p>
+<h2>Piesze szlaki OSM — test Świdnica i okolice</h2>
+<p class="note">Wczytaj relacje pieszych szlaków OSM z małego pakietu testowego obejmującego Świdnicę i okolice. Pakiet przygotowano z regionalnego wyciągu BBBike dla Dolnego Śląska, ale zawiera wyłącznie relacje przecinające lokalny obszar testowy. Wczytanie nie odpytuje Overpass ani innego zewnętrznego API.</p>
 <div class="actions">
-<button id="loadOsmTrails" type="button">Pobierz piesze szlaki OSM z widocznego obszaru</button>
+<button id="loadOsmTrails" type="button">Wczytaj piesze szlaki OSM z widocznego obszaru</button>
 <button id="clearOsmTrails" type="button">Wyczyść linie OSM</button>
 </div>
-<div id="osmStatus" class="status" role="status" aria-live="polite">Relacje pieszych szlaków OSM nie zostały jeszcze pobrane. Przybliż mapę do Świdnicy.</div>
+<div id="osmStatus" class="status" role="status" aria-live="polite">Lokalny pakiet testowy pieszych szlaków OSM dla Świdnicy i okolic nie został jeszcze wczytany.</div>
 <div class="osm-route-filters">
   <label for="osmRouteSearch">Szukaj szlaku
     <input id="osmRouteSearch" type="search" placeholder="Nazwa lub numer szlaku" autocomplete="off">
@@ -115,10 +115,10 @@ footer{text-align:center;color:#718075;font-size:.76rem;padding:10px}
   </select>
 </label>
 <div id="trailPathStatus" class="status osm-network-status" role="status" aria-live="polite">Najpierw pobierz relacje OSM i zaznacz jeden lub kilka szlaków, po których ma przebiegać wyznaczona trasa.</div>
-<p class="note">Źródło geometrii relacji: OpenStreetMap contributors, licencja <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. Dane są społecznościowe; nie potwierdzają automatycznie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
+<p class="note">Źródło danych: OpenStreetMap contributors, regionalny wyciąg BBBike — Dolny Śląsk, wycięty do obszaru testowego Świdnicy. Data wyciągu jest pokazywana po wczytaniu. Licencja <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. Dane są społecznościowe; nie potwierdzają automatycznie zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>
 
 </section>
-<div id="map" aria-label="Mapa pieszych szlaków OpenStreetMap"></div>
+<div id="map" aria-label="Mapa pieszych szlaków Świdnicy i okolic OpenStreetMap"></div>
 <p class="note">Podkład mapowy: © OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Informacje o prawach i licencji OSM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Zgłoś błąd mapy</a>.</p>
 
 <section class="card">

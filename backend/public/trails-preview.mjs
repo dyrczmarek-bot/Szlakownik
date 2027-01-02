@@ -1,12 +1,12 @@
-import { findOsmTrailPath } from './trails-preview-pathfinder.mjs';
+import { findOsmTrailPath, isFootAccessRestricted } from './trails-preview-pathfinder.mjs';
 
-const POLAND_CENTER = [52.05, 19.25];
-const POLAND_ZOOM = 6;
+const SWIDNICA_CENTER = [50.84, 16.49];
+const SWIDNICA_ZOOM = 12;
 
 const map = L.map('map', {
   zoomControl: true,
   preferCanvas: true
-}).setView(POLAND_CENTER, POLAND_ZOOM);
+}).setView(SWIDNICA_CENTER, SWIDNICA_ZOOM);
 
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   minZoom: 1,
@@ -14,7 +14,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
 }).addTo(map);
 
-const resetButton = document.getElementById('resetPoland');
+const resetButton = document.getElementById('resetRegion');
 const osmStatus = document.getElementById('osmStatus');
 const loadOsmButton = document.getElementById('loadOsmTrails');
 const clearOsmButton = document.getElementById('clearOsmTrails');
@@ -66,7 +66,6 @@ function formatOsmPopup(feature) {
     ['Numer / ref', properties.ref],
     ['Typ relacji', properties.route],
     ['Sieć', properties.network],
-    ['Operator (tag OSM)', properties.operator],
     ['Kolor', properties.colour],
     ['Symbol', properties.osmcSymbol || properties.symbol],
     ['Początek', properties.from],
@@ -86,7 +85,7 @@ function formatOsmPopup(feature) {
     ? '<p style="margin:7px 0 0"><a href="' + relationUrl + '" target="_blank" rel="noopener noreferrer">Otwórz relację w OpenStreetMap ↗</a></p>'
     : '';
   return '<div><strong>Relacja pieszej trasy OSM</strong></div>' + rows + link +
-    '<p style="margin:7px 0 0;font-size:12px">Tag operatora i sieci pochodzi z OSM. Nie jest samodzielnym potwierdzeniem zarządzania przez PTTK ani aktualnego oznakowania w terenie.</p>';
+    '<p style="margin:7px 0 0;font-size:12px">Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM. Nie potwierdzają oficjalnego statusu PTTK ani aktualnego oznakowania w terenie.</p>';
 }
 
 
@@ -165,10 +164,7 @@ function selectedTrailNodeIds() {
     const relationId = String(feature.properties?.osmId || '');
     if (!selectedOsmRouteIds.has(relationId)) continue;
     for (const memberWay of feature.properties?.memberWays || []) {
-      const footAccess = String(memberWay.footTag || '').trim().toLowerCase();
-      const generalAccess = String(memberWay.accessTag || '').trim().toLowerCase();
-      const effectiveAccess = footAccess || generalAccess;
-      if (effectiveAccess === 'no' || effectiveAccess === 'private') continue;
+      if (isFootAccessRestricted(memberWay)) continue;
       for (const id of memberWay.nodeIds || []) {
         if (id !== null && id !== undefined) ids.add(String(id));
       }
@@ -287,7 +283,7 @@ function calculateSelectedTrailPath() {
   if (result.status !== 'ok') {
     trailPathLineLayer.clearLayers();
     const restrictionNote = result.excludedRestrictedWayCount > 0
-      ? ' Pominięto odcinki z jawnym zakazem ruchu pieszego: ' + result.excludedRestrictedWayCount + '.'
+      ? ' Pominięto odcinki z ograniczeniami dostępu dla pieszych: ' + result.excludedRestrictedWayCount + '.'
       : '';
     setTrailPathStatus((result.reason || 'Nie udało się wyznaczyć przebiegu.') + restrictionNote, 'error');
     return;
@@ -310,7 +306,7 @@ function calculateSelectedTrailPath() {
   if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
   setTrailPathStatus('Wyznaczono przebieg: ' + distanceLabel + ', ' +
     result.nodeIds.length + ' węzłów. Wykorzystane relacje: ' + names.join(', ') +
-    '. Pominięte odcinki z jawnym zakazem ruchu pieszego: ' + result.excludedRestrictedWayCount +
+    '. Pominięte odcinki z ograniczeniami dostępu dla pieszych: ' + result.excludedRestrictedWayCount +
     '. Wynik opiera się na geometrii OSM i nie potwierdza drożności ani bezpieczeństwa w terenie; to jeszcze nie jest prowadzenie nawigacyjne.', 'success');
 }
 
@@ -343,11 +339,10 @@ function renderOsmRouteList(features) {
       (point.routes || []).some(route => String(route.osmId) === id)
     ).length;
     const network = p.network ? 'Sieć: ' + escapeHtml(p.network) : 'Sieć: nieokreślona';
-    const operator = p.operator ? ' · ' + escapeHtml(p.operator) : '';
     return '<article class="osm-route-card">' +
       '<div class="osm-route-card-head"><span class="osm-route-swatch" style="background:' + colour + '"></span>' +
       '<div><strong>' + name + '</strong>' + ref + '</div></div>' +
-      '<p>' + colourLabel + ' · ' + network + operator + '</p>' +
+      '<p>' + colourLabel + ' · ' + network + '</p>' +
       '<p>' + Number(p.memberWayCount || 0) + ' odcinków OSM · ' + connected + ' wspólnych węzłów</p>' +
       '<button type="button" data-focus-osm-route="' + escapeHtml(id) + '">Pokaż przebieg</button>' +
       '<label class="osm-route-select"><input type="checkbox" data-select-osm-route="' + escapeHtml(id) + '"' +
@@ -361,7 +356,7 @@ function renderOsmRoutePreview() {
   const colour = osmColourFilter.value;
   const filtered = osmRouteFeatures.filter(feature => {
     const p = feature.properties || {};
-    const searchText = [p.name, p.ref, p.network, p.operator, p.from, p.to]
+    const searchText = [p.name, p.ref, p.network, p.from, p.to]
       .join(' ').toLocaleLowerCase('pl');
     return searchText.includes(query) && routeMatchesOsmColour(feature, colour);
   });
@@ -395,7 +390,7 @@ async function loadOsmTrailsForCurrentView() {
   const east = bounds.getEast();
   const north = bounds.getNorth();
   if (map.getZoom() < 11) {
-    setOsmStatus('Przybliż mapę do poziomu 11 lub większego, aby pobrać mały wycinek szlaków.', 'error');
+    setOsmStatus('Przybliż mapę do poziomu 11 lub większego, aby wczytać mały wycinek szlaków.', 'error');
     return;
   }
   if (![west, south, east, north].every(Number.isFinite)) {
@@ -405,7 +400,7 @@ async function loadOsmTrailsForCurrentView() {
 
   osmRequestInProgress = true;
   loadOsmButton.disabled = true;
-  setOsmStatus('Pobieram relacje pieszych szlaków OSM dla widocznego obszaru. To może chwilę potrwać…');
+  setOsmStatus('Wczytuję pieskie relacje z lokalnego pakietu OSM dla Świdnicy i okolic…');
   try {
     const query = new URLSearchParams({
       west: west.toFixed(6),
@@ -438,17 +433,16 @@ async function loadOsmTrailsForCurrentView() {
       : 'czas nieudostępniony';
     if (payload.featureCount === 0) {
       setOsmStatus(
-        'Zapytanie zakończone. Nie znaleziono relacji route=hiking/foot/walking w tym wycinku. ' +
+        'W regionalnym pakiecie OSM nie znaleziono relacji route=hiking/foot/walking przecinających ten wycinek. ' +
         'To nie dowodzi braku szlaków w terenie — mapa OSM może nie mieć ich relacji lub mogą być opisane inaczej. ' +
         'Relacje bez geometrii: ' + (payload.relationsWithoutGeometry || 0) + '. Pozyskano: ' + acquired + '.',
         'error'
       );
     } else {
       setOsmStatus(
-        'Pobrano ' + payload.featureCount + ' relacji z geometrią (z ' + payload.routeRelationCount +
-        ' relacji znalezionych). Brak geometrii: ' + payload.relationsWithoutGeometry +
-        '. Pozyskano: ' + acquired +
-        '. Linie są wyświetlane tylko w tej sesji — nie zostały zapisane ani przesłane do galerii.',
+        'Wczytano ' + payload.featureCount + ' relacji pieszych z regionalnego pakietu OSM. Brak geometrii w obszarze: ' + payload.relationsWithoutGeometry +
+        '. Data wyciągu źródłowego: ' + (payload.sourceLastModified || acquired) +
+        '. Wczytanie nie odpytuje zewnętrznego API. Linie są wyświetlane tylko w tej sesji — nie zostały zapisane ani przesłane do galerii.',
         'success'
       );
     }
@@ -501,6 +495,6 @@ clearTrailPathButton.addEventListener('click', clearSelectedTrailPath);
 map.on('click', handleTrailMapClick);
 
 resetButton.addEventListener('click', () => {
-  map.setView(POLAND_CENTER, POLAND_ZOOM);
+  map.setView(SWIDNICA_CENTER, SWIDNICA_ZOOM);
 });
 

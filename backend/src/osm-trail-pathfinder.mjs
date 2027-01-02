@@ -60,6 +60,24 @@ class MinHeap {
   }
 }
 
+const ALLOWED_FOOT_ACCESS_VALUES = new Set([
+  'yes', 'permissive', 'designated', 'official'
+]);
+const ALLOWED_GENERAL_ACCESS_VALUES = new Set(['yes', 'permissive']);
+
+/**
+ * A recognized mode-specific foot tag overrides general access.
+ * Unknown or unsupported explicit values fail closed so malformed or unusual
+ * tags never accidentally make a restricted way routable for public hiking.
+ */
+export function isFootAccessRestricted(memberWay) {
+  const footAccess = String(memberWay?.footTag || '').trim().toLowerCase();
+  const generalAccess = String(memberWay?.accessTag || '').trim().toLowerCase();
+  if (footAccess) return !ALLOWED_FOOT_ACCESS_VALUES.has(footAccess);
+  if (!generalAccess) return false;
+  return !ALLOWED_GENERAL_ACCESS_VALUES.has(generalAccess);
+}
+
 /**
  * Finds a walkable path over OSM way-node sequences from a deliberately
  * selected set of pedestrian route relations.
@@ -113,10 +131,7 @@ export function findOsmTrailPath(trailNetwork, options = {}) {
       if (!wayId || nodeIds.length < 2) continue;
 
       // A mode-specific foot tag overrides the generic access tag.
-      const footAccess = String(memberWay.footTag || '').trim().toLowerCase();
-      const generalAccess = String(memberWay.accessTag || '').trim().toLowerCase();
-      const effectiveAccess = footAccess || generalAccess;
-      if (effectiveAccess === 'no' || effectiveAccess === 'private') {
+      if (isFootAccessRestricted(memberWay)) {
         excludedRestrictedWayCount += 1;
         continue;
       }

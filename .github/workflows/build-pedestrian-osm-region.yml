@@ -1,0 +1,133 @@
+name: Build BBBike pedestrian OSM snapshot — Świdnica pilot
+
+on:
+  push:
+    branches:
+      - feat/trails-regional-osm-snapshot-2027-01-01
+    paths:
+      - .github/workflows/build-pedestrian-osm-region.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pedestrian-osm-swidnica-pilot-snapshot
+  cancel-in-progress: false
+
+jobs:
+  build-regional-snapshot:
+    name: Verify source, sanitize metadata and build Świdnica pedestrian snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Configure Git for the repository SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out the selected branch
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 1
+
+      - name: Install Osmium command line tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+
+      - name: Download public Lower Silesia OSM extract
+        id: download
+        env:
+          PBF_URL: https://data.bbbike.org/osm/pbf/region/europe/poland/dolnoslaskie.osm.pbf
+          SOURCE_PAGE: https://data.bbbike.org/osm/region/europe/poland/dolnoslaskie/
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/szlakownik-osm
+          curl --fail --silent --show-error --location --head --retry 2 --retry-delay 10 "$PBF_URL" -o /tmp/szlakownik-osm/pbf-headers.txt
+          expected_size="$(awk 'BEGIN{IGNORECASE=1} /^content-length:/ {gsub(/\r/, ""); size=$2} END{print size}' /tmp/szlakownik-osm/pbf-headers.txt)"
+          curl --fail --location --retry 2 --retry-delay 10 --retry-all-errors \
+            --user-agent "Szlakownik-Regional-OSM-Snapshot (https://github.com/dyrczmarek-bot/Szlakownik)" \
+            "$PBF_URL" -o /tmp/szlakownik-osm/dolnoslaskie.osm.pbf
+          actual_size="$(stat -c '%s' /tmp/szlakownik-osm/dolnoslaskie.osm.pbf)"
+          test "$actual_size" -ge 50000000
+          test "$actual_size" -le 350000000
+          if [ -n "$expected_size" ]; then
+            test "$actual_size" = "$expected_size"
+          fi
+          source_last_modified="$(awk 'BEGIN{IGNORECASE=1} /^last-modified:/ {sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); value=$0} END{print value}' /tmp/szlakownik-osm/pbf-headers.txt)"
+          if [ -z "$source_last_modified" ]; then
+            source_last_modified="$(curl --fail --silent --show-error "$SOURCE_PAGE" | grep -oE 'Last update: [^<]+' | head -n 1 | sed 's/^Last update: //')"
+          fi
+          test -n "$source_last_modified"
+          source_sha256="$(sha256sum /tmp/szlakownik-osm/dolnoslaskie.osm.pbf | awk '{print $1}')"
+          echo "source_last_modified=$source_last_modified" >> "$GITHUB_OUTPUT"
+          echo "source_sha256=$source_sha256" >> "$GITHUB_OUTPUT"
+          echo "BBBike HTTPS source and content length verified; SHA-256 recorded."
+          ls -lh /tmp/szlakownik-osm/dolnoslaskie.osm.pbf
+
+      - name: Strip contributor and version metadata from the temporary PBF
+        run: |
+          set -euo pipefail
+          # The raw BBBike PBF is transient on this runner only.
+          # Strip metadata before filtering or parsing; the sanitized PBF keeps OSM object IDs only.
+          osmium cat \
+            -c version -c timestamp -c changeset -c uid -c user \
+            -f pbf,add_metadata=false \
+            -o /tmp/szlakownik-osm/dolnoslaskie-sanitized.osm.pbf \
+            /tmp/szlakownik-osm/dolnoslaskie.osm.pbf
+
+      - name: Keep only pedestrian route relations and their referenced OSM objects
+        run: |
+          set -euo pipefail
+          osmium tags-filter \
+            /tmp/szlakownik-osm/dolnoslaskie-sanitized.osm.pbf \
+            r/route=hiking,foot,walking \
+            -o /tmp/szlakownik-osm/pedestrian-routes.osm.pbf
+          osmium cat \
+            -f osm,add_metadata=false \
+            /tmp/szlakownik-osm/pedestrian-routes.osm.pbf \
+            -o /tmp/szlakownik-osm/pedestrian-routes.osm
+
+      - name: Test regional OSM parser
+        run: python3 tools/osm/test_parse_pedestrian_osm.py
+
+      - name: Convert the filtered pedestrian relations
+        run: |
+          set -euo pipefail
+          python3 tools/osm/parse-pedestrian-osm.py \
+            /tmp/szlakownik-osm/pedestrian-routes.osm \
+            /tmp/szlakownik-osm/pedestrian-elements.json
+
+      - name: Package ODbL snapshot for the backend
+        env:
+          OSM_SOURCE_LAST_MODIFIED: ${{ steps.download.outputs.source_last_modified }}
+          OSM_SOURCE_SHA256: ${{ steps.download.outputs.source_sha256 }}
+        run: |
+          set -euo pipefail
+          node backend/scripts/build-pedestrian-trails-snapshot.mjs \
+            /tmp/szlakownik-osm/pedestrian-elements.json \
+            backend/data/pedestrian-trails-swidnica.json.gz
+          gzip --test backend/data/pedestrian-trails-swidnica.json.gz
+          ls -lh backend/data/pedestrian-trails-swidnica.json.gz
+
+      - name: Run backend regression tests
+        working-directory: backend
+        run: |
+          npm install
+          npm test
+
+      - name: Commit only the generated regional snapshot
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/data/pedestrian-trails-swidnica.json.gz
+          if git diff --cached --quiet; then
+            echo "Regional pedestrian snapshot is unchanged; no commit is needed."
+          else
+            git commit -m "data(osm): refresh Dolnoslaskie pedestrian trail snapshot"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          fi
