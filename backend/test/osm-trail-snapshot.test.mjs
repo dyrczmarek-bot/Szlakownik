@@ -16,6 +16,7 @@ function validSnapshot() {
     sourceSha256: 'a'.repeat(64),
     coverageBounds: { west: 16.15, south: 50.6, east: 16.85, north: 51.1 },
     features: [],
+    diagnosticConnectors: [],
     network: { nodes: [], switchPoints: [] }
   };
 }

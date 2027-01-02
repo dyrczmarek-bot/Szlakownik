@@ -40,6 +40,9 @@ test('preview page presents the OSM hiking layer as optional and explains its li
   assert.match(page, /id="showOsmTopologyGaps" type="checkbox"/);
   assert.match(page, /Pokaż podejrzane przerwy topologiczne/);
   assert.match(page, /nie tworzy połączenia w grafie ani nie zmienia wyznaczania tras/);
+  assert.match(page, /id="showOsmConnectorWays" type="checkbox"/);
+  assert.match(page, /Pokaż istniejące łączniki OSM/);
+  assert.match(page, /Dostęp pieszy wymaga osobnej oceny/);
 });
 
 test('preview map uses OSM base tiles with clear attribution and no restricted Waymarked Trails overlay', () => {
@@ -146,6 +149,11 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(moduleSource, /dashArray: '7 6'/);
   assert.match(moduleSource, /osmTopologyGapsToggle\.addEventListener\('change', renderOsmRoutePreview\)/);
   assert.match(moduleSource, /renderOsmTopologyGaps\(filtered\)/);
+  assert.match(moduleSource, /function renderOsmConnectorWays\(visibleFeatures = osmRouteFeatures\)/);
+  assert.match(moduleSource, /osmConnectorWaysToggle\.addEventListener\('change', renderOsmRoutePreview\)/);
+  assert.match(moduleSource, /payload\.diagnosticConnectors/);
+  assert.match(moduleSource, /Nie jest dopisywany do relacji, grafu ani wyznaczania tras/);
+  assert.match(server, /diagnosticConnectors: regionalView\.diagnosticConnectors/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
   assert.match(moduleSource, /Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM/);
@@ -157,7 +165,12 @@ test('OSM route data is rendered as vector relations with source metadata and OD
 test('regional snapshot includes only pedestrian route tags and exposes colour and topology filtering', () => {
   assert.match(regionalParserSource, /PEDESTRIAN_ROUTE_TYPES = {"hiking", "foot", "walking"}/);
   assert.match(regionalParserSource, /relation_tags.get\("type"\) == "route"/);
-  assert.match(regionalBuilderSource, /buildOsmTrailNetwork\(input\.elements, generatedAt\)/);
+  assert.match(regionalBuilderSource, /buildOsmTrailNetwork\(input\.elements, generatedAt, diagnosticConnectorWays\)/);
+  assert.match(regionalWorkflowSource, /osmium getid -r/);
+  assert.match(regionalWorkflowSource, /diagnostic-connectors\.osm/);
+  assert.match(regionalParserSource, /parse_osm_connector_ways/);
+  assert.match(trailNetworkSource, /DIAGNOSTIC_CONNECTOR_TAG_ALLOWLIST/);
+  assert.match(trailNetworkSource, /diagnosticConnectors/);
   assert.match(server, /filterPedestrianTrailSnapshot\(regionalPedestrianTrailSnapshot, bounds\)/);
   assert.doesNotMatch(server, /overpass\.private\.coffee/);
   assert.match(trailNetworkSource, /PEDESTRIAN_ROUTE_TYPES = new Set\(\['hiking', 'foot', 'walking'\]\)/);

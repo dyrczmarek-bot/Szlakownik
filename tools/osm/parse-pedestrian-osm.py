@@ -121,25 +121,91 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
     return selected_ways + route_relations
 
 
+
+CONNECTOR_TAG_ALLOWLIST = {
+    "highway", "foot", "access", "name", "surface", "smoothness", "tracktype",
+    "service", "bicycle", "vehicle", "motor_vehicle", "motorcar",
+}
+
+
+def parse_osm_connector_ways(input_path: Path) -> list[dict]:
+    """Parse explicitly selected diagnostic connector ways, not a routing network."""
+    node_locations: dict[str, tuple[float, float]] = {}
+    connector_ways: list[dict] = []
+
+    for _, element in ET.iterparse(input_path, events=("end",)):
+        object_type = element.tag
+        if any(key in element.attrib for key in ("user", "uid", "changeset")):
+            raise RuntimeError(
+                "The connector source contains contributor metadata (user/uid/changeset); "
+                "this pipeline accepts only public extracts without contributor personal data."
+            )
+
+        if object_type == "node":
+            node_id = element.attrib.get("id")
+            lon = element.attrib.get("lon")
+            lat = element.attrib.get("lat")
+            if node_id and lon is not None and lat is not None:
+                try:
+                    node_locations[node_id] = (float(lon), float(lat))
+                except ValueError:
+                    pass
+
+        elif object_type == "way":
+            way_id = element.attrib.get("id")
+            if way_id:
+                node_ids = [nd.attrib.get("ref") for nd in element.findall("nd")]
+                geometry = []
+                for node_id in node_ids:
+                    location = node_locations.get(node_id or "")
+                    if location is None:
+                        geometry.append({"lon": None, "lat": None})
+                    else:
+                        geometry.append({"lon": location[0], "lat": location[1]})
+                connector_ways.append({
+                    "id": str(way_id),
+                    "nodeIds": [str(node_id) if node_id else None for node_id in node_ids],
+                    "geometry": geometry,
+                    "tags": selected_tags(element, CONNECTOR_TAG_ALLOWLIST),
+                })
+
+        if object_type in {"node", "way", "relation"}:
+            element.clear()
+
+    if not connector_ways:
+        raise RuntimeError("The diagnostic connector extract contains no selected ways.")
+    connector_ways.sort(key=lambda way: int(way["id"]))
+    return connector_ways
+
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("Usage: parse-pedestrian-osm.py INPUT.osm OUTPUT.json", file=sys.stderr)
+    if len(sys.argv) not in (3, 4):
+        print("Usage: parse-pedestrian-osm.py INPUT.osm OUTPUT.json [DIAGNOSTIC_CONNECTORS.osm]", file=sys.stderr)
         return 2
 
     input_path = Path(sys.argv[1])
     output_path = Path(sys.argv[2])
+    connector_input_path = Path(sys.argv[3]) if len(sys.argv) == 4 else None
     if not input_path.is_file():
         print(f"Input OSM XML not found: {input_path}", file=sys.stderr)
         return 2
 
     elements = parse_osm_xml(input_path)
+    diagnostic_connector_ways = (
+        parse_osm_connector_ways(connector_input_path)
+        if connector_input_path is not None else []
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as output:
-        json.dump({"elements": elements}, output, ensure_ascii=False, separators=(",", ":"))
+        json.dump({
+            "elements": elements,
+            "diagnosticConnectorWays": diagnostic_connector_ways,
+        }, output, ensure_ascii=False, separators=(",", ":"))
 
     relation_count = sum(element["type"] == "relation" for element in elements)
     way_count = sum(element["type"] == "way" for element in elements)
     print(f"Prepared {relation_count} pedestrian relations and {way_count} referenced ways.")
+    print(f"Prepared {len(diagnostic_connector_ways)} explicitly selected diagnostic connector ways.")
+    print("Connector ways are diagnostic metadata only; they are not added to the route graph.")
     print("Contributor usernames, user IDs and changeset IDs were not copied.")
     return 0
 

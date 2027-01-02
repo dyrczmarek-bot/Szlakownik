@@ -15,7 +15,10 @@ if (!Array.isArray(input?.elements)) {
 }
 
 const generatedAt = new Date().toISOString();
-const fullNetwork = buildOsmTrailNetwork(input.elements, generatedAt);
+const diagnosticConnectorWays = Array.isArray(input.diagnosticConnectorWays)
+  ? input.diagnosticConnectorWays
+  : [];
+const fullNetwork = buildOsmTrailNetwork(input.elements, generatedAt, diagnosticConnectorWays);
 if (fullNetwork.featureCount === 0 || fullNetwork.graphNodeCount === 0) {
   throw new Error('The regional source contains no routable pedestrian route geometry.');
 }
@@ -41,6 +44,7 @@ const fullSnapshot = {
   memberWaysWithoutNodeRefs: fullNetwork.memberWaysWithoutNodeRefs,
   switchPointCount: fullNetwork.switchPointCount,
   features: fullNetwork.features,
+  diagnosticConnectors: fullNetwork.diagnosticConnectors,
   network: fullNetwork.network
 };
 
@@ -70,6 +74,17 @@ console.log(JSON.stringify({
   featureCount: snapshot.featureCount,
   graphNodeCount: snapshot.network.nodes.length,
   switchPointCount: snapshot.switchPointCount,
+  diagnosticConnectorCount: snapshot.diagnosticConnectors.length,
+  diagnosticConnectors: snapshot.diagnosticConnectors.map(connector => ({
+    relationId: connector.relationId,
+    relationName: connector.relationName,
+    precedingWayId: connector.precedingWayId,
+    followingWayId: connector.followingWayId,
+    connectorWayId: connector.connectorWayId,
+    fromNodeId: connector.fromNodeId,
+    toNodeId: connector.toNodeId,
+    segmentDistanceMeters: connector.segmentDistanceMeters
+  })),
   jsonBytes: json.length,
   gzipBytes: compressed.length,
   generatedAt,

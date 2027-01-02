@@ -113,5 +113,55 @@ class PedestrianOsmParserTests(unittest.TestCase):
                 MODULE.parse_osm_xml(input_path)
 
 
+    def test_parses_explicit_connector_ways_with_a_narrow_tag_allowlist(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <osm version="0.6" generator="test">
+          <node id="10" lat="50.8220" lon="16.4898" />
+          <node id="11" lat="50.8221" lon="16.4899" />
+          <node id="12" lat="50.8222" lon="16.4900" />
+          <way id="532491244">
+            <nd ref="10" /><nd ref="11" /><nd ref="12" />
+            <tag k="highway" v="track" />
+            <tag k="name" v="Hodowlana" />
+            <tag k="foot" v="yes" />
+            <tag k="access" v="private" />
+            <tag k="contact:email" v="private@example.test" />
+            <tag k="description" v="Do not copy" />
+          </way>
+        </osm>"""
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "connector.osm"
+            input_path.write_text(xml, encoding="utf-8")
+            connectors = MODULE.parse_osm_connector_ways(input_path)
+
+        self.assertEqual(len(connectors), 1)
+        self.assertEqual(connectors[0]["id"], "532491244")
+        self.assertEqual(connectors[0]["nodeIds"], ["10", "11", "12"])
+        self.assertEqual(connectors[0]["geometry"], [
+            {"lon": 16.4898, "lat": 50.8220},
+            {"lon": 16.4899, "lat": 50.8221},
+            {"lon": 16.4900, "lat": 50.8222},
+        ])
+        self.assertEqual(connectors[0]["tags"], {
+            "highway": "track",
+            "name": "Hodowlana",
+            "foot": "yes",
+            "access": "private",
+        })
+        serialized = repr(connectors)
+        self.assertNotIn("private@example.test", serialized)
+        self.assertNotIn("Do not copy", serialized)
+
+    def test_rejects_connector_extract_with_contributor_personal_metadata(self):
+        xml = """<osm version="0.6">
+          <node id="10" lat="50.82" lon="16.48" user="mapper" uid="42" changeset="99" />
+        </osm>"""
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "personal-connector.osm"
+            input_path.write_text(xml, encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "contributor metadata"):
+                MODULE.parse_osm_connector_ways(input_path)
+
+
 if __name__ == "__main__":
     unittest.main()

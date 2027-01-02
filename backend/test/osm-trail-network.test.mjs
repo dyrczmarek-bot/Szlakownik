@@ -147,3 +147,82 @@ test('stores only allowlisted pedestrian relation tags and excludes personal or 
   const serialized = JSON.stringify(result);
   assert.doesNotMatch(serialized, /personal@example\.test|Jan Kowalski|Private note|example\.test\/private/);
 });
+
+
+test('finds an exact OSM diagnostic connector edge between consecutive relation members without adding it to the route graph', () => {
+  const elements = [
+    {
+      type: 'relation', id: 950,
+      members: [
+        { type: 'way', ref: 951, role: '' },
+        { type: 'way', ref: 952, role: '' }
+      ],
+      tags: { type: 'route', route: 'hiking', name: 'Szlak testowy', colour: 'green' }
+    },
+    { type: 'way', id: 951, nodes: [1, 2], geometry: [point(16, 50), point(16.001, 50)] },
+    { type: 'way', id: 952, nodes: [3, 4], geometry: [point(16.00105, 50), point(16.002, 50)] }
+  ];
+  const connectorWays = [{
+    id: '532491244',
+    nodeIds: ['8', '2', '3', '9'],
+    geometry: [
+      point(15.999, 50),
+      point(16.001, 50),
+      point(16.00105, 50),
+      point(16.003, 50)
+    ],
+    tags: {
+      highway: 'track',
+      name: 'Hodowlana',
+      contact: 'must-not-copy',
+      description: 'must-not-copy'
+    }
+  }];
+
+  const result = buildOsmTrailNetwork(elements, 'test', connectorWays);
+  assert.equal(result.diagnosticConnectors.length, 1);
+  const connector = result.diagnosticConnectors[0];
+  assert.equal(connector.relationId, '950');
+  assert.equal(connector.precedingWayId, '951');
+  assert.equal(connector.followingWayId, '952');
+  assert.equal(connector.fromNodeId, '2');
+  assert.equal(connector.toNodeId, '3');
+  assert.equal(connector.connectorWayId, '532491244');
+  assert.equal(connector.connectorWayDirection, 'forward');
+  assert.deepEqual(connector.segmentCoordinates, [[16.001, 50], [16.00105, 50]]);
+  assert.deepEqual(connector.connectorWayTags, { highway: 'track', name: 'Hodowlana' });
+  assert.equal(result.features[0].properties.memberWays.length, 2);
+  assert.deepEqual(result.features[0].properties.memberWays.map(way => way.wayId), ['951', '952']);
+  assert.ok(result.network.nodes.every(node => !['8', '9'].includes(node.id)));
+
+  const notAdjacent = buildOsmTrailNetwork(elements, 'test', [{
+    ...connectorWays[0],
+    nodeIds: ['8', '2', '77', '3', '9'],
+    geometry: [
+      point(15.999, 50), point(16.001, 50), point(16.00102, 50),
+      point(16.00105, 50), point(16.003, 50)
+    ]
+  }]);
+  assert.equal(notAdjacent.diagnosticConnectors.length, 0,
+    'nearby endpoints separated by another OSM node are not a direct connector edge');
+
+  const missingEndpoint = buildOsmTrailNetwork([
+    {
+      type: 'relation', id: 953,
+      members: [
+        { type: 'way', ref: 954, role: '' },
+        { type: 'way', ref: 955, role: '' }
+      ],
+      tags: { type: 'route', route: 'hiking', name: 'Relation with missing endpoint' }
+    },
+    { type: 'way', id: 954, nodes: [11, 12], geometry: [point(16, 50), { lon: null, lat: null }] },
+    { type: 'way', id: 955, nodes: [13, 14], geometry: [point(16.00105, 50), point(16.002, 50)] }
+  ], 'test', [{
+    id: '532491244',
+    nodeIds: ['11', '13'],
+    geometry: [point(16, 50), point(16.00105, 50)],
+    tags: { highway: 'track', name: 'Hodowlana' }
+  }]);
+  assert.equal(missingEndpoint.diagnosticConnectors.length, 0,
+    'a missing OSM endpoint reference must not shift the endpoint inward to another member node');
+});

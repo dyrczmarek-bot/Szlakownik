@@ -49,6 +49,21 @@ test('committed Świdnica pedestrian snapshot is bounded, compressed and privacy
   assert.ok(Array.isArray(snapshot.network?.nodes) && snapshot.network.nodes.length > 0);
   assert.ok(Array.isArray(snapshot.network?.switchPoints));
 
+  // The explicitly reviewed Hodowlana way must remain a visual diagnostic only.
+  // This guards the exact, manually verified topological connector in the green route.
+  assert.ok(Array.isArray(snapshot.diagnosticConnectors));
+  assert.equal(snapshot.diagnosticConnectors.length, 1);
+  const [hodowlanaConnector] = snapshot.diagnosticConnectors;
+  assert.equal(hodowlanaConnector.relationId, '14245357');
+  assert.equal(hodowlanaConnector.connectorWayId, '532491244');
+  assert.equal(hodowlanaConnector.fromNodeId, '14440263949');
+  assert.equal(hodowlanaConnector.toNodeId, '5167083144');
+  assert.ok(Math.abs(hodowlanaConnector.segmentDistanceMeters - 5.35) < 0.02);
+  assert.deepEqual(hodowlanaConnector.connectorWayTags, {
+    highway: 'track',
+    name: 'Hodowlana'
+  });
+
   const nodeById = new Map(snapshot.network.nodes.map(node => [String(node.id), node]));
   assert.equal(nodeById.size, snapshot.network.nodes.length);
 

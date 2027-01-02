@@ -122,6 +122,18 @@ export function filterPedestrianTrailSnapshot(snapshot, bounds) {
     pointInsideBounds(Number(point.lon), Number(point.lat), bounds)
   );
 
+  const visibleRelationIds = new Set(features.map(feature => String(feature.properties?.osmId || '')));
+  const diagnosticConnectors = (Array.isArray(snapshot.diagnosticConnectors) ? snapshot.diagnosticConnectors : [])
+    .filter(connector => {
+      if (!visibleRelationIds.has(String(connector.relationId))) return false;
+      if (!neededNodeIds.has(String(connector.fromNodeId)) ||
+          !neededNodeIds.has(String(connector.toNodeId))) return false;
+      const coordinates = connector.segmentCoordinates;
+      return Array.isArray(coordinates) && coordinates.length === 2 &&
+        coordinates.every(point => Array.isArray(point) && point.length === 2 &&
+          pointInsideBounds(Number(point[0]), Number(point[1]), bounds));
+    });
+
   const memberWaysWithoutNodeRefs = features.reduce((count, feature) =>
     count + (feature.properties?.memberWays || []).filter(way =>
       !Array.isArray(way.nodeIds) || way.nodeIds.some(nodeId => !nodeId)
@@ -135,6 +147,7 @@ export function filterPedestrianTrailSnapshot(snapshot, bounds) {
     memberWaysWithoutNodeRefs,
     switchPointCount: switchPoints.length,
     features,
+    diagnosticConnectors,
     network: { nodes, switchPoints }
   };
 }

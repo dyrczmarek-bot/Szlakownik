@@ -122,3 +122,30 @@ test('Dolnośląskie coverage includes Świdnica but excludes remote Poland area
   assert.ok(50.84 >= DOLNOSLASKIE_BOUNDS.south && 50.84 <= DOLNOSLASKIE_BOUNDS.north);
   assert.ok(19.0 > DOLNOSLASKIE_BOUNDS.east);
 });
+
+
+test('returns only connector diagnostics whose relation and both exact endpoint nodes remain in view', () => {
+  const snapshot = makeSnapshot();
+  snapshot.diagnosticConnectors = [{
+    id: 'connector/100/10/20/532491244/2/3',
+    relationId: '100',
+    fromNodeId: '2',
+    toNodeId: '3',
+    connectorWayId: '532491244',
+    segmentCoordinates: [[16.49, 50.84], [16.5, 50.84]],
+    connectorWayTags: { highway: 'track', name: 'Hodowlana' }
+  }];
+
+  const full = filterPedestrianTrailSnapshot(snapshot, {
+    west: 16.485, south: 50.83, east: 16.515, north: 50.85
+  });
+  assert.equal(full.diagnosticConnectors.length, 1);
+  assert.equal(full.diagnosticConnectors[0].connectorWayId, '532491244');
+
+  const partial = filterPedestrianTrailSnapshot(snapshot, {
+    west: 16.475, south: 50.83, east: 16.495, north: 50.85
+  });
+  assert.equal(partial.featureCount, 1);
+  assert.equal(partial.diagnosticConnectors.length, 0,
+    'a connector is not exposed when one of its exact OSM endpoint nodes is outside the visible graph');
+});

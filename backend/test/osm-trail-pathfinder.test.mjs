@@ -288,3 +288,30 @@ test('allows only recognized public foot overrides and rejects unknown explicit 
     if (!access.allowed) assert.equal(result.excludedRestrictedWayCount, 1);
   });
 });
+
+
+test('does not use diagnostic connector candidates in the selected-route pathfinder graph', () => {
+  const network = buildOsmTrailNetwork([
+    {
+      type: 'relation', id: 970,
+      members: [
+        { type: 'way', ref: 971, role: '' },
+        { type: 'way', ref: 972, role: '' }
+      ],
+      tags: { type: 'route', route: 'hiking', name: 'Szlak z luką' }
+    },
+    { type: 'way', id: 971, nodes: [1, 2], geometry: [point(16, 50), point(16.001, 50)] },
+    { type: 'way', id: 972, nodes: [3, 4], geometry: [point(16.00105, 50), point(16.002, 50)] }
+  ], 'test', [{
+    id: '532491244',
+    nodeIds: ['2', '3'],
+    geometry: [point(16.001, 50), point(16.00105, 50)],
+    tags: { highway: 'track', name: 'Hodowlana' }
+  }]);
+  assert.equal(network.diagnosticConnectors.length, 1);
+
+  const result = findOsmTrailPath(network, {
+    startNodeId: '2', endNodeId: '3', routeRelationIds: ['970']
+  });
+  assert.equal(result.status, 'unreachable');
+});

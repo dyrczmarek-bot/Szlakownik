@@ -1565,6 +1565,7 @@ async function handle(req, res) {
         memberWaysWithoutNodeRefs: regionalView.memberWaysWithoutNodeRefs,
         switchPointCount: regionalView.switchPointCount,
         features: regionalView.features,
+        diagnosticConnectors: regionalView.diagnosticConnectors,
         network: regionalView.network
       };
       if (Buffer.byteLength(JSON.stringify(responsePayload), 'utf8') > 12 * 1024 * 1024) {

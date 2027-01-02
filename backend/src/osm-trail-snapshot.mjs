@@ -23,6 +23,12 @@ function validateSnapshot(snapshot) {
       !/^[a-f0-9]{64}$/i.test(String(snapshot.sourceSha256 || ''))) {
     throw new Error('Regional pedestrian OSM snapshot has an unsupported schema or missing provenance metadata.');
   }
+  if (snapshot.diagnosticConnectors !== undefined && !Array.isArray(snapshot.diagnosticConnectors)) {
+    throw new Error('Regional pedestrian OSM snapshot has an invalid diagnostic connector collection.');
+  }
+  // Backward compatibility: older local snapshots remain readable and simply
+  // expose no optional connector diagnostics.
+  if (!Array.isArray(snapshot.diagnosticConnectors)) snapshot.diagnosticConnectors = [];
   return snapshot;
 }
 

@@ -1,0 +1,3 @@
+# Explicitly selected OSM way IDs for private connector diagnostics only.
+# These ways are not pedestrian-route relations and are never added to the pathfinder graph.
+w532491244 # Hodowlana: candidate edge between nodes 5167083144 and 14440263949; access requires human review
