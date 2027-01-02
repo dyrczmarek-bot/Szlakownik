@@ -16,10 +16,11 @@ const regionalParserSource = await readFile(new URL('../../tools/osm/parse-pedes
 const regionalWorkflowSource = await readFile(new URL('../../.github/workflows/build-pedestrian-osm-region.yml', import.meta.url), 'utf8');
 
 test('private trail preview is served only after operator preview authorization', () => {
-  assert.match(server, /const TRAILS_PREVIEW_HTML = await readFile/);
-  assert.match(server, /const TRAILS_PREVIEW_SCRIPT = await readFile/);
-  assert.match(server, /path === '\/trails-preview'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /path === '\/trails-preview\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
+  assert.match(server, /if \(TRAILS_PREVIEW_ENABLED\) \{[\s\S]*?import\('\.\/osm-trail-region\.mjs'\)/);
+  assert.match(server, /trailsPreviewCodeAvailable = true/);
+  assert.match(server, /preview code unavailable; trails preview disabled/);
+  assert.match(server, /path === '\/trails-preview'[\s\S]*?if \(!trailsPreviewCodeAvailable\)/);
+  assert.match(server, /path === '\/trails-preview\.mjs'[\s\S]*?if \(!trailsPreviewCodeAvailable\)/);
   assert.match(server, /function trailsPreviewHtml\(res, status, body\)/);
   assert.match(server, /referrer-policy': 'strict-origin-when-cross-origin'/);
   assert.match(server, /https:\/\/tile\.openstreetmap\.org/);
@@ -168,9 +169,9 @@ test('Retry-After helper handles seconds, HTTP dates and fallback', async () => 
 
 
 test('graph pathfinder is served only to the authorized operator preview', () => {
-  assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
+  assert.match(server, /readFile\(new URL\('\.\.\/public\/trails-preview-pathfinder\.mjs'/);
   assert.match(server, /path === '\/trails-preview-pathfinder\.mjs'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile/);
+  assert.match(server, /readFile\(new URL\('\.\.\/public\/trails-preview-pathfinder\.mjs'/);
   assert.match(server, /network: regionalView\.network/);
   assert.match(page, /id="pickTrailStart"/);
   assert.match(page, /id="pickTrailEnd"/);
