@@ -3,8 +3,6 @@ import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeSupabaseProjectUrl } from './supabase-url.mjs';
-import { filterPedestrianTrailSnapshot, SWIDNICA_PILOT_BOUNDS } from './osm-trail-region.mjs';
-import { loadPedestrianTrailSnapshot } from './osm-trail-snapshot.mjs';
 import { processPhotoImage, inspectProcessedImage } from './image-processor.mjs';
 import { inspectSourceMetadata } from './source-metadata-inspector.mjs';
 import { collectPrivatePhotoStorageKeys } from './photo-storage-keys.mjs';
@@ -54,16 +52,13 @@ const bdlTrailQueryTimestamps = new Map();
 const osmTrailQueryTimestamps = new Map();
 const REGIONAL_TRAIL_SNAPSHOT_FILE = new URL('../data/pedestrian-trails-swidnica.json.gz', import.meta.url);
 let regionalPedestrianTrailSnapshot = null;
-if (TRAILS_PREVIEW_ENABLED) {
-  try {
-    regionalPedestrianTrailSnapshot = await loadPedestrianTrailSnapshot(REGIONAL_TRAIL_SNAPSHOT_FILE);
-  } catch (error) {
-    // Trail data is optional: a missing, corrupt or oversized snapshot must never
-    // prevent the existing private photo gallery API from starting.
-    console.error('[trails-osm] local trail preview disabled because the snapshot is unavailable:', error?.message || error?.name || 'Error');
-    regionalPedestrianTrailSnapshot = null;
-  }
-}
+let filterPedestrianTrailSnapshot = null;
+let SWIDNICA_PILOT_BOUNDS = null;
+let loadPedestrianTrailSnapshot = null;
+let trailsPreviewCodeAvailable = false;
+let TRAILS_PREVIEW_HTML = '';
+let TRAILS_PREVIEW_SCRIPT = '';
+let TRAILS_PREVIEW_PATHFINDER_SCRIPT = '';
 const PANORAMA_PREVIEW_SCRIPT = await readFile(
   new URL('../public/panorama-preview.mjs', import.meta.url),
   'utf8'
@@ -84,18 +79,47 @@ const PANORAMA_STITCHING_SCRIPT = await readFile(
   new URL('../public/panorama-stitching.mjs', import.meta.url),
   'utf8'
 );
-const TRAILS_PREVIEW_HTML = await readFile(
-  new URL('../public/trails-preview.html', import.meta.url),
-  'utf8'
-);
-const TRAILS_PREVIEW_SCRIPT = await readFile(
-  new URL('../public/trails-preview.mjs', import.meta.url),
-  'utf8'
-);
-const TRAILS_PREVIEW_PATHFINDER_SCRIPT = await readFile(
-  new URL('../public/trails-preview-pathfinder.mjs', import.meta.url),
-  'utf8'
-);
+
+if (TRAILS_PREVIEW_ENABLED) {
+  try {
+    const [regionModule, snapshotModule, previewHtml, previewScript, pathfinderScript] = await Promise.all([
+      import('./osm-trail-region.mjs'),
+      import('./osm-trail-snapshot.mjs'),
+      readFile(new URL('../public/trails-preview.html', import.meta.url), 'utf8'),
+      readFile(new URL('../public/trails-preview.mjs', import.meta.url), 'utf8'),
+      readFile(new URL('../public/trails-preview-pathfinder.mjs', import.meta.url), 'utf8')
+    ]);
+
+    if (typeof regionModule.filterPedestrianTrailSnapshot !== 'function' ||
+        !regionModule.SWIDNICA_PILOT_BOUNDS ||
+        typeof snapshotModule.loadPedestrianTrailSnapshot !== 'function') {
+      throw new Error('Regional trail preview modules have an unsupported interface.');
+    }
+
+    filterPedestrianTrailSnapshot = regionModule.filterPedestrianTrailSnapshot;
+    SWIDNICA_PILOT_BOUNDS = regionModule.SWIDNICA_PILOT_BOUNDS;
+    loadPedestrianTrailSnapshot = snapshotModule.loadPedestrianTrailSnapshot;
+    TRAILS_PREVIEW_HTML = previewHtml;
+    TRAILS_PREVIEW_SCRIPT = previewScript;
+    TRAILS_PREVIEW_PATHFINDER_SCRIPT = pathfinderScript;
+    trailsPreviewCodeAvailable = true;
+  } catch (error) {
+    // Optional trail source code is loaded only when explicitly enabled.
+    // Missing or broken trail modules/assets must never prevent the photo API from starting.
+    console.error('[trails-osm] preview code unavailable; trails preview disabled:', error?.message || error?.name || 'Error');
+  }
+
+  if (trailsPreviewCodeAvailable) {
+    try {
+      regionalPedestrianTrailSnapshot = await loadPedestrianTrailSnapshot(REGIONAL_TRAIL_SNAPSHOT_FILE);
+    } catch (error) {
+      // Trail data is optional: a missing, corrupt or oversized snapshot must never
+      // prevent the existing private photo gallery API from starting.
+      console.error('[trails-osm] local trail preview disabled because the snapshot is unavailable:', error?.message || error?.name || 'Error');
+      regionalPedestrianTrailSnapshot = null;
+    }
+  }
+}
 
 function json(res, status, payload, responseHeaders = {}) {
   const body = JSON.stringify(payload);
@@ -1336,11 +1360,13 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/trails-preview') {
     if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
+    if (!trailsPreviewCodeAvailable) return json(res, 503, { ok: false, error: 'Kod prywatnego podglądu szlaków jest niedostępny.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     return trailsPreviewHtml(res, 200, TRAILS_PREVIEW_HTML);
   }
   if (req.method === 'GET' && path === '/trails-preview.mjs') {
     if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
+    if (!trailsPreviewCodeAvailable) return json(res, 503, { ok: false, error: 'Kod prywatnego podglądu szlaków jest niedostępny.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     const body = Buffer.from(TRAILS_PREVIEW_SCRIPT);
     res.writeHead(200, {
@@ -1356,6 +1382,7 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/trails-preview-pathfinder.mjs') {
     if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
+    if (!trailsPreviewCodeAvailable) return json(res, 503, { ok: false, error: 'Kod prywatnego podglądu szlaków jest niedostępny.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     const body = Buffer.from(TRAILS_PREVIEW_PATHFINDER_SCRIPT);
     res.writeHead(200, {
@@ -1458,6 +1485,7 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/trails-preview-osm-data') {
     if (!TRAILS_PREVIEW_ENABLED) return json(res, 404, { ok: false, error: 'Podgląd pieszych szlaków jest wyłączony.' }, { 'cache-control': 'no-store' });
+    if (!trailsPreviewCodeAvailable) return json(res, 503, { ok: false, error: 'Kod prywatnego podglądu szlaków jest niedostępny.' }, { 'cache-control': 'no-store' });
     if (!authorizedPanoramaPreview(req)) return panoramaPreviewUnauthorized(res);
     if (!regionalPedestrianTrailSnapshot) {
       return json(res, 503, {
