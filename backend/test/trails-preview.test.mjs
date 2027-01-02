@@ -51,7 +51,6 @@ test('trail source audit records source status, reuse rules, and the separation 
   assert.match(dataSources, /OpenStreetMap — ogólnopolska warstwa otwarta/);
   assert.match(dataSources, /Waymarked Trails — źródło nieużywane w aplikacji/);
   assert.match(dataSources, /open-source i niekomercyjna/);
-  assert.match(dataSources, /Bank Danych o Lasach — wektorowe źródło ścieżek konnych/);
   assert.match(dataSources, /sam tag nie jest dowodem zarządzania przez PTTK/);
   assert.match(dataSources, /Nie kierować zwykłych użytkowników aplikacji do publicznego Overpass/);
 });
@@ -60,22 +59,6 @@ test('trail preview browser module has valid JavaScript syntax', () => {
   assert.doesNotThrow(() => new vm.Script(moduleSource.split(String.fromCharCode(10)).filter(line => !line.startsWith('import ')).join(String.fromCharCode(10)), { filename: 'trails-preview.mjs' }));
 });
 
-
-test('BDL vector query route is operator-protected, spatially bounded, and non-persistent', () => {
-  assert.match(server, /path === '\/trails-preview-data'[\s\S]*?authorizedPanoramaPreview\(req\)/);
-  assert.match(server, /bounds\.west < SWIDNICA_PILOT_BOUNDS\.west/);
-  assert.match(server, /bounds\.east > SWIDNICA_PILOT_BOUNDS\.east/);
-  assert.match(server, /bounds\.south < SWIDNICA_PILOT_BOUNDS\.south/);
-  assert.match(server, /bounds\.north > SWIDNICA_PILOT_BOUNDS\.north/);
-  assert.match(server, /width > 1\.2 \|\| height > 1\.2/);
-  assert.match(server, /resultRecordCount: '1500'/);
-  assert.match(server, /returnGeometry: 'true'/);
-  assert.match(server, /outSR: '4326'/);
-  assert.match(server, /https:\/\/mapserver\.bdl\.lasy\.gov\.pl\/arcgis\/rest\/services\/WFS_BDL_mapa_turystyczna\/MapServer\/61\/query/);
-  assert.match(server, /bdlTrailQueryTimestamps/);
-  assert.match(server, /cache-control': 'no-store'/);
-  assert.match(server, /acquiredAt: new Date\(\)\.toISOString\(\)/);
-});
 
 test('private trail preview is focused exclusively on pedestrian OSM data', () => {
   assert.match(page, /piesze szlaki Świdnicy i okolic/);
