@@ -153,6 +153,23 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     routeRelationIds: [relationId]
   });
 
+  const firstComponentPath = findOsmTrailPath({
+    features: [feature],
+    network: { nodes: snapshot.network.nodes }
+  }, {
+    startNodeId,
+    endNodeId: '14440263949',
+    routeRelationIds: [relationId]
+  });
+  const secondComponentPath = findOsmTrailPath({
+    features: [feature],
+    network: { nodes: snapshot.network.nodes }
+  }, {
+    startNodeId: '5167083144',
+    endNodeId,
+    routeRelationIds: [relationId]
+  });
+
   const allRouteRelationIds = snapshot.features
     .map(item => String(item.properties?.osmId || ''))
     .filter(Boolean);
@@ -202,6 +219,12 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     start: {...endpoint(startNodeId), inSnapshotNetwork: networkNodeIds.has(startNodeId)},
     end: {...endpoint(endNodeId), inSnapshotNetwork: networkNodeIds.has(endNodeId)},
     nearestCrossComponentPair,
+    firstComponentPathStatus: firstComponentPath.status,
+    firstComponentPathDistanceMeters: firstComponentPath.totalDistanceMeters ?? null,
+    firstComponentPathNodeCount: firstComponentPath.nodeIds?.length ?? null,
+    secondComponentPathStatus: secondComponentPath.status,
+    secondComponentPathDistanceMeters: secondComponentPath.totalDistanceMeters ?? null,
+    secondComponentPathNodeCount: secondComponentPath.nodeIds?.length ?? null,
     memberWayTopology,
     allSnapshotRouteIds: allRouteRelationIds,
     allRoutesPathStatus: allRoutesPath.status,
