@@ -35,6 +35,8 @@ test('preview page presents the OSM hiking layer as optional and explains its li
   assert.match(page, /© OpenStreetMap contributors/);
   assert.match(page, /openstreetmap\.org\/fixthemap/);
   assert.match(page, /PTTK — wybór regionu/);
+  assert.match(page, /id="showOsmSwitchPoints" type="checkbox" checked/);
+  assert.match(page, /Pokaż żółte punkty wspólnych węzłów/);
 });
 
 test('preview map uses OSM base tiles with clear attribution and no restricted Waymarked Trails overlay', () => {
@@ -134,6 +136,8 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(moduleSource, /loadOsmTrailsForCurrentView/);
   assert.match(moduleSource, /renderOsmRoutePreview/);
   assert.match(moduleSource, /renderOsmSwitchPoints/);
+  assert.match(moduleSource, /if \(!osmSwitchPointsToggle\.checked\) return;/);
+  assert.match(moduleSource, /osmSwitchPointsToggle\.addEventListener\('change', renderOsmRoutePreview\)/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
   assert.match(moduleSource, /Tag sieci i oznaczenia pochodzą ze społecznościowych danych OSM/);
