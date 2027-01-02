@@ -279,14 +279,16 @@ export function buildOsmTrailNetwork(
     for (let index = 0; index < memberWays.length - 1; index += 1) {
       const firstWay = memberWays[index];
       const secondWay = memberWays[index + 1];
-      const firstIds = (firstWay.nodeIds || []).map(asId).filter(Boolean);
-      const secondIds = (secondWay.nodeIds || []).map(asId).filter(Boolean);
-      if (!firstIds.length || !secondIds.length) continue;
-      const secondIdSet = new Set(secondIds);
-      if (firstIds.some(id => secondIdSet.has(id))) continue;
+      const firstIds = Array.isArray(firstWay.nodeIds) ? firstWay.nodeIds.map(asId) : [];
+      const secondIds = Array.isArray(secondWay.nodeIds) ? secondWay.nodeIds.map(asId) : [];
+      if (firstIds.length < 2 || secondIds.length < 2) continue;
+      const secondIdSet = new Set(secondIds.filter(Boolean));
+      if (firstIds.some(id => id && secondIdSet.has(id))) continue;
 
-      const firstEndpoints = [...new Set([firstIds[0], firstIds[firstIds.length - 1]])];
-      const secondEndpoints = [...new Set([secondIds[0], secondIds[secondIds.length - 1]])];
+      // Only literal first/last node IDs are endpoints. Do not shift inward
+      // over nulls: a missing endpoint reference must never become a connector.
+      const firstEndpoints = [...new Set([firstIds[0], firstIds[firstIds.length - 1]].filter(Boolean))];
+      const secondEndpoints = [...new Set([secondIds[0], secondIds[secondIds.length - 1]].filter(Boolean))];
       for (const fromNodeId of firstEndpoints) {
         for (const toNodeId of secondEndpoints) {
           if (fromNodeId === toNodeId) continue;
