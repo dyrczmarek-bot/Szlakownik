@@ -11,6 +11,8 @@ import { once } from 'node:events';
 const backendRoot = fileURLToPath(new URL('../', import.meta.url));
 const operatorToken = 'szlakownik-integration-test-token-123456789';
 const ownerId = '00000000-0000-4000-8000-000000000001';
+const existingPhotoId = '11111111-1111-4111-8111-111111111111';
+const createdPhotoId = '22222222-2222-4222-8222-222222222222';
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -27,6 +29,18 @@ async function freePort() {
   const port = await listen(probe);
   await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()));
   return port;
+}
+
+async function readRequestBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function sendJson(res, status, payload, contentType = 'application/json; charset=utf-8') {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, { 'content-type': contentType, 'content-length': Buffer.byteLength(body) });
+  res.end(body);
 }
 
 async function waitForReady(child, baseUrl, output) {
@@ -64,16 +78,73 @@ async function startScenario({ flag, snapshotMode }) {
       await writeFile(snapshotPath, Buffer.from('not-a-gzip-snapshot'));
     }
 
-    // Isolated local PostgREST stub: startup's ensureOwner() must succeed
-    // without contacting the real Supabase project or changing any data.
-    mockSupabase = createServer((req, res) => {
-      if (req.method === 'POST' && String(req.url || '').startsWith('/rest/v1/app_users')) {
+    // In-memory PostgREST stub: no real Supabase project or photo data is contacted.
+    const mockPhotos = [{
+      id: existingPhotoId,
+      owner_user_id: ownerId,
+      photo_type: 'ordinary',
+      publication_status: 'draft',
+      quality_review_status: 'not_required',
+      caption: 'Opis szkicu przed testem',
+      gps_accuracy_m: 16.5,
+      capture_mode: 'pedestrian',
+      created_at: '2027-01-01T10:00:00.000Z',
+      captured_at: '2027-01-01T09:59:00.000Z',
+      route_name_snapshot: null
+    }];
+
+    mockSupabase = createServer(async (req, res) => {
+      const url = new URL(req.url || '/', 'http://localhost');
+      const path = url.pathname;
+
+      if (req.method === 'POST' && path === '/rest/v1/app_users') {
         res.writeHead(201, { 'content-type': 'application/json; charset=utf-8' });
         res.end();
         return;
       }
+
+      if (path === '/rest/v1/photos' && req.method === 'GET') {
+        const requestedId = (url.searchParams.get('id') || '').replace(/^eq\./, '');
+        if (requestedId) {
+          const photo = mockPhotos.find(item => item.id === requestedId);
+          if (!photo) {
+            sendJson(res, 406, { code: 'PGRST116', message: 'No rows found.' });
+          } else {
+            sendJson(res, 200, photo, 'application/vnd.pgrst.object+json');
+          }
+          return;
+        }
+        sendJson(res, 200, mockPhotos);
+        return;
+      }
+
+      if (path === '/rest/v1/photos' && req.method === 'POST') {
+        const body = JSON.parse(await readRequestBody(req));
+        const photo = {
+          id: createdPhotoId,
+          ...body,
+          created_at: '2027-01-02T00:00:00.000Z'
+        };
+        mockPhotos.push(photo);
+        sendJson(res, 201, photo, 'application/vnd.pgrst.object+json');
+        return;
+      }
+
+      if (path === '/rest/v1/photos' && req.method === 'PATCH') {
+        const requestedId = (url.searchParams.get('id') || '').replace(/^eq\./, '');
+        const photo = mockPhotos.find(item => item.id === requestedId);
+        if (!photo) {
+          sendJson(res, 406, { code: 'PGRST116', message: 'No rows found.' });
+          return;
+        }
+        const body = JSON.parse(await readRequestBody(req));
+        Object.assign(photo, body);
+        sendJson(res, 200, { id: photo.id, caption: photo.caption }, 'application/vnd.pgrst.object+json');
+        return;
+      }
+
       res.writeHead(404, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ message: 'Unexpected request in the local Supabase stub.' }));
+      res.end(JSON.stringify({ message: 'Unexpected request in the local Supabase stub: ' + req.method + ' ' + path }));
     });
     const supabasePort = await listen(mockSupabase);
     const servicePort = await freePort();
@@ -144,6 +215,64 @@ async function assertGalleryAndHealth(baseUrl) {
   const html = await gallery.text();
   assert.match(html, /Moje zdjęcia|prywatn|galer/i);
 
+  const bearer = { authorization: 'Bearer ' + operatorToken };
+  const unauthorizedDrafts = await fetch(baseUrl + '/v1/operator/drafts');
+  assert.equal(unauthorizedDrafts.status, 401);
+
+  const draftsBefore = await fetch(baseUrl + '/v1/operator/drafts', { headers: bearer });
+  assert.equal(draftsBefore.status, 200);
+  const beforePayload = await draftsBefore.json();
+  assert.equal(beforePayload.items.length, 1);
+  assert.equal(beforePayload.items[0].id, existingPhotoId);
+  assert.equal(beforePayload.items[0].caption, 'Opis szkicu przed testem');
+  assert.equal(beforePayload.items[0].publication_status, 'draft');
+
+  const captionResponse = await fetch(baseUrl + '/v1/photos/' + existingPhotoId + '/caption', {
+    method: 'PATCH',
+    headers: { ...bearer, 'content-type': 'application/json' },
+    body: JSON.stringify({ caption: 'Opis szkicu po teście' })
+  });
+  assert.equal(captionResponse.status, 200);
+  assert.deepEqual(await captionResponse.json(), {
+    updated: true,
+    photo_id: existingPhotoId,
+    caption: 'Opis szkicu po teście'
+  });
+
+  const draftsAfterEdit = await fetch(baseUrl + '/v1/operator/drafts', { headers: bearer });
+  assert.equal(draftsAfterEdit.status, 200);
+  const afterEditPayload = await draftsAfterEdit.json();
+  assert.equal(afterEditPayload.items[0].caption, 'Opis szkicu po teście');
+
+  const createDraft = await fetch(baseUrl + '/v1/photos', {
+    method: 'POST',
+    headers: { ...bearer, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      capture_mode: 'pedestrian',
+      photo_type: 'ordinary',
+      caption: 'Nowy szkic testowy',
+      location: { latitude: 50.84, longitude: 16.49 },
+      gps_accuracy_m: 16.5,
+      location_source: 'navigation-gps-before-camera',
+      captured_at: '2027-01-02T00:01:00.000Z',
+      route_context: null
+    })
+  });
+  assert.equal(createDraft.status, 201);
+  const createdPhoto = await createDraft.json();
+  assert.equal(createdPhoto.id, createdPhotoId);
+  assert.equal(createdPhoto.publication_status, 'draft');
+
+  const draftsAfterCreate = await fetch(baseUrl + '/v1/operator/drafts', { headers: bearer });
+  assert.equal(draftsAfterCreate.status, 200);
+  const finalPayload = await draftsAfterCreate.json();
+  assert.equal(finalPayload.items.length, 2);
+  assert.ok(finalPayload.items.some(item =>
+    item.id === createdPhotoId &&
+    item.caption === 'Nowy szkic testowy' &&
+    item.capture_mode === 'pedestrian'
+  ));
+
   const panoramaAuth = 'Basic ' + Buffer.from('szlakownik-preview:' + operatorToken).toString('base64');
   const panorama = await fetch(baseUrl + '/panorama-guide', {
     headers: { authorization: panoramaAuth }
@@ -155,7 +284,7 @@ const boundsQuery = '?west=16.4&south=50.75&east=16.6&north=50.95';
 const operatorAuthorization = 'Basic ' +
   Buffer.from('szlakownik-preview:' + operatorToken).toString('base64');
 
-test('live backend keeps gallery and panorama available when trails are disabled and the snapshot is absent', {
+test('live backend keeps photo drafts, caption editing and panorama available when trails are disabled', {
   timeout: 30000
 }, async () => {
   const scenario = await startScenario({ flag: 'false', snapshotMode: 'missing' });
@@ -175,7 +304,7 @@ test('live backend keeps gallery and panorama available when trails are disabled
 });
 
 for (const snapshotMode of ['missing', 'corrupt']) {
-  test('live backend keeps gallery and panorama available when enabled trails have a ' + snapshotMode + ' snapshot', {
+  test('live backend keeps photo gallery and panorama available when enabled trails have a ' + snapshotMode + ' snapshot', {
     timeout: 30000
   }, async () => {
     const scenario = await startScenario({ flag: 'true', snapshotMode });
