@@ -378,3 +378,30 @@ test('live backend keeps photo gallery and panorama available when an optional t
     await scenario.close();
   }
 });
+
+test('live backend keeps photo gallery and panorama available when trails are disabled and the optional trail code module is missing', {
+  timeout: 30000
+}, async () => {
+  const scenario = await startScenario({
+    flag: 'false',
+    snapshotMode: 'missing',
+    codeMode: 'missing-region-module'
+  });
+  try {
+    await assertGalleryAndHealth(scenario.baseUrl);
+
+    for (const pathname of [
+      '/trails-preview',
+      '/trails-preview.mjs',
+      '/trails-preview-pathfinder.mjs',
+      '/trails-preview-osm-data' + boundsQuery
+    ]) {
+      const response = await fetch(scenario.baseUrl + pathname, {
+        headers: { authorization: operatorAuthorization }
+      });
+      assert.equal(response.status, 404, pathname);
+    }
+  } finally {
+    await scenario.close();
+  }
+});
