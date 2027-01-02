@@ -23,7 +23,9 @@ const osmColourFilter = document.getElementById('osmColourFilter');
 const osmRouteList = document.getElementById('osmRouteList');
 const osmNetworkStatus = document.getElementById('osmNetworkStatus');
 const osmSwitchPointsToggle = document.getElementById('showOsmSwitchPoints');
+const osmTopologyGapsToggle = document.getElementById('showOsmTopologyGaps');
 const osmSwitchPointsLayer = L.layerGroup().addTo(map);
+const osmTopologyGapsLayer = L.layerGroup().addTo(map);
 const pickTrailStartButton = document.getElementById('pickTrailStart');
 const pickTrailEndButton = document.getElementById('pickTrailEnd');
 const calculateTrailPathButton = document.getElementById('calculateTrailPath');
@@ -153,6 +155,94 @@ function renderOsmSwitchPoints(visibleFeatures = osmRouteFeatures) {
       fillOpacity: 1
     }).bindPopup(formatOsmSwitchPointPopup(point)).addTo(osmSwitchPointsLayer);
   });
+}
+
+function distanceBetweenOsmNodesMeters(a, b) {
+  const toRadians = value => Number(value) * Math.PI / 180;
+  const lat1 = toRadians(a.lat);
+  const lat2 = toRadians(b.lat);
+  const deltaLat = lat2 - lat1;
+  const deltaLon = toRadians(Number(b.lon) - Number(a.lon));
+  const haversine = Math.sin(deltaLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+function renderOsmTopologyGaps(visibleFeatures = osmRouteFeatures) {
+  osmTopologyGapsLayer.clearLayers();
+  if (!osmTopologyGapsToggle.checked || !osmGraphNodes.length) return;
+
+  const nodeById = new Map(osmGraphNodes.map(node => [String(node.id), node]));
+  const maximumDiagnosticGapMeters = 15;
+
+  for (const feature of visibleFeatures) {
+    const properties = feature.properties || {};
+    const memberWays = Array.isArray(properties.memberWays)
+      ? [...properties.memberWays].sort((a, b) => Number(a.memberIndex) - Number(b.memberIndex))
+      : [];
+    for (let index = 0; index < memberWays.length - 1; index += 1) {
+      const firstWay = memberWays[index];
+      const secondWay = memberWays[index + 1];
+      const firstIds = (firstWay.nodeIds || []).filter(Boolean).map(String);
+      const secondIds = (secondWay.nodeIds || []).filter(Boolean).map(String);
+      if (!firstIds.length || !secondIds.length) continue;
+
+      const secondIdSet = new Set(secondIds);
+      if (firstIds.some(id => secondIdSet.has(id))) continue;
+
+      const firstEndpoints = [...new Set([firstIds[0], firstIds[firstIds.length - 1]])]
+        .map(id => ({ id, node: nodeById.get(id) })).filter(item => item.node);
+      const secondEndpoints = [...new Set([secondIds[0], secondIds[secondIds.length - 1]])]
+        .map(id => ({ id, node: nodeById.get(id) })).filter(item => item.node);
+      let nearestPair = null;
+
+      for (const from of firstEndpoints) {
+        for (const to of secondEndpoints) {
+          if (from.id === to.id) continue;
+          const distanceMeters = distanceBetweenOsmNodesMeters(from.node, to.node);
+          if (!nearestPair || distanceMeters < nearestPair.distanceMeters) {
+            nearestPair = { from, to, distanceMeters };
+          }
+        }
+      }
+
+      if (!nearestPair || nearestPair.distanceMeters > maximumDiagnosticGapMeters) continue;
+
+      const fromPosition = [Number(nearestPair.from.node.lat), Number(nearestPair.from.node.lon)];
+      const toPosition = [Number(nearestPair.to.node.lat), Number(nearestPair.to.node.lon)];
+      const distanceLabel = nearestPair.distanceMeters.toLocaleString('pl-PL', {
+        maximumFractionDigits: 1
+      });
+      const routeName = escapeHtml(properties.name || 'Szlak bez nazwy');
+      const popup = '<strong>Możliwa przerwa topologiczna</strong>' +
+        '<p>Szlak: ' + routeName + '</p>' +
+        '<p>Końcówki kolejnych odcinków dzieli około ' + distanceLabel + ' m.</p>' +
+        '<p>To tylko oznaczenie diagnostyczne. Nie tworzy połączenia w grafie ani nie zmienia wyznaczania tras.</p>';
+
+      L.polyline([fromPosition, toPosition], {
+        color: '#cf3434',
+        weight: 5,
+        opacity: 0.95,
+        dashArray: '7 6'
+      }).bindPopup(popup).addTo(osmTopologyGapsLayer);
+
+      L.circleMarker(fromPosition, {
+        radius: 8,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#c92d2d',
+        fillOpacity: 1
+      }).bindPopup(popup).addTo(osmTopologyGapsLayer);
+
+      L.circleMarker(toPosition, {
+        radius: 8,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#e45d32',
+        fillOpacity: 1
+      }).bindPopup(popup).addTo(osmTopologyGapsLayer);
+    }
+  }
 }
 
 function setTrailPathStatus(message, state = 'info') {
@@ -367,6 +457,7 @@ function renderOsmRoutePreview() {
   osmTrailsLayer.addData({ type: 'FeatureCollection', features: filtered });
   osmTrailsLayer.eachLayer(layer => layer.bindPopup(formatOsmPopup(layer.feature)));
   renderOsmSwitchPoints(filtered);
+  renderOsmTopologyGaps(filtered);
   renderOsmRouteList(filtered);
 }
 
@@ -460,6 +551,7 @@ loadOsmButton.addEventListener('click', loadOsmTrailsForCurrentView);
 clearOsmButton.addEventListener('click', () => {
   osmTrailsLayer.clearLayers();
   osmSwitchPointsLayer.clearLayers();
+  osmTopologyGapsLayer.clearLayers();
   osmRouteFeatures = [];
   osmSwitchPoints = [];
   osmGraphNodes = [];
@@ -475,6 +567,7 @@ clearOsmButton.addEventListener('click', () => {
 osmRouteSearch.addEventListener('input', renderOsmRoutePreview);
 osmColourFilter.addEventListener('change', renderOsmRoutePreview);
 osmSwitchPointsToggle.addEventListener('change', renderOsmRoutePreview);
+osmTopologyGapsToggle.addEventListener('change', renderOsmRoutePreview);
 osmRouteList.addEventListener('click', event => {
   const button = event.target.closest('[data-focus-osm-route]');
   if (button) focusOsmRoute(button.dataset.focusOsmRoute);
