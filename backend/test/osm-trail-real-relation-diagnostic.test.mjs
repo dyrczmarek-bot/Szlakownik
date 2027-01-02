@@ -68,6 +68,64 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     componentSizes.push(size);
   }
 
+  const coordinatesByNode = new Map((snapshot.network?.nodes || []).map(node => [
+    String(node.id),
+    { lon: Number(node.lon), lat: Number(node.lat) }
+  ]));
+  const componentNodes = new Map();
+  for (const [nodeId, id] of componentByNode) {
+    if (!componentNodes.has(id)) componentNodes.set(id, []);
+    componentNodes.get(id).push(nodeId);
+  }
+  const radians = value => value * Math.PI / 180;
+  const distanceMeters = (a, b) => {
+    const lat1 = radians(a.lat);
+    const lat2 = radians(b.lat);
+    const dLat = lat2 - lat1;
+    const dLon = radians(b.lon - a.lon);
+    const h = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 6_371_000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  let nearestCrossComponentPair = null;
+  const [componentA, componentB] = [...componentNodes.keys()].sort((a,b) => a-b);
+  for (const aId of componentNodes.get(componentA) || []) {
+    const a = coordinatesByNode.get(aId);
+    if (!a) continue;
+    for (const bId of componentNodes.get(componentB) || []) {
+      const b = coordinatesByNode.get(bId);
+      if (!b) continue;
+      const distance = distanceMeters(a, b);
+      if (!nearestCrossComponentPair || distance < nearestCrossComponentPair.distanceMeters) {
+        nearestCrossComponentPair = {
+          nodeA: aId,
+          nodeB: bId,
+          componentA,
+          componentB,
+          distanceMeters: Math.round(distance * 10) / 10,
+          coordinateA: [a.lon, a.lat],
+          coordinateB: [b.lon, b.lat],
+          memberWaysA: memberWays.filter(way => (way.nodeIds || []).some(value => String(value) === aId))
+            .map(way => ({wayId:String(way.wayId), memberIndex:way.memberIndex})),
+          memberWaysB: memberWays.filter(way => (way.nodeIds || []).some(value => String(value) === bId))
+            .map(way => ({wayId:String(way.wayId), memberIndex:way.memberIndex})
+      };
+      }
+    }
+  }
+
+  const memberWayTopology = memberWays.map(way => {
+    const ids = (way.nodeIds || []).filter(value => value !== null && value !== undefined).map(String);
+    const components = [...new Set(ids.map(id => componentByNode.get(id)).filter(Boolean))];
+    return {
+      memberIndex: way.memberIndex,
+      wayId: String(way.wayId),
+      firstNodeId: ids[0] || null,
+      lastNodeId: ids[ids.length - 1] || null,
+      components
+    };
+  });
+
   const endpoint = nodeId => ({
     nodeId,
     inGraph: adjacency.has(nodeId),
@@ -109,7 +167,7 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     largestComponentSizes: [...componentSizes].sort((a,b) => b-a).slice(0, 10),
     start: {...endpoint(startNodeId), inSnapshotNetwork: networkNodeIds.has(startNodeId)},
     end: {...endpoint(endNodeId), inSnapshotNetwork: networkNodeIds.has(endNodeId)},
-    sameComponent: Boolean(componentByNode.get(startNodeId) &&
+    nearestCrossComponentPair,\n    memberWayTopology,\n    sameComponent: Boolean(componentByNode.get(startNodeId) &&
       componentByNode.get(startNodeId) === componentByNode.get(endNodeId)),
     pathfinder: path
   }));
