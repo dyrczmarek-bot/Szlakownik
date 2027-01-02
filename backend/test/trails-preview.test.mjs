@@ -152,7 +152,7 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(moduleSource, /function renderOsmConnectorWays\(visibleFeatures = osmRouteFeatures\)/);
   assert.match(moduleSource, /osmConnectorWaysToggle\.addEventListener\('change', renderOsmRoutePreview\)/);
   assert.match(moduleSource, /payload\.diagnosticConnectors/);
-  assert.match(moduleSource, /Nie jest dodawany do grafu ani wyznaczania tras/);
+  assert.match(moduleSource, /Nie jest dopisywany do relacji, grafu ani wyznaczania tras/);
   assert.match(server, /diagnosticConnectors: regionalView\.diagnosticConnectors/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);
   assert.match(moduleSource, /relation\/\' \+ Number\(properties\.osmId\)/);
