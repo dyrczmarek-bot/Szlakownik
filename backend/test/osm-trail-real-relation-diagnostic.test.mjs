@@ -153,6 +153,22 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     routeRelationIds: [relationId]
   });
 
+  const allRouteRelationIds = snapshot.features
+    .map(item => String(item.properties?.osmId || ''))
+    .filter(Boolean);
+  const allRoutesPath = findOsmTrailPath({
+    features: snapshot.features,
+    network: { nodes: snapshot.network.nodes }
+  }, {
+    startNodeId,
+    endNodeId,
+    routeRelationIds: allRouteRelationIds
+  });
+  const switchPointMembership = nodeId => {
+    const point = (snapshot.network?.switchPoints || []).find(item => String(item.nodeId) === nodeId);
+    return point ? point.routes : [];
+  };
+
   console.log('OSM_RELATION_CONNECTIVITY_DIAGNOSTIC ' + JSON.stringify({
     relationId,
     relationName: feature.properties.name,
