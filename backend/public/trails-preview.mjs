@@ -22,6 +22,7 @@ const osmRouteSearch = document.getElementById('osmRouteSearch');
 const osmColourFilter = document.getElementById('osmColourFilter');
 const osmRouteList = document.getElementById('osmRouteList');
 const osmNetworkStatus = document.getElementById('osmNetworkStatus');
+const osmSwitchPointsToggle = document.getElementById('showOsmSwitchPoints');
 const osmSwitchPointsLayer = L.layerGroup().addTo(map);
 const pickTrailStartButton = document.getElementById('pickTrailStart');
 const pickTrailEndButton = document.getElementById('pickTrailEnd');
@@ -139,6 +140,7 @@ function formatOsmSwitchPointPopup(point) {
 
 function renderOsmSwitchPoints(visibleFeatures = osmRouteFeatures) {
   osmSwitchPointsLayer.clearLayers();
+  if (!osmSwitchPointsToggle.checked) return;
   const visibleRouteIds = new Set(visibleFeatures.map(feature => String(feature.properties?.osmId)));
   osmSwitchPoints.forEach(point => {
     if (!(point.routes || []).some(route => visibleRouteIds.has(String(route.osmId)))) return;
@@ -472,6 +474,7 @@ clearOsmButton.addEventListener('click', () => {
 
 osmRouteSearch.addEventListener('input', renderOsmRoutePreview);
 osmColourFilter.addEventListener('change', renderOsmRoutePreview);
+osmSwitchPointsToggle.addEventListener('change', renderOsmRoutePreview);
 osmRouteList.addEventListener('click', event => {
   const button = event.target.closest('[data-focus-osm-route]');
   if (button) focusOsmRoute(button.dataset.focusOsmRoute);
