@@ -118,6 +118,11 @@ async function startScenario({ flag, snapshotMode }) {
         return;
       }
 
+      if (path === '/rest/v1/photo_assets' && req.method === 'GET') {
+        sendJson(res, 200, []);
+        return;
+      }
+
       if (path === '/rest/v1/photos' && req.method === 'POST') {
         const body = JSON.parse(await readRequestBody(req));
         const photo = {
