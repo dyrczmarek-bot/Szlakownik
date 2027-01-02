@@ -60,7 +60,7 @@ async function waitForReady(child, baseUrl, output) {
   throw new Error('Backend did not become ready in time.\n' + output.stdout + '\n' + output.stderr);
 }
 
-async function startScenario({ flag, snapshotMode }) {
+async function startScenario({ flag, snapshotMode, codeMode = 'valid' }) {
   const tempRoot = await mkdtemp(join(tmpdir(), 'szlakownik-backend-smoke-'));
   let mockSupabase;
   let child;
@@ -70,6 +70,10 @@ async function startScenario({ flag, snapshotMode }) {
       filter: source => !source.split('/').includes('node_modules')
     });
     await symlink(join(backendRoot, 'node_modules'), join(tempRoot, 'node_modules'), 'dir');
+
+    if (codeMode === 'missing-region-module') {
+      await rm(join(tempRoot, 'src', 'osm-trail-region.mjs'), { force: true });
+    }
 
     const snapshotPath = join(tempRoot, 'data', 'pedestrian-trails-swidnica.json.gz');
     if (snapshotMode === 'missing') {
@@ -343,6 +347,33 @@ test('live backend loads the valid regional snapshot and serves the private OSM 
     assert.equal(payload.attribution, '© OpenStreetMap contributors');
     assert.ok(Array.isArray(payload.features));
     assert.ok(Array.isArray(payload.network?.nodes));
+  } finally {
+    await scenario.close();
+  }
+});
+
+test('live backend keeps photo gallery and panorama available when an optional trail code module is missing', {
+  timeout: 30000
+}, async () => {
+  const scenario = await startScenario({
+    flag: 'true',
+    snapshotMode: 'valid',
+    codeMode: 'missing-region-module'
+  });
+  try {
+    await assertGalleryAndHealth(scenario.baseUrl);
+
+    for (const pathname of [
+      '/trails-preview',
+      '/trails-preview.mjs',
+      '/trails-preview-pathfinder.mjs',
+      '/trails-preview-osm-data' + boundsQuery
+    ]) {
+      const response = await fetch(scenario.baseUrl + pathname, {
+        headers: { authorization: operatorAuthorization }
+      });
+      assert.equal(response.status, 503, pathname);
+    }
   } finally {
     await scenario.close();
   }
