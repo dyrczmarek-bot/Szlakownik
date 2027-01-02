@@ -143,7 +143,7 @@ test('returns only connector diagnostics whose relation and both exact endpoint 
   assert.equal(full.diagnosticConnectors[0].connectorWayId, '532491244');
 
   const partial = filterPedestrianTrailSnapshot(snapshot, {
-    west: 16.485, south: 50.83, east: 16.495, north: 50.85
+    west: 16.475, south: 50.83, east: 16.495, north: 50.85
   });
   assert.equal(partial.featureCount, 1);
   assert.equal(partial.diagnosticConnectors.length, 0,
