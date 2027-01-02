@@ -78,3 +78,37 @@ test('reports a missing optional snapshot as an error the server can safely hand
     error => error?.code === 'ENOENT'
   );
 });
+
+
+test('assesses connector access tags when loading an existing snapshot without stored assessment metadata', async () => {
+  const expected = validSnapshot();
+  expected.diagnosticConnectors = [{
+    relationId: '14245357',
+    connectorWayId: '532491244',
+    connectorWayTags: { highway: 'track', name: 'Hodowlana' }
+  }];
+  await withTemporaryFile(gzipSync(Buffer.from(JSON.stringify(expected))), async path => {
+    const actual = await loadPedestrianTrailSnapshot(path);
+    assert.equal(actual.diagnosticConnectors.length, 1);
+    assert.equal(actual.diagnosticConnectors[0].accessAssessment.status, 'unconfirmed');
+    assert.equal(actual.diagnosticConnectors[0].accessAssessment.requiresManualReview, true);
+  });
+});
+
+test('recomputes connector assessment from allowlisted OSM tags instead of trusting stored status', async () => {
+  const expected = validSnapshot();
+  expected.diagnosticConnectors = [{
+    connectorWayId: '999',
+    connectorWayTags: { highway: 'path', foot: 'no' },
+    accessAssessment: {
+      status: 'allowed',
+      label: 'stale and untrusted'
+    }
+  }];
+  await withTemporaryFile(gzipSync(Buffer.from(JSON.stringify(expected))), async path => {
+    const actual = await loadPedestrianTrailSnapshot(path);
+    assert.equal(actual.diagnosticConnectors[0].accessAssessment.status, 'blocked');
+    assert.equal(actual.diagnosticConnectors[0].accessAssessment.sourceTag, 'foot');
+    assert.notEqual(actual.diagnosticConnectors[0].accessAssessment.label, 'stale and untrusted');
+  });
+});
