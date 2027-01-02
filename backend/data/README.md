@@ -12,6 +12,15 @@ Plik `pedestrian-trails-swidnica.json.gz` jest generowany przez workflow GitHub 
 
 Pakiet zawiera wyłącznie piesze relacje `type=route` z tagiem `route=hiking`, `route=foot` lub
 `route=walking`, powiązane odcinki `way`, identyfikatory węzłów i współrzędne potrzebne do grafu.
+Dodatkowo snapshot zawiera osobną kolekcję `diagnosticConnectors`, budowaną wyłącznie z jawnie
+wybranych obiektów OSM zapisanych w `tools/osm/diagnostic-connector-candidates.txt`. Pierwszy
+kandydat to way `532491244` („Hodowlana”, `highway=track`). Geometria jest używana wyłącznie do
+pokazania dokładnego segmentu OSM pomiędzy sąsiednimi identyfikatorami węzłów, które są końcami
+kolejnych członków relacji pieszej. Kolekcja diagnostyczna nie jest częścią `features` ani
+`network.nodes`, nie tworzy krawędzi pathfindera i nie jest dowodem prawa przejścia lub
+bezpieczeństwa drogi. Brak jawnych tagów `foot`/`access` pozostaje stanem niepotwierdzonym.
+Nie dodawać takiego waya do routingu bez osobnej decyzji i weryfikacji dostępu.
+
 Zakres jest celowo ograniczony do prostokąta testowego: west 16.15, south 50.60, east 16.85,
 north 51.10 (WGS84). Nie jest to pełna baza Dolnego Śląska ani Polski.
 
