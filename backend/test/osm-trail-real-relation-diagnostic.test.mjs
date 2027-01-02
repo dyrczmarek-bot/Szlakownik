@@ -108,7 +108,7 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
           memberWaysA: memberWays.filter(way => (way.nodeIds || []).some(value => String(value) === aId))
             .map(way => ({wayId:String(way.wayId), memberIndex:way.memberIndex})),
           memberWaysB: memberWays.filter(way => (way.nodeIds || []).some(value => String(value) === bId))
-            .map(way => ({wayId:String(way.wayId), memberIndex:way.memberIndex})
+            .map(way => ({wayId:String(way.wayId), memberIndex:way.memberIndex}))
       };
       }
     }
