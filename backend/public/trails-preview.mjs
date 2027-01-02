@@ -24,8 +24,10 @@ const osmRouteList = document.getElementById('osmRouteList');
 const osmNetworkStatus = document.getElementById('osmNetworkStatus');
 const osmSwitchPointsToggle = document.getElementById('showOsmSwitchPoints');
 const osmTopologyGapsToggle = document.getElementById('showOsmTopologyGaps');
+const osmConnectorWaysToggle = document.getElementById('showOsmConnectorWays');
 const osmSwitchPointsLayer = L.layerGroup().addTo(map);
 const osmTopologyGapsLayer = L.layerGroup().addTo(map);
+const osmConnectorWaysLayer = L.layerGroup().addTo(map);
 const pickTrailStartButton = document.getElementById('pickTrailStart');
 const pickTrailEndButton = document.getElementById('pickTrailEnd');
 const calculateTrailPathButton = document.getElementById('calculateTrailPath');
@@ -42,6 +44,7 @@ const osmTrailsLayer = L.geoJSON(null, {
   })
 }).addTo(map);
 let osmRouteFeatures = [];
+let osmDiagnosticConnectors = [];
 let osmSwitchPoints = [];
 let osmHighlightedRouteId = '';
 let osmGraphNodes = [];
@@ -242,6 +245,75 @@ function renderOsmTopologyGaps(visibleFeatures = osmRouteFeatures) {
         fillOpacity: 1
       }).bindPopup(popup).addTo(osmTopologyGapsLayer);
     }
+  }
+}
+
+function formatOsmConnectorPopup(connector) {
+  const tags = connector.connectorWayTags || {};
+  const footValue = String(tags.foot || '').trim();
+  const accessValue = String(tags.access || '').trim();
+  let accessStatus = 'Brak jawnych tagów foot/access — dostęp pieszy nie jest potwierdzony.';
+  if (footValue || accessValue) {
+    accessStatus = isFootAccessRestricted({
+      footTag: footValue,
+      accessTag: accessValue
+    })
+      ? 'Jawne tagi wskazują ograniczenie według filtra testowego Szlakownika.'
+      : 'Jawne tagi nie blokują odcinka według filtra testowego; nadal nie potwierdza to prawa ani bezpieczeństwa przejścia.';
+  }
+  const wayId = String(connector.connectorWayId || '');
+  const wayUrl = /^\d+$/.test(wayId)
+    ? '<a href="https://www.openstreetmap.org/way/' + encodeURIComponent(wayId) +
+      '" target="_blank" rel="noopener noreferrer">Otwórz łącznik w OpenStreetMap ↗</a>'
+    : '';
+  const tagsText = Object.entries(tags)
+    .map(([key, value]) => '<div><strong>' + escapeHtml(key) + ':</strong> ' + escapeHtml(value) + '</div>')
+    .join('');
+  return '<div><strong>Istniejący łącznik OSM — diagnostyka</strong></div>' +
+    '<p>Relacja: ' + escapeHtml(connector.relationName || connector.relationId) + '</p>' +
+    '<p>Odcinek przed: ' + escapeHtml(connector.precedingWayId) +
+    ' · odcinek za: ' + escapeHtml(connector.followingWayId) + '</p>' +
+    '<p>Łącznik: way ' + escapeHtml(wayId) + '</p>' +
+    '<p>Dokładne sąsiednie węzły OSM: ' + escapeHtml(connector.fromNodeId) +
+    ' → ' + escapeHtml(connector.toNodeId) + '</p>' +
+    '<p>Długość segmentu: ' + Number(connector.segmentDistanceMeters || 0).toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + ' m</p>' +
+    tagsText +
+    '<p><strong>Dostęp:</strong> ' + escapeHtml(accessStatus) + '</p>' +
+    wayUrl +
+    '<p style="font-size:11px;margin-top:8px">Segment pochodzi z jawnego way OSM, którego sąsiednie node IDs odpowiadają obu końcom przerwy. Nie jest dopisywany do relacji, grafu ani wyznaczania tras.</p>';
+}
+
+function renderOsmConnectorWays(visibleFeatures = osmRouteFeatures) {
+  osmConnectorWaysLayer.clearLayers();
+  if (!osmConnectorWaysToggle.checked || !osmDiagnosticConnectors.length) return;
+  const visibleRouteIds = new Set(visibleFeatures.map(feature => String(feature.properties?.osmId)));
+  for (const connector of osmDiagnosticConnectors) {
+    if (!visibleRouteIds.has(String(connector.relationId))) continue;
+    const coordinates = Array.isArray(connector.segmentCoordinates)
+      ? connector.segmentCoordinates
+      : [];
+    if (coordinates.length !== 2 || coordinates.some(point =>
+      !Array.isArray(point) || point.length !== 2 ||
+      !Number.isFinite(Number(point[0])) || !Number.isFinite(Number(point[1]))
+    )) continue;
+    const positions = coordinates.map(([lon, lat]) => [Number(lat), Number(lon)]);
+    const popup = formatOsmConnectorPopup(connector);
+    L.polyline(positions, {
+      color: '#7651b5',
+      weight: 8,
+      opacity: 0.96,
+      dashArray: '5 4',
+      lineCap: 'round'
+    }).bindPopup(popup).addTo(osmConnectorWaysLayer);
+    positions.forEach(position => {
+      L.circleMarker(position, {
+        radius: 5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#7651b5',
+        fillOpacity: 1
+      }).bindPopup(popup).addTo(osmConnectorWaysLayer);
+    });
   }
 }
 
@@ -458,6 +530,7 @@ function renderOsmRoutePreview() {
   osmTrailsLayer.eachLayer(layer => layer.bindPopup(formatOsmPopup(layer.feature)));
   renderOsmSwitchPoints(filtered);
   renderOsmTopologyGaps(filtered);
+  renderOsmConnectorWays(filtered);
   renderOsmRouteList(filtered);
 }
 
@@ -512,6 +585,7 @@ async function loadOsmTrailsForCurrentView() {
       throw new Error(payload?.error || 'Nie udało się pobrać relacji OSM.');
     }
     osmRouteFeatures = payload.features;
+    osmDiagnosticConnectors = Array.isArray(payload.diagnosticConnectors) ? payload.diagnosticConnectors : [];
     osmSwitchPoints = Array.isArray(payload.network?.switchPoints) ? payload.network.switchPoints : [];
     osmGraphNodes = Array.isArray(payload.network?.nodes) ? payload.network.nodes : [];
     clearSelectedTrailPath();
@@ -519,7 +593,8 @@ async function loadOsmTrailsForCurrentView() {
     renderOsmRoutePreview();
     osmNetworkStatus.textContent = 'Wykryto ' + Number(payload.switchPointCount || osmSwitchPoints.length) +
       ' wspólnych węzłów między relacjami pieszych tras. Żółte punkty pokazują miejsca, w których dane OSM wskazują rzeczywiste połączenie. ' +
-      'Odcinki bez identyfikatorów węzłów: ' + Number(payload.memberWaysWithoutNodeRefs || 0) + '.';
+      'Odcinki bez identyfikatorów węzłów: ' + Number(payload.memberWaysWithoutNodeRefs || 0) + '. ' +
+      'Wykryte dokładne łączniki OSM do diagnostyki: ' + osmDiagnosticConnectors.length + '.';
 
     const acquired = payload.acquiredAt
       ? new Date(payload.acquiredAt).toLocaleString('pl-PL')
@@ -552,7 +627,9 @@ clearOsmButton.addEventListener('click', () => {
   osmTrailsLayer.clearLayers();
   osmSwitchPointsLayer.clearLayers();
   osmTopologyGapsLayer.clearLayers();
+  osmConnectorWaysLayer.clearLayers();
   osmRouteFeatures = [];
+  osmDiagnosticConnectors = [];
   osmSwitchPoints = [];
   osmGraphNodes = [];
   clearSelectedTrailPath();
@@ -568,6 +645,7 @@ osmRouteSearch.addEventListener('input', renderOsmRoutePreview);
 osmColourFilter.addEventListener('change', renderOsmRoutePreview);
 osmSwitchPointsToggle.addEventListener('change', renderOsmRoutePreview);
 osmTopologyGapsToggle.addEventListener('change', renderOsmRoutePreview);
+osmConnectorWaysToggle.addEventListener('change', renderOsmRoutePreview);
 osmRouteList.addEventListener('click', event => {
   const button = event.target.closest('[data-focus-osm-route]');
   if (button) focusOsmRoute(button.dataset.focusOsmRoute);
