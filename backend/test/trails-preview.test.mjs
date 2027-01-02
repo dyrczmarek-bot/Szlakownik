@@ -10,6 +10,8 @@ const pathfinderBackendSource = await readFile(new URL('../src/osm-trail-pathfin
 const dataSources = await readFile(new URL('../../docs/trails-data-sources.md', import.meta.url), 'utf8');
 const retryAfterSource = await readFile(new URL('../src/retry-after.mjs', import.meta.url), 'utf8');
 const trailNetworkSource = await readFile(new URL('../src/osm-trail-network.mjs', import.meta.url), 'utf8');
+const connectorAccessSource = await readFile(new URL('../src/osm-trail-connector-access.mjs', import.meta.url), 'utf8');
+const trailSnapshotSource = await readFile(new URL('../src/osm-trail-snapshot.mjs', import.meta.url), 'utf8');
 const trailRegionSource = await readFile(new URL('../src/osm-trail-region.mjs', import.meta.url), 'utf8');
 const regionalBuilderSource = await readFile(new URL('../scripts/build-pedestrian-trails-snapshot.mjs', import.meta.url), 'utf8');
 const regionalParserSource = await readFile(new URL('../../tools/osm/parse-pedestrian-osm.py', import.meta.url), 'utf8');
@@ -152,6 +154,12 @@ test('OSM route data is rendered as vector relations with source metadata and OD
   assert.match(moduleSource, /function renderOsmConnectorWays\(visibleFeatures = osmRouteFeatures\)/);
   assert.match(moduleSource, /osmConnectorWaysToggle\.addEventListener\('change', renderOsmRoutePreview\)/);
   assert.match(moduleSource, /payload\.diagnosticConnectors/);
+  assert.match(moduleSource, /connector\.accessAssessment/);
+  assert.match(moduleSource, /Ocena dostępu pieszego/);
+  assert.match(moduleSource, /Nie potwierdza stanu prawnego ani bezpieczeństwa/);
+  assert.match(connectorAccessSource, /export function assessOsmPedestrianConnectorAccess/);
+  assert.match(connectorAccessSource, /CONDITIONAL_OR_DIRECTIONAL_TAGS/);
+  assert.match(trailSnapshotSource, /assessOsmPedestrianConnectorAccess\(connector\?\.connectorWayTags \|\| \{\}\)/);
   assert.match(moduleSource, /Nie jest dopisywany do relacji, grafu ani wyznaczania tras/);
   assert.match(server, /diagnosticConnectors: regionalView\.diagnosticConnectors/);
   assert.match(moduleSource, /osmTrailsLayer\.addData/);

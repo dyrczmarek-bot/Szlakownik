@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { assessOsmPedestrianConnectorAccess } from './osm-trail-connector-access.mjs';
 
 export const MAX_PEDESTRIAN_SNAPSHOT_GZIP_BYTES = 12 * 1024 * 1024;
 export const MAX_PEDESTRIAN_SNAPSHOT_JSON_BYTES = 35 * 1024 * 1024;
@@ -29,6 +30,12 @@ function validateSnapshot(snapshot) {
   // Backward compatibility: older local snapshots remain readable and simply
   // expose no optional connector diagnostics.
   if (!Array.isArray(snapshot.diagnosticConnectors)) snapshot.diagnosticConnectors = [];
+  // Re-assess connector tags at load time so existing snapshots gain the latest
+  // conservative status model without requiring a data refresh or graph change.
+  snapshot.diagnosticConnectors = snapshot.diagnosticConnectors.map(connector => ({
+    ...connector,
+    accessAssessment: assessOsmPedestrianConnectorAccess(connector?.connectorWayTags || {})
+  }));
   return snapshot;
 }
 

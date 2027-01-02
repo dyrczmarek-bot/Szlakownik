@@ -73,6 +73,26 @@ To konserwatywny filtr techniczny do testowego wyznaczania przebiegu, a nie praw
 
 Opis wartości tagów i dziedziczenia ograniczeń: https://wiki.openstreetmap.org/wiki/Key:access
 
+## Ocena dostępu dla diagnostycznych łączników OSM
+
+Diagnostyczne łączniki spoza relacji otrzymują oddzielną ocenę metadanych:
+`allowed`, `blocked` albo `unconfirmed`. Ocena nie dodaje odcinka do relacji,
+grafu ani pathfindera i nie jest prawną oceną dostępu w terenie.
+
+Reguły:
+- Jawny tag trybu pieszego `foot=*` ma pierwszeństwo przed ogólnym `access=*`.
+- `foot=yes`, `foot=permissive`, `foot=designated` i `foot=official` są klasyfikowane jako jawna wskazówka dostępu pieszego.
+- Bez `foot=*`, ogólne `access=yes` i `access=permissive` są klasyfikowane jako jawna wskazówka dostępu.
+- Znane jawne ograniczenia, np. `foot=no`, `foot=private`, `access=no`, `access=private`, `access=destination`, `access=forestry` lub `access=agricultural`, otrzymują status zablokowany dla automatycznego przejścia łącznikiem.
+- Brak tagów, nieobsługiwane wartości, reguły `*:conditional` i ograniczenia kierunkowe (`foot:forward`, `foot:backward`, `access:forward`, `access:backward`) otrzymują status niepotwierdzony.
+- Nieznana lub nieobsługiwana wartość nie jest traktowana jako zgoda.
+
+Status `allowed` oznacza wyłącznie, że jawny tag OSM wskazuje na dostęp pieszy.
+Nie oznacza potwierdzenia aktualnego oznakowania, prawa przejścia, fizycznej
+przechodniości ani bezpieczeństwa. Na tym etapie żaden status łącznika nie
+zmienia zachowania pathfindera; kwalifikacja i routing pozostają oddzielnymi
+mechanizmami.
+
 ## Ochrona istniejącego API galerii
 
 Plik szlaków jest opcjonalnym zasobem serwera. Jego ładowanie ma limity 12 MiB dla gzip i 35 MiB po rozpakowaniu. Jeśli plik jest nieobecny, uszkodzony, ma nieobsługiwany schemat lub przekracza limity, serwer wyłącza wyłącznie endpoint podglądu szlaków (odpowiedź 503). Nie może to przerwać uruchamiania istniejącego API prywatnej galerii zdjęć.

@@ -63,6 +63,9 @@ test('committed Świdnica pedestrian snapshot is bounded, compressed and privacy
     highway: 'track',
     name: 'Hodowlana'
   });
+  assert.equal(hodowlanaConnector.accessAssessment.status, 'unconfirmed');
+  assert.equal(hodowlanaConnector.accessAssessment.requiresManualReview, true);
+  assert.match(hodowlanaConnector.accessAssessment.reason, /Brak jawnych tagów foot\/access/);
 
   const nodeById = new Map(snapshot.network.nodes.map(node => [String(node.id), node]));
   assert.equal(nodeById.size, snapshot.network.nodes.length);

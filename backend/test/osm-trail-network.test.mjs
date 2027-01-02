@@ -191,6 +191,14 @@ test('finds an exact OSM diagnostic connector edge between consecutive relation 
   assert.equal(connector.connectorWayDirection, 'forward');
   assert.deepEqual(connector.segmentCoordinates, [[16.001, 50], [16.00105, 50]]);
   assert.deepEqual(connector.connectorWayTags, { highway: 'track', name: 'Hodowlana' });
+  assert.deepEqual(connector.accessAssessment, {
+    status: 'unconfirmed',
+    label: 'Dostęp pieszy niepotwierdzony',
+    sourceTag: null,
+    sourceValue: null,
+    reason: 'Brak jawnych tagów foot/access. Sama wartość highway=track nie wystarcza do potwierdzenia dostępności pieszego łącznika.',
+    requiresManualReview: true
+  });
   assert.equal(result.features[0].properties.memberWays.length, 2);
   assert.deepEqual(result.features[0].properties.memberWays.map(way => way.wayId), ['951', '952']);
   assert.ok(result.network.nodes.every(node => !['8', '9'].includes(node.id)));

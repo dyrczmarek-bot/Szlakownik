@@ -125,6 +125,10 @@ def parse_osm_xml(input_path: Path) -> list[dict]:
 CONNECTOR_TAG_ALLOWLIST = {
     "highway", "foot", "access", "name", "surface", "smoothness", "tracktype",
     "service", "bicycle", "vehicle", "motor_vehicle", "motorcar",
+    "foot:conditional", "access:conditional", "foot:forward", "foot:backward",
+    "access:forward", "access:backward", "foot:forward:conditional",
+    "foot:backward:conditional", "access:forward:conditional",
+    "access:backward:conditional",
 }
 
 

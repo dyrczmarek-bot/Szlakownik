@@ -1,7 +1,13 @@
+import { assessOsmPedestrianConnectorAccess } from './osm-trail-connector-access.mjs';
+
 const PEDESTRIAN_ROUTE_TYPES = new Set(['hiking', 'foot', 'walking']);
 const DIAGNOSTIC_CONNECTOR_TAG_ALLOWLIST = new Set([
   'highway', 'foot', 'access', 'name', 'surface', 'smoothness', 'tracktype',
-  'service', 'bicycle', 'vehicle', 'motor_vehicle', 'motorcar'
+  'service', 'bicycle', 'vehicle', 'motor_vehicle', 'motorcar',
+  'foot:conditional', 'access:conditional', 'foot:forward', 'foot:backward',
+  'access:forward', 'access:backward', 'foot:forward:conditional',
+  'foot:backward:conditional', 'access:forward:conditional',
+  'access:backward:conditional'
 ]);
 
 function asId(value) {
@@ -318,6 +324,7 @@ export function buildOsmTrailNetwork(
               toNodeId,
               connectorWayId: edge.connectorWayId,
               connectorWayTags: edge.tags,
+              accessAssessment: assessOsmPedestrianConnectorAccess(edge.tags),
               connectorWayDirection: matchesForward ? 'forward' : 'reverse',
               segmentCoordinates,
               segmentDistanceMeters: Math.round(distanceBetweenOsmNodesMeters(fromNode, toNode) * 100) / 100
