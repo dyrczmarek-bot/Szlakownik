@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/trails-regional-osm-snapshot-2027-01-01
+      - feat/trails-diagnostic-osm-connectors-2027-01-02
     paths:
       - .github/workflows/build-pedestrian-osm-region.yml
   workflow_dispatch:
