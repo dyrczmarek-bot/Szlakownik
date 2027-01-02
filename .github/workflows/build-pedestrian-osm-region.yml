@@ -89,15 +89,30 @@ jobs:
             /tmp/szlakownik-osm/pedestrian-routes.osm.pbf \
             -o /tmp/szlakownik-osm/pedestrian-routes.osm
 
+      - name: Extract the explicitly selected OSM diagnostic connector way
+        run: |
+          set -euo pipefail
+          # This narrow proof-of-concept keeps one manually reviewed OSM way outside
+          # pedestrian relations. It is included for visual diagnostics only.
+          osmium getid -r \
+            /tmp/szlakownik-osm/dolnoslaskie-sanitized.osm.pbf \
+            -i tools/osm/diagnostic-connector-candidates.txt \
+            -o /tmp/szlakownik-osm/diagnostic-connectors.osm.pbf
+          osmium cat \
+            -f osm,add_metadata=false \
+            /tmp/szlakownik-osm/diagnostic-connectors.osm.pbf \
+            -o /tmp/szlakownik-osm/diagnostic-connectors.osm
+
       - name: Test regional OSM parser
         run: python3 tools/osm/test_parse_pedestrian_osm.py
 
-      - name: Convert the filtered pedestrian relations
+      - name: Convert the filtered pedestrian relations and diagnostic connectors
         run: |
           set -euo pipefail
           python3 tools/osm/parse-pedestrian-osm.py \
             /tmp/szlakownik-osm/pedestrian-routes.osm \
-            /tmp/szlakownik-osm/pedestrian-elements.json
+            /tmp/szlakownik-osm/pedestrian-elements.json \
+            /tmp/szlakownik-osm/diagnostic-connectors.osm
 
       - name: Package ODbL snapshot for the backend
         env:
