@@ -167,7 +167,9 @@ test('diagnose Świdnica–Krzyżowa relation connectivity for the two phone-sel
     largestComponentSizes: [...componentSizes].sort((a,b) => b-a).slice(0, 10),
     start: {...endpoint(startNodeId), inSnapshotNetwork: networkNodeIds.has(startNodeId)},
     end: {...endpoint(endNodeId), inSnapshotNetwork: networkNodeIds.has(endNodeId)},
-    nearestCrossComponentPair,\n    memberWayTopology,\n    sameComponent: Boolean(componentByNode.get(startNodeId) &&
+    nearestCrossComponentPair,
+    memberWayTopology,
+    sameComponent: Boolean(componentByNode.get(startNodeId) &&
       componentByNode.get(startNodeId) === componentByNode.get(endNodeId)),
     pathfinder: path
   }));
