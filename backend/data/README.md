@@ -67,3 +67,11 @@ Opis wartości tagów i dziedziczenia ograniczeń: https://wiki.openstreetmap.or
 ## Ochrona istniejącego API galerii
 
 Plik szlaków jest opcjonalnym zasobem serwera. Jego ładowanie ma limity 12 MiB dla gzip i 35 MiB po rozpakowaniu. Jeśli plik jest nieobecny, uszkodzony, ma nieobsługiwany schemat lub przekracza limity, serwer wyłącza wyłącznie endpoint podglądu szlaków (odpowiedź 503). Nie może to przerwać uruchamiania istniejącego API prywatnej galerii zdjęć.
+
+## Flaga wdrożeniowa
+
+Podgląd szlaków jest domyślnie wyłączony. Serwer udostępnia nowe endpointy tylko wtedy,
+gdy zmienna środowiskowa `TRAILS_PREVIEW_ENABLED` ma dokładną wartość `true`.
+Bez tej flagi serwer nie wczytuje ani nie rozpakowuje lokalnego snapshotu, a nowe endpointy
+zwracają 404. Brak lub błąd pliku snapshotu po włączeniu flagi wyłącza wyłącznie podgląd
+szlaków (503) — nie może blokować uruchomienia istniejącego API galerii zdjęć.
